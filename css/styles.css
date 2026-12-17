@@ -48,6 +48,7 @@ body {
   width: 110%;
   height: 110%;
   object-fit: cover;
+  object-position: center;
   transition: filter 1.5s ease, transform 1.5s ease;
   transform: scale(1)
 }
@@ -105,6 +106,17 @@ body {
 #log:empty {
   display: none
 }
+#log.is-corrupted {
+  color: #ff9aab;
+  border-color: #ff355e;
+  text-shadow: 0 0 .16rem #ff355e, .08rem 0 #4ce6dc;
+  animation: corrupted-log 1.8s steps(2, end) infinite
+}
+@keyframes corrupted-log {
+  0%, 88%, 100% { transform: translateX(-50%) }
+  90% { transform: translateX(calc(-50% - .12rem)) }
+  94% { transform: translateX(calc(-50% + .12rem)) }
+}
 #ie {
   position: absolute;
   right: 2%;
@@ -154,6 +166,67 @@ body {
 #en.boss img {
   transform: scale(1.25);
   transform-origin: 50% 100%
+}
+#en.final-boss {
+  right: 0;
+  bottom: 0;
+  width: min(56%, 24rem);
+  height: 90%;
+  aspect-ratio: auto;
+}
+#en.final-boss img {
+  transform: none;
+}
+.scene.has-final-boss #pfe {
+  right: 0;
+  bottom: 1%;
+  width: 52%;
+  height: auto;
+}
+.final-boss-hud {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  z-index: 7;
+  width: min(86%, 52rem);
+  padding: .3rem .7rem .45rem;
+  transform: translateX(-50%);
+  border: 1px solid rgba(202, 177, 125, .9);
+  border-radius: .2rem;
+  background: linear-gradient(180deg, rgba(13, 10, 14, .94), rgba(20, 15, 18, .78));
+  box-shadow: 0 0 .65rem rgba(0, 0, 0, .75), inset 0 0 .35rem rgba(222, 187, 124, .16);
+  pointer-events: none;
+  text-align: center;
+}
+.final-boss-hud-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: .6rem;
+  margin-bottom: .28rem;
+  color: #f2dfbd;
+  line-height: 1.2;
+  text-shadow: 0 1px .2rem #000;
+}
+#final-boss-name {
+  font-size: clamp(.62rem, 1.35vw, .95rem);
+  letter-spacing: .04em;
+}
+.final-boss-health-track {
+  height: clamp(.68rem, 1.4vw, .92rem);
+  overflow: hidden;
+  padding: 2px;
+  border: 1px solid #d5bd8a;
+  background: #1b1519;
+  box-shadow: inset 0 0 .25rem #000, 0 1px .2rem #000;
+}
+#final-boss-hpbar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #7d171b, #bd3024 62%, #e5a84e);
+  box-shadow: 0 0 .35rem rgba(232, 98, 56, .8);
+  transition: width .3s ease;
 }
 .spr {
   width: 100%;
@@ -411,6 +484,27 @@ button:hover:not(:disabled)::before,button:focus-visible::before {
 button:disabled {
   opacity: .4;
   cursor: default
+}
+button.is-sabotaged {
+  border-color: #ff355e;
+  color: #ffd3da;
+  animation: sabotaged-button .22s steps(2, end) infinite;
+}
+button.is-sabotaged::after {
+  content: '⛓';
+  position: absolute;
+  right: .42rem;
+  top: .25rem;
+  color: #ff7189;
+  text-shadow: 0 0 .3rem #ff355e;
+}
+@keyframes sabotaged-button {
+  0%, 100% { transform: translateX(0) }
+  25% { transform: translateX(-.12rem) }
+  75% { transform: translateX(.12rem) }
+}
+@media (prefers-reduced-motion: reduce) {
+  #log.is-corrupted, button.is-sabotaged { animation: none }
 }
 button small {
   display: block;
@@ -727,6 +821,9 @@ button small {
   position: absolute;
   inset: 0;
   display: none;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
 }
 
 #mpb {
@@ -1817,4 +1914,60 @@ button small {
   .difficulty-panel {
     animation: none;
   }
+}
+
+.scene.has-final-boss #ie {
+  display: none;
+}
+.scene.has-final-boss #rb {
+  top: auto;
+  bottom: 42%;
+  width: min(24%, 14rem);
+}
+.scene.has-final-boss #log {
+  top: 20%;
+  left: 27%;
+  max-width: 70%;
+  transform: none;
+}
+#en.final-boss.phase-two img {
+  transform: scale(1.12);
+  transform-origin: 50% 100%;
+}
+.scene.has-final-boss #kw {
+  left: 27%;
+  bottom: 2%;
+  width: 18%;
+}
+.scene.has-final-boss .sh {
+  left: 27%;
+  bottom: 1%;
+  width: 19%;
+}
+@media (max-width: 640px) {
+  .scene.has-final-boss #en {
+    width: 50%;
+  }
+  .scene.has-final-boss #kw,
+  .scene.has-final-boss .sh {
+    left: 42%;
+    width: 15%;
+  }
+  .scene.has-final-boss #rb {
+    bottom: 42%;
+    width: 24%;
+  }
+  .scene.has-final-boss #log {
+    top: 22%;
+    left: 27%;
+    max-width: 70%;
+  }
+}
+@keyframes final-boss-corrupted-log {
+  0%, 88%, 100% { transform: translateX(0); }
+  90% { transform: translateX(-.12rem); }
+  94% { transform: translateX(.12rem); }
+}
+.scene.has-final-boss #log.is-corrupted {
+  animation-name: final-boss-corrupted-log;
 }

@@ -1,13 +1,21 @@
 import {
   chooseWeightedItems,
+  getCorruptedSkillName,
+  getCriticalParadoxHealing,
   getEnemyCombatStats,
+  getKarmaEchoDamage,
+  getMirrorAttackStats,
   getInitialRouteState,
   getParryMessage,
+  getStolenBuffPower,
   getVarekStarterDamageMultiplier,
+  isSabotagedAction,
   passesStatusChance,
   SCROLL_REWARD_WEIGHT,
+  shouldMimicHealing,
   tickStatusDuration,
-} from '../js/data/combat-rules.js?test-suite=v3';
+} from '../js/data/combat-rules.js?test-suite=v4';
+import { createRunTracker } from '../js/run-tracker.js?test-suite=v1';
 import {
   JEANNE_SKILLS,
   JEANNE_SKILL_LINES,
@@ -191,6 +199,162 @@ test('a blocked parry message never claims damage was received', () => {
   const message = getParryMessage('miss', { damage: 0 }, 'Solaris no recibe daño gracias al Bastión del Señor.');
   equal(message.startsWith('¡Daño bloqueado!'), true);
   equal(message.includes('recibe 0 de daño'), false);
+});
+
+test('run tracker totals damage by type and skill and resets between runs', () => {
+  const tracker = createRunTracker();
+  tracker.recordDamage({ amount: 40, types: ['Fuego', 'Arcano'], skill: 'Llama' });
+  tracker.recordDamage({ amount: 20, types: ['Fuego'], skill: 'Brasa' });
+
+  const snapshot = tracker.snapshot();
+  equal(snapshot.totalDamage, 60);
+  equal(snapshot.damageByType.Fuego, 40);
+  equal(snapshot.damageByType.Arcano, 20);
+  equal(snapshot.damageBySkill.Llama, 40);
+
+  tracker.reset();
+  equal(tracker.snapshot().totalDamage, 0);
+});
+
+test('run tracker identifies the dominant elemental and recovery strategies', () => {
+  const tracker = createRunTracker();
+  tracker.recordDamage({ amount: 70, types: ['Fuego'], skill: 'Llama' });
+  tracker.recordDamage({ amount: 30, types: ['Arcano'], skill: 'Rayo' });
+  tracker.recordSkillUse({ type: 'sup' });
+  tracker.recordSkillUse({ type: 'sup' });
+  tracker.recordSkillUse({ type: 'sup' });
+  tracker.recordRecovery({ item: true });
+  tracker.recordRecovery({ item: true });
+  tracker.recordRecovery();
+  tracker.recordRecovery();
+
+  const strategies = tracker.analyze().map(strategy => strategy.id);
+  equal(strategies.includes('element'), true);
+  equal(strategies.includes('healing'), true);
+});
+
+test('run tracker restores saved telemetry without mixing it with later runs', () => {
+  const source = createRunTracker();
+  source.recordDamage({ amount: 45, types: ['Hielo'], skill: 'Aguja Gélida' });
+  source.recordSkillUse({ type: 'mag', name: 'Aguja Gélida' });
+  source.recordRecovery({ item: true, hpPercent: 37 });
+  source.recordEnemyDefeat({ name: 'Lobo Huargo', type: 'Bestia', overkill: 12, oneHit: true });
+  source.recordMimicTrigger();
+
+  const restored = createRunTracker();
+  restored.restore(source.snapshot());
+  equal(restored.snapshot().totalDamage, 45);
+  equal(restored.snapshot().recoveryItems, 1);
+  equal(restored.snapshot().recoveryThresholds[30], 1);
+  equal(restored.getKarmaEchoes()[0].name, 'Lobo Huargo');
+  equal(restored.hasMimicTriggered(), true);
+  restored.reset();
+  equal(restored.snapshot().damageByType.Hielo, undefined);
+});
+
+test('run tracker accepts pre-counter-build save telemetry', () => {
+  const tracker = createRunTracker();
+  tracker.restore({
+    totalDamage: 20,
+    damageByType: { Fuego: 20 },
+    damageBySkill: { Llama: 20 },
+    physicalUses: 0,
+    specialUses: 1,
+    skillUses: 1,
+    recoveryUses: 0,
+    recoveryItems: 0,
+    buffTurns: 0,
+    offensiveStats: { physical: 10, special: 5 },
+  });
+
+  equal(tracker.getProfile().dominantElement.type, 'Fuego');
+  equal(tracker.getProfile().topDamageSkills[0].name, 'Llama');
+  equal(tracker.snapshot().mimicTriggers, 0);
+});
+
+test('a type above half of the damage remains in the counter-build shortlist', () => {
+  const tracker = createRunTracker();
+  tracker.recordDamage({ amount: 51, types: ['Fuego'], skill: 'Llama' });
+  tracker.recordDamage({ amount: 49, types: ['Arcano'], skill: 'Rayo' });
+  for (let index = 0; index < 10; index++) tracker.recordSkillUse({ type: 'fis' });
+  tracker.recordOffensiveStats(100, 50);
+  for (let index = 0; index < 4; index++) tracker.recordRecovery({ item: true });
+
+  equal(tracker.analyze()[0].id, 'element');
+});
+
+test('a type at exactly half of the damage does not trigger an elemental counter', () => {
+  const tracker = createRunTracker();
+  tracker.recordDamage({ amount: 50, types: ['Fuego'], skill: 'Llama' });
+  tracker.recordDamage({ amount: 50, types: ['Arcano'], skill: 'Rayo' });
+
+  equal(tracker.analyze().some(strategy => strategy.id === 'element'), false);
+});
+
+test('repeated setup turns qualify as an abused buff strategy', () => {
+  const tracker = createRunTracker();
+  tracker.recordSkillUse({ type: 'sup', setup: true });
+  tracker.recordSkillUse({ type: 'sup', setup: true });
+
+  equal(tracker.analyze()[0].id, 'buffs');
+});
+
+test('run profile picks deterministic signature skills and healing thresholds', () => {
+  const tracker = createRunTracker();
+  tracker.recordDamage({ amount: 40, types: ['Fuego'], skill: 'Corte Ígneo' });
+  tracker.recordDamage({ amount: 25, types: ['Fuego', 'Arcano'], skill: 'Llama' });
+  tracker.recordSkillUse({ type: 'fis', name: 'Corte Ígneo' });
+  tracker.recordSkillUse({ type: 'fis', name: 'Corte Ígneo' });
+  tracker.recordRecovery({ hpPercent: 21 });
+  tracker.recordRecovery({ hpPercent: 28 });
+
+  const profile = tracker.getProfile();
+  equal(profile.dominantElement.type, 'Fuego');
+  equal(profile.topDamageSkills[0].name, 'Corte Ígneo');
+  equal(profile.mostUsedSkill.name, 'Corte Ígneo');
+  equal(profile.commonHealingThreshold.percent, 20);
+});
+
+test('karma echoes rank one-hit kills first, then overkill, with stable ties', () => {
+  const tracker = createRunTracker();
+  tracker.recordEnemyDefeat({ name: 'Araña Gigante', type: 'Bestia', overkill: 15, oneHit: true });
+  tracker.recordEnemyDefeat({ name: 'Jefe Goblin', type: 'Humanoide', overkill: 120 });
+  tracker.recordEnemyDefeat({ name: 'Goblin', type: 'Humanoide', overkill: 15, oneHit: true });
+
+  const echoes = tracker.getKarmaEchoes();
+  equal(echoes[0].name, 'Araña Gigante');
+  equal(echoes[1].name, 'Goblin');
+});
+
+test('corrupted mirror skill names preserve the original technique and element', () => {
+  equal(getCorruptedSkillName('Corte Ígneo'), 'Corte Ceniza');
+  equal(getCorruptedSkillName('Aguja Gélida'), 'Aguja Escarcha Muerta');
+  equal(getCorruptedSkillName('Golpe de la Torre'), 'Eco Corrupto: Golpe de la Torre');
+});
+
+test('mimic healing and button sabotage have deterministic one-time turn gates', () => {
+  equal(shouldMimicHealing(2, 0), false);
+  equal(shouldMimicHealing(3, 0), true);
+  equal(shouldMimicHealing(3, 1), false);
+  equal(isSabotagedAction(0, -1), false);
+  equal(isSabotagedAction(1, -1), true);
+  equal(isSabotagedAction(1, 1), false);
+});
+
+test('corrupted criticals heal only missing enemy health and buff theft has a minimum', () => {
+  equal(getCriticalParadoxHealing(250, 300, 100), 50);
+  equal(getCriticalParadoxHealing(300, 300, 100), 0);
+  equal(getStolenBuffPower(12.6), 13);
+  equal(getStolenBuffPower(0), 1);
+});
+
+test('mirror attacks drain mana and karma echoes cap damage deterministically', () => {
+  const attack = getMirrorAttackStats(100, 20, 40);
+  equal(attack.damage, 45);
+  equal(attack.manaBurn, 6);
+  equal(getMirrorAttackStats(100, 0, 40).manaBurn, 0);
+  equal(getKarmaEchoDamage(100, 100, 12), 22);
+  equal(getKarmaEchoDamage(500, 100, 100), 35);
 });
 
 let failures = 0;
