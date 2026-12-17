@@ -42,6 +42,49 @@ export function passesStatusChance(chance, roll) {
   return roll < chance;
 }
 
+export function getCorruptedSkillName(skillName) {
+  const replacements = [
+    [/Fuego|Ígneo|Llama/i, 'Ceniza'],
+    [/Hielo|Gélid[oa]/i, 'Escarcha Muerta'],
+    [/Rayo|Relámpago/i, 'Rayo Roto'],
+    [/Sagrado|Luz/i, 'Luz Marchita'],
+    [/Veneno|Tóxico/i, 'Veneno Negro'],
+  ];
+  const match = replacements.find(([pattern]) => pattern.test(skillName));
+  return match ? skillName.replace(match[0], match[1]) : `Eco Corrupto: ${skillName}`;
+}
+
+export function shouldMimicHealing(recoveryItems, mimicTriggers) {
+  return recoveryItems >= 3 && mimicTriggers === 0;
+}
+
+export function isSabotagedAction(turnCount, cleanedActionTurn) {
+  return turnCount % 2 === 1 && cleanedActionTurn !== turnCount;
+}
+
+export function getCriticalParadoxHealing(enemyHealth, enemyMaxHealth, damage) {
+  return Math.min(enemyMaxHealth - enemyHealth, Math.max(0, Math.round(damage)));
+}
+
+export function getStolenBuffPower(power) {
+  return Math.max(1, Math.round(power));
+}
+
+export function getMirrorAttackStats(enemyAttack, currentMana, maxMana) {
+  return {
+    damage: Math.max(1, Math.round(enemyAttack * .45)),
+    manaBurn: Math.min(currentMana, Math.max(1, Math.round(maxMana * .15))),
+  };
+}
+
+export function getKarmaEchoDamage(enemyAttack, maxHealth, overkill) {
+  const debt = Math.min(Math.max(0, overkill), Math.round(maxHealth * .18));
+  return Math.max(1, Math.min(
+    Math.round(maxHealth * .35),
+    Math.round(enemyAttack * .1) + debt,
+  ));
+}
+
 export function getParryMessage(outcome, damageResult, damageMessage, reflectedDamage = 0) {
   if (outcome === 'good') {
     return `Parry exitoso: ${damageMessage} Devuelves ${reflectedDamage} de daño.`;

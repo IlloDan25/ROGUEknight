@@ -20,11 +20,18 @@ import {
 import {
   chooseWeightedItems,
   getEnemyCombatStats,
+  getCorruptedSkillName,
+  getCriticalParadoxHealing,
   getInitialRouteState,
+  getKarmaEchoDamage,
+  getMirrorAttackStats,
   getParryMessage,
+  getStolenBuffPower,
   getVarekStarterDamageMultiplier,
+  isSabotagedAction,
   passesStatusChance,
   SCROLL_REWARD_WEIGHT,
+  shouldMimicHealing,
   tickStatusDuration,
 } from './data/combat-rules.js';
 import {
@@ -37,6 +44,7 @@ import {
   getAffinityMultiplier,
   getMonsterAffinities,
 } from './data/monsters.js';
+import { RunTracker } from './run-tracker.js';
 
 // El módulo mantiene privado el estado mutable de cada partida.
 export const Game = (() => {
@@ -480,14 +488,6 @@ export const Game = (() => {
     return transformationTurns <= 0 ? restoreVanitasForm() : null;
   }
 
-  const ZONE_BACKGROUND_FILTERS = [
-    'brightness(0.85) saturate(1.1)', 'sepia(0.5) hue-rotate(15deg) brightness(0.7) saturate(0.8)', 
-    'grayscale(0.6) contrast(1.2) brightness(0.6)', 'sepia(0.8) hue-rotate(-30deg) saturate(2) brightness(0.6)', 
-    'grayscale(0.8) brightness(0.5) contrast(1.3) hue-rotate(180deg)', 'grayscale(1) brightness(0.4) sepia(0.3) hue-rotate(220deg)', 
-    'hue-rotate(200deg) brightness(0.4) contrast(1.5) saturate(0.5)', 'hue-rotate(-50deg) saturate(2.5) brightness(0.5) contrast(1.2)', 
-    'hue-rotate(280deg) saturate(1.5) brightness(0.5) contrast(1.4)', 'hue-rotate(250deg) saturate(2) brightness(0.3) contrast(1.8)'
-  ];
-
   // Las recompensas aplican sus cambios al estado al terminar un combate.
   const REWARDS = [
     { name: 'Poción', description: 'Cura 35% de vida.', apply: () => bag.pot++ },
@@ -581,6 +581,7 @@ export const Game = (() => {
   );
 
   let level, hp, mp, bag, bonuses, enemy, stun;
+  let bossTurnCount = 0;
   let playerStatuses = [];
   let companion = null;
   let activeTransformation = null;
@@ -747,6 +748,8 @@ export const Game = (() => {
         unlockedSkills,
         activeSkills,
         lastParrySector,
+        bossTurnCount,
+        runTracker: RunTracker.snapshot(),
       })),
     };
   }
@@ -789,6 +792,9 @@ export const Game = (() => {
       .flatMap(zone => [...zone.m, ...zone.b])
       .find(candidate => candidate.n === savedEnemy.n);
     if (!monster || typeof savedEnemy.b !== 'boolean') throw new Error('El enemigo guardado no existe.');
+    if (savedEnemy.phaseTwo !== undefined && typeof savedEnemy.phaseTwo !== 'boolean') {
+      throw new Error('La fase del enemigo guardada no es válida.');
+    }
     const monsterClass = MONSTER_CLASSES[monster.n] || 'Bestia';
     const savedMaximumEnemyHealth = requireSaveNumber(savedEnemy.mx, 'PV máximos del enemigo', 1, 1_000_000_000_000);
     const savedEnemyHealth = requireSaveNumber(savedEnemy.hp, 'PV del enemigo', 1, savedMaximumEnemyHealth);
@@ -814,6 +820,10 @@ export const Game = (() => {
       hp: restoredEnemyHealth,
       attack: restoredEnemyAttack,
       statuses: restoreSaveStatuses(savedEnemy.statuses, SAVE_ENEMY_STATUS_IDS, 'Los estados del enemigo'),
+      damageEvents: requireSaveNumber(savedEnemy.damageEvents ?? 0, 'Golpes recibidos', 0, 1_000_000, true),
+      overkillDamage: requireSaveNumber(savedEnemy.overkillDamage ?? 0, 'Daño excedente del enemigo', 0, 1_000_000_000_000),
+      phaseTwo: savedEnemy.phaseTwo === true,
+      defeatRecorded: false,
     };
 
     const restoredStun = requireSaveNumber(savedState.stun, 'Aturdimiento', 0, 1, true);
@@ -877,6 +887,8 @@ export const Game = (() => {
 
     const restoredCorruption = requireSaveNumber(savedState.corruption, 'Corrupción', 0, 100);
     const restoredFrenzyTurns = requireSaveNumber(savedState.frenzyTurns, 'Turnos de frenesí', 0, 3, true);
+    const restoredBossTurnCount = requireSaveNumber(savedState.bossTurnCount ?? 0, 'Turnos del jefe', 0, 100000, true);
+    const restoredLastParrySector = requireSaveNumber(savedState.lastParrySector, 'Última posición de parry', -1, 3, true);
     const restoredNextCorruptionGain = requireSaveNumber(savedState.nextCorruptionGain, 'Próxima corrupción', 1, 100000);
     const restoredVanitasPath = savedState.vanitasPath;
     if (restoredVanitasPath !== null && !['blessing', 'curse'].includes(restoredVanitasPath)) {
@@ -919,6 +931,9 @@ export const Game = (() => {
       throw new Error('Las habilidades guardadas no coinciden con la ruta del personaje.');
     }
 
+    if (savedState.runTracker !== undefined) RunTracker.restore(savedState.runTracker);
+    else RunTracker.reset();
+
     currentCharacter = characterId;
     level = savedLevel;
     hp = restoredHealth;
@@ -944,7 +959,13 @@ export const Game = (() => {
     best = Math.max(requireSaveNumber(savedState.best, 'Mejor ronda', 0, 100, true), best);
     unlockedSkills = restoredUnlockedSkills;
     activeSkills = restoredActiveSkills;
-    lastParrySector = requireSaveNumber(savedState.lastParrySector, 'Última posición de parry', -1, 3, true);
+    lastParrySector = restoredLastParrySector;
+    bossTurnCount = restoredBossTurnCount;
+    let bossCounterMessage = '';
+    if (level === 100 && enemy.b) {
+      const counterBuild = applyBossCounterBuild();
+      if (hasBossCounterEffects(counterBuild)) bossCounterMessage = describeBossCounterBuild(counterBuild);
+    }
     parryHandler = null;
     cancelAnimationFrame(animationFrame);
 
@@ -972,6 +993,7 @@ export const Game = (() => {
     saveBestScore();
     lockCombatControls();
     showCombatActions();
+    if (bossCounterMessage) setCombatMessage(bossCounterMessage, true);
     return currentCharacter;
   }
 
@@ -998,12 +1020,14 @@ export const Game = (() => {
     const temporaryAttack = findStatusEffect(playerStatuses, 'roulette-attack')?.bonus || 0;
     const routeAttack = currentCharacter === 'varek' && varekPath === 'baskerville' ? varekPathRank * 2 : 0;
     const attack = getCharacterBaseStats().physicalAttack + 0.7 * (level - 1) + bonuses.attack + temporaryAttack + routeAttack;
-    return Math.round(currentCharacter === 'solaris' && solarisPath === 'crusader' ? attack * 1.1 : attack);
+    const increasedAttack = currentCharacter === 'solaris' && solarisPath === 'crusader' ? attack * 1.1 : attack;
+    return Math.max(1, Math.round(increasedAttack - (enemy?.counterBuild?.playerAttackPenalty || 0)));
   }
 
   function getMagicAttack() {
     const attack = getCharacterBaseStats().magicAttack + 0.7 * (level - 1);
-    return Math.round(currentCharacter === 'jeanne' && jeannePath === 'tower' ? attack * 1.1 : attack);
+    const increasedAttack = currentCharacter === 'jeanne' && jeannePath === 'tower' ? attack * 1.1 : attack;
+    return Math.max(1, Math.round(increasedAttack - (enemy?.counterBuild?.playerAttackPenalty || 0)));
   }
 
   function getSkillAttackPower(skill) {
@@ -1055,8 +1079,255 @@ export const Game = (() => {
     return Math.min(9, Math.floor((level - 1) / 10));
   }
 
-  function setCombatMessage(message) {
-    getElementById('log').textContent = message;
+  function setCombatMessage(message, corrupted = false) {
+    const log = getElementById('log');
+    log.textContent = message;
+    log.classList.toggle('is-corrupted', corrupted);
+  }
+
+  function recordPlayerRecovery(item = false) {
+    RunTracker.recordRecovery({ item, hpPercent: 100 * hp / getMaxHealth() });
+  }
+
+  function restoreHealth(amount) {
+    const reduction = enemy?.counterBuild?.healingReduction || 0;
+    const reducedAmount = Math.round(Math.max(0, amount) * (1 - reduction));
+    const restored = Math.min(Math.max(0, getMaxHealth() - hp), reducedAmount);
+    hp += restored;
+    return restored;
+  }
+
+  function getBossTaunt() {
+    const profile = RunTracker.getProfile();
+    if (profile.mostUsedSkill?.uses >= 3) {
+      return `¿De verdad crees que ${profile.mostUsedSkill.name} funcionará aquí después de usarla ${profile.mostUsedSkill.uses} veces?`;
+    }
+    if (profile.recoveryItems >= 3 && profile.commonHealingThreshold) {
+      return `Siempre te curas cuando bajas del ${profile.commonHealingThreshold.percent}%. Qué predecible.`;
+    }
+    if (profile.dominantElement) {
+      return `He contado cada punto de daño de ${profile.dominantElement.type}. Ya no tienes secretos.`;
+    }
+    return `He observado tus ${profile.oneHitKills} ejecuciones y ${profile.totalOverkill} puntos de daño excedente.`;
+  }
+
+  function stealPlayerBuff(power) {
+    const counterBuild = enemy?.counterBuild;
+    if (!counterBuild?.stealBuffs) return false;
+    const stolenPower = getStolenBuffPower(power);
+    const removableBuffs = new Set([
+      'roulette-attack',
+      'crit-next',
+      'gambler-luck',
+      'barrier',
+      'invulnerable',
+      'frenzy',
+    ]);
+    playerStatuses = playerStatuses.filter(status => !removableBuffs.has(status.id));
+    if (frenzyTurns > 0) {
+      frenzyTurns = 0;
+      corruption = 0;
+      nextCorruptionGain = 5;
+    }
+    if (activeTransformation) {
+      restoreVanitasForm();
+      activeTransformation = null;
+      transformationTurns = 0;
+    }
+    enemy.attack += stolenPower;
+    counterBuild.playerAttackPenalty += stolenPower;
+    counterBuild.playerDamageTakenMultiplier = Math.min(
+      1.75,
+      counterBuild.playerDamageTakenMultiplier + .15,
+    );
+    return true;
+  }
+
+  async function activateBossPhaseTwo() {
+    const counterBuild = enemy?.counterBuild;
+    if (!enemy?.b || !counterBuild || counterBuild.phaseTwo
+      || enemy.hp > enemy.mx * .5 || enemy.hp <= 0) return false;
+
+    counterBuild.phaseTwo = true;
+    enemy.phaseTwo = true;
+    renderEnemy();
+    await typeBossMessage('FASE II: El Tarrasque revela su forma verdadera. Las rondas que borraste han vuelto.');
+    if (counterBuild.echoDebtClaimed) return true;
+    counterBuild.echoDebtClaimed = true;
+
+    for (const echo of counterBuild.karmaEchoes) {
+      const echoDamage = getKarmaEchoDamage(enemy.attack, getMaxHealth(), echo.overkillDamage);
+      const result = applyIncomingDamage(echoDamage, false);
+      renderInterface();
+      await typeBossMessage(
+        `Eco de ${echo.name} (${echo.type}): reclama ${result.damage || 0} PV de deuda kármica.`,
+        500,
+      );
+      if (hp <= 0) break;
+    }
+    return true;
+  }
+
+  function recordEnemyHpLoss(amount, { types = [], skill = 'Ataque' } = {}) {
+    const adjustedDamage = Math.max(0, Math.round(amount));
+    const damage = Math.min(enemy.hp, adjustedDamage);
+    const overkill = Math.max(0, adjustedDamage - enemy.hp);
+    enemy.hp = Math.max(0, enemy.hp - adjustedDamage);
+    if (damage > 0) enemy.damageEvents = (enemy.damageEvents || 0) + 1;
+    enemy.overkillDamage = (enemy.overkillDamage || 0) + overkill;
+    RunTracker.recordDamage({ amount: damage, types, skill });
+    return { damage, overkill };
+  }
+
+  function dealEnemyDamage(amount, {
+    types = [],
+    skill = 'Ataque',
+    attackType = null,
+    critical = false,
+  } = {}) {
+    const counterBuild = enemy.counterBuild;
+    const reduction = attackType === 'fis'
+      ? counterBuild?.physicalReduction || 0
+      : attackType === 'mag' ? counterBuild?.specialReduction || 0 : 0;
+    const adjustedDamage = Math.max(0, Math.round(amount * (1 - reduction)));
+    if (critical && counterBuild?.invertCritical) {
+      const healing = getCriticalParadoxHealing(enemy.hp, enemy.mx, adjustedDamage);
+      enemy.hp += healing;
+      return { damage: 0, reflectedDamage: 0, corruptedHeal: healing };
+    }
+    const { damage } = recordEnemyHpLoss(adjustedDamage, { types, skill });
+
+    let reflectedDamage = 0;
+    if (counterBuild?.reflectionRate && damage > 0) {
+      reflectedDamage = Math.round(damage * counterBuild.reflectionRate);
+      applyIncomingDamage(reflectedDamage, false);
+    }
+
+    return { damage, reflectedDamage, corruptedHeal: 0 };
+  }
+
+  function describeBossCounterBuild(counterBuild) {
+    const messages = counterBuild.strategies.map(strategy => {
+      if (strategy.id === 'element') return `tu daño de ${strategy.type} ha sido sellado (−75%)`;
+      if (strategy.id === 'physical') return 'tus ataques físicos reciben un 50% menos de daño';
+      if (strategy.id === 'special') return 'tus ataques especiales reciben un 50% menos de daño';
+      if (strategy.id === 'healing') return 'tus curaciones están malditas (−80%)';
+      if (strategy.id === 'buffs') return 'tus mejoras serán disipadas cada 2 turnos';
+      if (strategy.id === 'physical-stat') return 'su defensa física se ha duplicado y refleja el 20% del daño';
+      if (strategy.id === 'special-stat') return 'su defensa mágica se ha duplicado y refleja el 20% del daño';
+      return '';
+    }).filter(Boolean);
+
+    if (counterBuild.superEffective) messages.push('sus ataques son supereficaces contra ti');
+    if (counterBuild.mirrorSkills.length) {
+      messages.push(`ha corrompido tus técnicas: ${counterBuild.mirrorSkills.map(skill => skill.corruptedName).join(' y ')}`);
+    }
+    if (counterBuild.mimicNextHealing) messages.push('tu próxima poción se ha convertido en un Mimic');
+    if (counterBuild.stealBuffs) messages.push('cada mejora alimentará su poder y debilitará el tuyo');
+    if (counterBuild.invertCritical) messages.push('los golpes críticos lo curarán');
+    if (counterBuild.karmaEchoes.length) messages.push('los ecos de tus víctimas esperan en la segunda fase');
+    if (counterBuild.malwareTarget) messages.push('ha infectado un botón de combate');
+    return `¡El Jefe ha analizado tu estilo de combate! ${messages.join('; ')}.`;
+  }
+
+  function hasBossCounterEffects(counterBuild) {
+    return Boolean(counterBuild && (
+      counterBuild.strategies.length
+      || counterBuild.mirrorSkills.length
+      || counterBuild.mimicNextHealing
+      || counterBuild.stealBuffs
+      || counterBuild.karmaEchoes.length
+      || counterBuild.malwareTarget
+    ));
+  }
+
+  function applyBossCounterBuild() {
+    if (level !== 100) return null;
+
+    RunTracker.recordOffensiveStats(getPhysicalAttack(), getMagicAttack());
+    const strategies = RunTracker.analyze();
+    const profile = RunTracker.getProfile();
+    const hasDefinedBuild = strategies.some(strategy =>
+      ['element', 'physical', 'special', 'physical-stat', 'special-stat'].includes(strategy.id),
+    );
+    const counterBuild = {
+      strategies,
+      healingReduction: 0,
+      physicalReduction: 0,
+      specialReduction: 0,
+      reflectionRate: 0,
+      superEffective: strategies.some(strategy => strategy.id === 'element'),
+      elementType: strategies.find(strategy => strategy.id === 'element')?.type || null,
+      mirrorElement: hasDefinedBuild ? profile.dominantElement?.type || null : null,
+      mirrorSkills: (hasDefinedBuild ? profile.topDamageSkills : []).map(skill => ({
+        ...skill,
+        corruptedName: getCorruptedSkillName(skill.name),
+      })),
+      mirrorIndex: 0,
+      mimicNextHealing: shouldMimicHealing(profile.recoveryItems, RunTracker.snapshot().mimicTriggers),
+      stealBuffs: strategies.some(strategy => strategy.id === 'buffs'),
+      invertCritical: strategies.some(strategy => strategy.id === 'buffs'),
+      playerAttackPenalty: 0,
+      playerDamageTakenMultiplier: 1,
+      karmaEchoes: RunTracker.getKarmaEchoes(),
+      phaseTwo: Boolean(enemy.phaseTwo),
+      echoDebtClaimed: false,
+      cleanedActionTurn: -1,
+      malwareTarget: null,
+    };
+
+    if (profile.recoveryItems >= 3) {
+      counterBuild.malwareTarget = {
+        kind: 'item',
+        id: bag.pot > 0 ? 'pot' : bag.sup > 0 ? 'sup' : 'pot',
+      };
+    } else if (profile.mostUsedSkill?.uses >= 3) {
+      counterBuild.malwareTarget = { kind: 'skill', id: profile.mostUsedSkill.name };
+    }
+
+    strategies.forEach(strategy => {
+      if (strategy.id === 'element') {
+        enemy.affinities[strategy.type] = Math.min(enemy.affinities[strategy.type] ?? 1, .25);
+      } else if (strategy.id === 'physical') {
+        counterBuild.physicalReduction = .5;
+      } else if (strategy.id === 'special') {
+        counterBuild.specialReduction = .5;
+      } else if (strategy.id === 'healing') {
+        counterBuild.healingReduction = .8;
+      } else if (strategy.id === 'buffs') {
+        counterBuild.dispelBuffs = true;
+      } else if (strategy.id === 'physical-stat') {
+        counterBuild.physicalReduction = .5;
+        counterBuild.reflectionRate = .2;
+      } else if (strategy.id === 'special-stat') {
+        counterBuild.specialReduction = .5;
+        counterBuild.reflectionRate = .2;
+      }
+    });
+
+    enemy.counterBuild = counterBuild;
+    return counterBuild;
+  }
+
+  function recordEnemyDamageOverTime(damage, effect) {
+    const counterBuild = enemy.counterBuild;
+    const typeMultiplier = counterBuild?.elementType && effect.damageTypes?.length
+      ? effect.damageTypes.reduce((total, type) => total + (
+        type === counterBuild.elementType ? getAffinityMultiplier(enemy, type) : 1
+      ), 0) / effect.damageTypes.length
+      : 1;
+    const statReduction = effect.attackType === 'fis'
+      ? counterBuild?.physicalReduction || 0
+      : effect.attackType === 'mag' ? counterBuild?.specialReduction || 0 : 0;
+    const adjustedDamage = Math.max(0, Math.round(damage * typeMultiplier * (1 - statReduction)));
+    const { damage: damageDealt } = recordEnemyHpLoss(adjustedDamage, {
+      types: effect.damageTypes || [],
+      skill: effect.sourceSkill || effect.label || 'Daño prolongado',
+    });
+    if (counterBuild?.reflectionRate && damageDealt > 0) {
+      applyIncomingDamage(Math.round(damageDealt * counterBuild.reflectionRate), false);
+    }
+    return damageDealt;
   }
 
   function playAnimation(element, className) {
@@ -1195,25 +1466,55 @@ export const Game = (() => {
     renderInterface();
   }
 
-  const ZONE_BACKGROUNDS=[null,
-  'radial-gradient(ellipse getAttackPower 50% 56%,rgba(90,150,130,.35),transparent 55%),linear-gradient(#0d1618,#1c2e2e 55%,#2b3b37 55%,#141e1c)',
-  'radial-gradient(ellipse getAttackPower 20% 30%,rgba(255,170,80,.25),transparent 30%),radial-gradient(ellipse getAttackPower 80% 40%,rgba(255,170,80,.18),transparent 30%),linear-gradient(#1a120d,#3a2718 56%,#4a3420 56%,#1d130c)',
-  'radial-gradient(ellipse getAttackPower 50% 55%,rgba(160,200,80,.3),transparent 50%),linear-gradient(#12200f,#28401f 54%,#33472a 54%,#101a0d)',
-  'radial-gradient(circle getAttackPower 75% 25%,rgba(230,230,255,.85) 0 3%,transparent 3.5%),linear-gradient(#141222,#2c2440 56%,#3a3350 56%,#15121f)',
-  'radial-gradient(ellipse getAttackPower 30% 60%,rgba(120,255,200,.3),transparent 25%),radial-gradient(ellipse getAttackPower 75% 55%,rgba(200,90,255,.3),transparent 28%),linear-gradient(#0c0818,#1d1236 56%,#241947 56%,#0b0716)',
-  'radial-gradient(circle getAttackPower 30% 20%,rgba(255,255,255,.9) 0 2%,transparent 2.5%),linear-gradient(#86b6e0,#cfe6f7 56%,#eef6fc 56%,#a9c6dc)',
-  'radial-gradient(ellipse getAttackPower 50% 58%,rgba(255,140,30,.6),transparent 55%),linear-gradient(#2a0d06,#7a2a0c 56%,#3b1207 56%,#1c0803)',
-  'radial-gradient(ellipse getAttackPower 50% 60%,rgba(220,20,40,.45),transparent 55%),linear-gradient(#150208,#3c0714 56%,#4a0a1a 56%,#12020a)',
-  'radial-gradient(circle getAttackPower 20% 20%,#fff 0 .4%,transparent .6%),radial-gradient(circle getAttackPower 70% 30%,#fff 0 .4%,transparent .6%),radial-gradient(circle getAttackPower 45% 12%,#fff 0 .3%,transparent .5%),radial-gradient(ellipse getAttackPower 50% 56%,rgba(120,80,255,.4),transparent 50%),linear-gradient(#05040f,#120a30 56%,#1a1040 56%,#06040f)'];
+  const ZONE_BACKGROUNDS = [
+    'linear-gradient(#0d1618,#1c2e2e 55%,#2b3b37 55%,#141e1c)',
+    'radial-gradient(ellipse at 50% 56%,rgba(90,150,130,.35),transparent 55%),linear-gradient(#0d1618,#1c2e2e 55%,#2b3b37 55%,#141e1c)',
+    'radial-gradient(ellipse at 20% 30%,rgba(255,170,80,.25),transparent 30%),radial-gradient(ellipse at 80% 40%,rgba(255,170,80,.18),transparent 30%),linear-gradient(#1a120d,#3a2718 56%,#4a3420 56%,#1d130c)',
+    'radial-gradient(ellipse at 50% 55%,rgba(160,200,80,.3),transparent 50%),linear-gradient(#12200f,#28401f 54%,#33472a 54%,#101a0d)',
+    'radial-gradient(circle at 75% 25%,rgba(230,230,255,.85) 0 3%,transparent 3.5%),linear-gradient(#141222,#2c2440 56%,#3a3350 56%,#15121f)',
+    'radial-gradient(ellipse at 30% 60%,rgba(120,255,200,.3),transparent 25%),radial-gradient(ellipse at 75% 55%,rgba(200,90,255,.3),transparent 28%),linear-gradient(#0c0818,#1d1236 56%,#241947 56%,#0b0716)',
+    'radial-gradient(circle at 30% 20%,rgba(255,255,255,.9) 0 2%,transparent 2.5%),linear-gradient(#86b6e0,#cfe6f7 56%,#eef6fc 56%,#a9c6dc)',
+    'radial-gradient(ellipse at 50% 58%,rgba(255,140,30,.6),transparent 55%),linear-gradient(#2a0d06,#7a2a0c 56%,#3b1207 56%,#1c0803)',
+    'radial-gradient(ellipse at 50% 60%,rgba(220,20,40,.45),transparent 55%),linear-gradient(#150208,#3c0714 56%,#4a0a1a 56%,#12020a)',
+    'radial-gradient(circle at 20% 20%,#fff 0 .4%,transparent .6%),radial-gradient(circle at 70% 30%,#fff 0 .4%,transparent .6%),radial-gradient(circle at 45% 12%,#fff 0 .3%,transparent .5%),radial-gradient(ellipse at 50% 56%,rgba(120,80,255,.4),transparent 50%),linear-gradient(#05040f,#120a30 56%,#1a1040 56%,#06040f)',
+  ];
+  const ZONE_BACKGROUND_IMAGES = [
+    './sprites/Backgrounds/bosque-de-los-inicios.jpeg',
+    './sprites/Backgrounds/mazmorras-humedas.jpeg',
+    './sprites/Backgrounds/cavernas-subterraneas.jpeg',
+    './sprites/Backgrounds/pantano-sombrio.jpeg',
+    './sprites/Backgrounds/cripta-olvidada.jpeg',
+    './sprites/Backgrounds/el-infrarrojo.jpeg',
+    './sprites/Backgrounds/picos-helados.jpeg',
+    './sprites/Backgrounds/volcan-activo.jpeg',
+    './sprites/Backgrounds/abismo-demoniaco.jpeg',
+    './sprites/Backgrounds/fortaleza-del-vacio.jpeg',
+  ];
+  const FINAL_BOSS_BACKGROUND = './sprites/Backgrounds/Final-Fight.jpeg';
+
   function updateZone() {
     const zoneIndex = getZoneIndex();
     const zoneBackground = getElementById('bgc');
     const forestBackground = getElementById('bg');
+    const backgroundImage = level === 100
+      ? FINAL_BOSS_BACKGROUND
+      : ZONE_BACKGROUND_IMAGES[zoneIndex];
 
-    forestBackground.style.display = zoneIndex ? 'none' : '';
-    zoneBackground.style.display = zoneIndex ? 'block' : 'none';
-    zoneBackground.style.background = zoneIndex ? ZONE_BACKGROUNDS[zoneIndex] : '';
-    forestBackground.style.filter = ZONE_BACKGROUND_FILTERS[0];
+    zoneBackground.style.backgroundImage = ZONE_BACKGROUNDS[zoneIndex];
+    zoneBackground.style.display = 'block';
+    forestBackground.style.display = '';
+    forestBackground.style.filter = 'none';
+    forestBackground.onerror = () => {
+      forestBackground.style.display = 'none';
+    };
+    forestBackground.onload = () => {
+      zoneBackground.style.display = 'none';
+    };
+    if (forestBackground.getAttribute('src') !== backgroundImage) {
+      forestBackground.src = backgroundImage;
+    } else if (forestBackground.complete && forestBackground.naturalWidth > 0) {
+      zoneBackground.style.display = 'none';
+    }
   }
   function updateBar(id, fraction, color) {
     const fill = getElementById(id);
@@ -1225,6 +1526,15 @@ export const Game = (() => {
   }
 
   function renderInterface() {
+    const isFinalBoss = level === 100 && enemy.n === 'Tarrasque';
+    const finalBossHud = getElementById('final-boss-hud');
+    finalBossHud.hidden = !isFinalBoss;
+    if (isFinalBoss) {
+      getElementById('final-boss-name').textContent = enemy.phaseTwo
+        ? 'Diosa del Caos: Tarrasque'
+        : 'Tarrasque';
+      updateBar('final-boss-hpbar', enemy.hp / enemy.mx);
+    }
     getElementById('rn').textContent = `Ronda ${level}/100`;
     getElementById('zn').textContent = ZONES[getZoneIndex()].z;
     getElementById('enm').textContent = `${enemy.n} · ${enemy.cl}`;
@@ -1259,14 +1569,19 @@ export const Game = (() => {
     return shield;
   }
 
-  async function typeMessage(message, milliseconds = 700) {
+  async function typeMessage(message, milliseconds = 700, corrupted = false) {
     const messageOutput = getElementById('log');
+    messageOutput.classList.toggle('is-corrupted', corrupted);
     messageOutput.textContent = '';
     for (const character of message) {
       messageOutput.textContent += character;
       await waitForDelay(12);
     }
     await waitForDelay(milliseconds);
+  }
+
+  async function typeBossMessage(message, milliseconds = 700) {
+    return typeMessage(message, milliseconds, true);
   }
 
   function applySkillRarity(element, skill) {
@@ -1278,17 +1593,58 @@ export const Game = (() => {
   function renderActionMenu(items, menuVariant = '') {
     const grid = getElementById('grid');
     grid.classList.toggle('grimoire-menu', menuVariant === 'grimoire');
-    grid.replaceChildren(...items.map(({ t: label, s: subtitle, d: isDisabled, k: isBack, f: action, h: onHover, rarity }) => {
+    let menuItems = [...items];
+    const target = enemy?.counterBuild?.malwareTarget;
+    if (target?.kind === 'skill' && items.some(item => item.sabotageId === target.id)
+      && items.length > 1 && bossTurnCount % 2 === 1) {
+      const shift = bossTurnCount % menuItems.length || 1;
+      menuItems = [...menuItems.slice(shift), ...menuItems.slice(0, shift)];
+    }
+
+    grid.replaceChildren(...menuItems.map(({
+      t: label,
+      s: subtitle,
+      d: isDisabled,
+      k: isBack,
+      f: action,
+      h: onHover,
+      rarity,
+      sabotageKind,
+      sabotageId,
+    }) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.innerHTML = `${label}${subtitle ? `<small>${subtitle}</small>` : ''}`;
-      button.disabled = Boolean(isDisabled);
-      if (isBack) button.className = 'back';
+      const sabotaged = isCounterBuildActionJammed(sabotageKind, sabotageId);
+      button.disabled = Boolean(isDisabled) && !sabotaged;
+      if (sabotaged) {
+        button.classList.add('is-sabotaged');
+        button.setAttribute('aria-label', `${button.textContent}. Infectado: límpialo para gastar un turno.`);
+      }
+      if (isBack) button.classList.add('back');
       if (rarity && Object.hasOwn(SKILL_RARITIES, rarity)) button.classList.add(`skill-rarity-${rarity}`);
-      button.onclick = action;
+      button.onclick = sabotaged ? () => cleanSabotagedAction() : action;
       if (onHover) button.onmouseenter = button.onfocus = onHover;
       return button;
     }));
+  }
+
+  function isCounterBuildActionJammed(kind, id) {
+    const counterBuild = enemy?.counterBuild;
+    const target = counterBuild?.malwareTarget;
+    return Boolean(
+      target && target.kind === kind && target.id === id
+      && isSabotagedAction(bossTurnCount, counterBuild.cleanedActionTurn),
+    );
+  }
+
+  async function cleanSabotagedAction() {
+    if (!enemy?.counterBuild || enemy.counterBuild.cleanedActionTurn === bossTurnCount) return;
+    enemy.counterBuild.cleanedActionTurn = bossTurnCount;
+    if (!getElementById('inventory-modal').hidden) closeInventoryModal();
+    lockCombatControls();
+    await typeBossMessage('Limpias la estática del botón. El Jefe aprovecha el turno.');
+    await enemyTurn();
   }
   const lockCombatControls = () => {
     saveAvailable = false;
@@ -1302,7 +1658,10 @@ export const Game = (() => {
     const isBoss = level % 10 === 0;
     const zone = ZONES[zoneIndex];
     const encounterPool = isBoss ? zone.b : zone.m;
-    const monster = encounterPool[Math.floor(Math.random() * encounterPool.length)];
+    const finalBoss = level === 100
+      ? zone.b.find(candidate => candidate.n === 'Tarrasque')
+      : null;
+    const monster = finalBoss || encounterPool[Math.floor(Math.random() * encounterPool.length)];
     const { n: monsterName, e: monsterEmoji } = monster;
 
     const combatStats = getEnemyCombatStats(level, isBoss);
@@ -1318,8 +1677,14 @@ export const Game = (() => {
       mx: combatStats.mx,
       attack: combatStats.attack,
       statuses: [],
+      damageEvents: 0,
+      overkillDamage: 0,
+      phaseTwo: false,
+      defeatRecorded: false,
     };
     enemy.hp = enemy.mx;
+    bossTurnCount = 0;
+    applyBossCounterBuild();
     stun = 0;
     renderEnemy();
   }
@@ -1327,7 +1692,10 @@ export const Game = (() => {
   function renderEnemy() {
     const { n: monsterName, e: monsterEmoji, b: isBoss } = enemy;
     const enemyImage = getElementById('eimg');
-    const imageSource = MONSTER_SPRITES[monsterName] || (enemy.u ? MONSTER_SPRITE_BASE_URL + enemy.u : '');
+    const isFinalBoss = level === 100 && monsterName === 'Tarrasque';
+    const imageSource = isFinalBoss
+      ? `./sprites/monsters/tarrasque-phase-${enemy.phaseTwo ? 2 : 1}.png`
+      : MONSTER_SPRITES[monsterName] || (enemy.u ? MONSTER_SPRITE_BASE_URL + enemy.u : '');
     const enemyEmoji = getElementById('eemo');
     enemyEmoji.textContent = '';
     enemyImage.style.display = '';
@@ -1341,6 +1709,9 @@ export const Game = (() => {
 
     const enemyElement = getElementById('en');
     enemyElement.classList.toggle('boss', isBoss);
+    enemyElement.classList.toggle('final-boss', isFinalBoss);
+    enemyElement.classList.toggle('phase-two', isFinalBoss && enemy.phaseTwo);
+    document.querySelector('.scene').classList.toggle('has-final-boss', isFinalBoss);
     enemyElement.classList.remove('is-possessed');
     getElementById('pfe').style.background = isBoss
       ? 'radial-gradient(rgba(255,0,0,0.4) 20%,transparent 70%)'
@@ -1453,10 +1824,16 @@ export const Game = (() => {
     if (!companion) return;
 
     const companionDamage = Math.max(1, Math.round(companion.damage * (frenzyTurns ? 2 : 1)));
-    enemy.hp -= companionDamage;
+    const damageResult = dealEnemyDamage(companionDamage, {
+      skill: companion.name,
+      attackType: 'fis',
+    });
     playAnimation(getElementById('en'), 'hit');
     renderInterface();
-    await typeMessage(`${companion.name} te cubre y causa ${companionDamage} de daño.`);
+    const reflectionMessage = damageResult.reflectedDamage
+      ? ` El Jefe refleja ${damageResult.reflectedDamage} de daño.`
+      : '';
+    await typeMessage(`${companion.name} te cubre y causa ${damageResult.damage} de daño.${reflectionMessage}`);
 
   }
 
@@ -1471,8 +1848,8 @@ export const Game = (() => {
           : `${targetLabel} sufre ${effect.label.toLowerCase()}. ${getIncomingDamageMessage(damageResult)}`;
         await typeMessage(damageMessage);
         if (currentCharacter === 'varek' && targetLabel === enemy.n && effect.id === 'bleed' && damageDealt > 0) {
-          const restoredHealth = Math.min(damageDealt, getMaxHealth() - hp);
-          hp += restoredHealth;
+          recordPlayerRecovery();
+          const restoredHealth = restoreHealth(damageDealt);
           mp = Math.min(getMaxMana(), mp + 1);
           renderInterface();
           await typeMessage(`Alimentación Vampírica: Varek recupera ${restoredHealth} PV y 1 MP.`);
@@ -1486,7 +1863,7 @@ export const Game = (() => {
   }
 
   function showCombatActions() {
-    setCombatMessage('');
+    if (!getElementById('log').classList.contains('is-corrupted')) setCombatMessage('');
     showActionDetails('Elige un ataque.', '—');
     getElementById('bagb').disabled = false;
 
@@ -1501,6 +1878,8 @@ export const Game = (() => {
         t: `<span class="ic">${createSkillIconMarkup(skill)}</span>${skill.n}`,
         s: rewriteBlocked ? `${skill.dt} · ${companion ? 'Aliado activo' : 'Jefe inmune'}` : `${skill.dt} · MP ${manaCost}`,
         rarity: skill.rarity,
+        sabotageKind: 'skill',
+        sabotageId: skill.n,
         d: mp < manaCost || (skill.allManaCost && mp === 0) || rewriteBlocked,
         f: () => castSkill(skill),
         h: () => {
@@ -1592,7 +1971,13 @@ export const Game = (() => {
           : String(1 + Math.floor(level / 5));
     getElementById('inventory-path').textContent = activePath;
 
-    const availableItems = INVENTORY_ITEMS.filter(isAvailableToCurrentCharacter);
+    let availableItems = INVENTORY_ITEMS.filter(isAvailableToCurrentCharacter);
+    const itemMalware = enemy?.counterBuild?.malwareTarget;
+    if (itemMalware?.kind === 'item' && availableItems.some(item => item.id === itemMalware.id)
+      && availableItems.length > 1 && bossTurnCount % 2 === 1) {
+      const shift = bossTurnCount % availableItems.length || 1;
+      availableItems = [...availableItems.slice(shift), ...availableItems.slice(0, shift)];
+    }
     const itemCards = Array.from({ length: 12 }, (_, slotIndex) => {
       const item = availableItems[slotIndex];
       if (!item) {
@@ -1616,10 +2001,17 @@ export const Game = (() => {
         ? 'Activa al caer'
         : item.category === 'upgrade' ? 'Aplicar mejora' : 'Usar';
       useButton.setAttribute('aria-label', `${useButton.textContent}: ${item.name}`);
-      useButton.disabled = count <= 0
+      const sabotaged = isCounterBuildActionJammed('item', item.id);
+      useButton.disabled = !sabotaged && (count <= 0
         || item.category === 'passive'
-        || (item.id === 'bookInk' && currentCharacter !== 'vanitas');
-      useButton.addEventListener('click', () => useInventoryItem(item.id));
+        || (item.id === 'bookInk' && currentCharacter !== 'vanitas'));
+      if (sabotaged) {
+        useButton.classList.add('is-sabotaged');
+        useButton.setAttribute('aria-label', `${item.name}: botón infectado; límpialo para gastar un turno.`);
+      }
+      useButton.addEventListener('click', () => sabotaged
+        ? cleanSabotagedAction()
+        : useInventoryItem(item.id));
 
       card.append(heading, useButton);
       return card;
@@ -1692,12 +2084,17 @@ export const Game = (() => {
       const blessingBonus = currentCharacter === 'vanitas' && vanitasPath === 'blessing'
         ? vanitasPathRank * .1
         : 0;
-      const healed = Math.min(
-        getMaxHealth() - hp,
-        Math.round(getMaxHealth() * Math.min(1, baseHealing + blessingBonus)),
-      );
-      hp += healed;
-      itemMessage = `Recuperas ${healed} puntos de vida.`;
+      recordPlayerRecovery(true);
+      if (enemy.counterBuild?.mimicNextHealing) {
+        enemy.counterBuild.mimicNextHealing = false;
+        RunTracker.recordMimicTrigger();
+        const biteDamage = Math.max(1, Math.round(getMaxHealth() * .18));
+        const bite = applyIncomingDamage(biteDamage, false);
+        itemMessage = `¡El frasco era un Mimic! Te muerde por ${bite.damage || 0} PV.`;
+      } else {
+        const healed = restoreHealth(getMaxHealth() * Math.min(1, baseHealing + blessingBonus));
+        itemMessage = `Recuperas ${healed} puntos de vida.`;
+      }
     } else if (itemId === 'eter') {
       const restoredMana = Math.min(10, getMaxMana() - mp);
       mp += restoredMana;
@@ -1715,22 +2112,41 @@ export const Game = (() => {
         label: 'Sangrado',
         turns: 2 + (vanitasPath === 'blessing' ? vanitasPathRank : 0),
         damage: 3 + (vanitasPath === 'blessing' ? vanitasPathRank : 0),
+        sourceSkill: 'Trampa',
+        damageTypes: ['Contundente'],
+        attackType: 'fis',
       });
       itemMessage = `${enemy.n} queda atrapado y empieza a sangrar.`;
     } else if (itemId === 'bladeOil') {
       bonuses.attack += 3;
-      itemMessage = 'Tu ataque aumenta en 3.';
+      itemMessage = stealPlayerBuff(3)
+        ? 'El Jefe roba la mejora: gana 3 de ataque y tú quedas maldito.'
+        : 'Tu ataque aumenta en 3.';
     } else if (itemId === 'bookInk') {
       bonuses.bookPower += 10;
-      itemMessage = 'El Libro de Vanitas inflige un 10% más de daño.';
+      itemMessage = stealPlayerBuff(10)
+        ? 'El Jefe absorbe la tinta: gana 10 de ataque y la mejora queda maldita.'
+        : 'El Libro de Vanitas inflige un 10% más de daño.';
     } else if (itemId === 'bloodLetter') {
       bonuses.crit += 3;
-      itemMessage = 'Varek aumenta un 3% su probabilidad de crítico.';
+      itemMessage = stealPlayerBuff(3)
+        ? 'El Jefe roba la Carta sangrienta: gana 3 de ataque y te maldice.'
+        : 'Varek aumenta un 3% su probabilidad de crítico.';
     }
 
     closeInventoryModal();
     renderInterface();
-    await typeMessage(itemMessage);
+    await typeMessage(itemMessage, 700, itemMessage.includes('Mimic'));
+    if (hp <= 0) {
+      if (bag.fen > 0) {
+        bag.fen--;
+        hp = Math.ceil(getMaxHealth() / 2);
+        renderInterface();
+        await typeMessage(`La pluma de fénix devuelve a ${getCharacterName()} a la pelea.`);
+      } else {
+        return lose();
+      }
+    }
   }
 
   getElementById('inventory-close').addEventListener('click', closeInventoryModal);
@@ -1795,11 +2211,8 @@ export const Game = (() => {
     } else {
       bag[itemKey]--;
       const healingRate = itemKey === 'pot' ? .35 : .7;
-      const restoredHealth = Math.min(
-        getMaxHealth() - hp,
-        Math.round(getMaxHealth() * healingRate),
-      );
-      hp += restoredHealth;
+      recordPlayerRecovery(true);
+      const restoredHealth = restoreHealth(getMaxHealth() * healingRate);
       renderInterface();
       await typeMessage(`El Caballero recuperó ${restoredHealth} de vida.`);
     }
@@ -1820,33 +2233,50 @@ export const Game = (() => {
       const routeRank = varekPath === 'ludopata' ? varekPathRank : 0;
       const criticalChance = Math.min(1, getCriticalChancePercent() / 100 + (skill.cardCritBonus || 0) / 100 + routeRank * .05);
       const isCritical = Math.random() < criticalChance;
-      const damage = Math.round(damageExtra * (isCritical ? 1.8 + (skill.cardCritDamage || 0) + routeRank * .15 : 1));
-      enemy.hp = Math.max(0, enemy.hp - damage);
+      const rawDamage = Math.round(damageExtra * (isCritical ? 1.8 + (skill.cardCritDamage || 0) + routeRank * .15 : 1));
+      const counterElementMultiplier = enemy.counterBuild?.elementType === 'Sangre' ? .25 : 1;
+      const damageResult = dealEnemyDamage(
+        rawDamage * counterElementMultiplier,
+        { types: ['Sangre'], skill: skill.n, critical: isCritical },
+      );
+      const damage = damageResult.damage;
       const healing = Math.floor(damage / 2);
-      hp = Math.min(getMaxHealth(), hp + healing);
+      if (healing) recordPlayerRecovery();
+      const restoredHealth = restoreHealth(healing);
       playAnimation(getElementById('en'), 'hit');
-      resultMessage += `inflige ${damage} de daño${isCritical ? ' crítico' : ''} y Varek recupera ${healing} PV.`;
+      resultMessage += damageResult.corruptedHeal
+        ? `lanza un crítico corrupto que cura al Jefe ${damageResult.corruptedHeal} PV.`
+        : `inflige ${damage} de daño${isCritical ? ' crítico' : ''} y Varek recupera ${restoredHealth} PV.`;
+      if (damageResult.reflectedDamage) resultMessage += ` El Jefe refleja ${damageResult.reflectedDamage} de daño.`;
     } else if (suit === 2) {
       const healing = Math.round((value * 2 + (level >= 25 ? level : 0)) * (1 + (skill.cardHealBonus || 0)));
-      const restoredHealth = Math.min(healing, getMaxHealth() - hp);
-      hp += restoredHealth;
+      recordPlayerRecovery();
+      const restoredHealth = restoreHealth(healing);
       resultMessage += `restaura ${restoredHealth} PV.`;
     } else if (suit === 3) {
+      RunTracker.recordBuffTurn();
       const reduction = Math.min(100, value * 5 + (skill.cardShieldBonus || 0));
       const barrier = findStatusEffect(playerStatuses, 'barrier') || addStatusEffect(playerStatuses, {
         id: 'barrier', label: '', shield: 0,
       });
       barrier.reduction = reduction;
       barrier.label = `Escudo ${reduction}%`;
-      resultMessage += `prepara un escudo que reduce el próximo golpe un ${reduction}%.`;
+      const stolen = stealPlayerBuff(Math.max(1, Math.round(reduction / 5)));
+      resultMessage += stolen
+        ? `intenta un escudo, pero el Jefe lo invierte y absorbe su poder.`
+        : `prepara un escudo que reduce el próximo golpe un ${reduction}%.`;
     } else {
       const bonus = Math.floor(value / 2) + (skill.cardAttackBonus || 0);
+      RunTracker.recordBuffTurn();
       const existingBonus = findStatusEffect(playerStatuses, 'roulette-attack');
       if (existingBonus) removeStatusEffect(playerStatuses, 'roulette-attack');
       addStatusEffect(playerStatuses, {
         id: 'roulette-attack', label: `Ataque +${bonus}`, bonus, turns: 2, deferFirstTick: true,
       });
-      resultMessage += `aumenta el ataque físico de Varek en ${bonus} durante sus próximos 2 turnos.`;
+      const stolen = stealPlayerBuff(bonus);
+      resultMessage += stolen
+        ? `intenta aumentar su ataque, pero el Jefe le roba el poder y lo vuelve una maldición.`
+        : `aumenta el ataque físico de Varek en ${bonus} durante sus próximos 2 turnos.`;
     }
 
     renderInterface();
@@ -1857,6 +2287,13 @@ export const Game = (() => {
 
   async function castSkill(skill) {
     lockCombatControls();
+    const setupSkill = Boolean(
+      skill.barrier || skill.invulnerable || skill.critNext || skill.luckNext || skill.form,
+    );
+    RunTracker.recordSkillUse({ type: skill.t, setup: setupSkill, name: skill.n });
+    if (skill.heal || skill.fullHeal || skill.healPercent || skill.healAfterHit || skill.ls) {
+      recordPlayerRecovery();
+    }
     if (skill.book) await useBookPage();
     const manaCost = skill.allManaCost ? mp : skill.book && frenzyTurns > 0 ? 0 : skill.c;
     mp -= manaCost;
@@ -1872,8 +2309,11 @@ export const Game = (() => {
       if (!form) {
         await typeMessage('Vanitas no puede adoptar esa forma.');
       } else {
+        const stolen = stealPlayerBuff(Math.max(1, Math.round(getMagicAttack() * .2)));
         renderInterface();
-        await typeMessage(`¡Vanitas adopta la forma de ${form.name}!`);
+        await typeMessage(stolen
+          ? `¡El Jefe roba la forma de ${form.name} y la vuelve contra Vanitas!`
+          : `¡Vanitas adopta la forma de ${form.name}!`);
       }
       await enemyTurn();
       return;
@@ -1923,14 +2363,12 @@ export const Game = (() => {
         effects.push(`queda protegido de todo daño durante ${skill.invulnerable} turnos`);
       }
       if (skill.heal) {
-        const restoredHealth = Math.min(skill.heal, getMaxHealth() - hp);
-        hp += restoredHealth;
+        const restoredHealth = restoreHealth(skill.heal);
         effects.push(`recupera ${restoredHealth} PV`);
       }
       if (skill.fullHeal || skill.healPercent) {
         const healing = skill.fullHeal ? getMaxHealth() - hp : Math.round(getMaxHealth() * skill.healPercent);
-        const restoredHealth = Math.min(healing, getMaxHealth() - hp);
-        hp += restoredHealth;
+        const restoredHealth = restoreHealth(healing);
         effects.push(`recupera ${restoredHealth} PV`);
       }
       if (skill.cleanse) {
@@ -1955,6 +2393,12 @@ export const Game = (() => {
           success,
         });
         effects.push(success ? 'asegura un crítico en el próximo ataque' : 'arriesga el próximo ataque a fallar');
+      }
+      if (setupSkill && stealPlayerBuff(Math.max(
+        1,
+        skill.barrier || skill.invulnerable || Math.round(getPhysicalAttack() * .2),
+      ))) {
+        effects.push('el Jefe absorbe la mejora y te deja una maldición');
       }
       renderInterface();
       await typeMessage(`${playerName} ${effects.join(' y ')}.`);
@@ -1983,21 +2427,32 @@ export const Game = (() => {
       const baseDamage = skill.directMultiplier
         ? skill.directMultiplier * getPhysicalAttack()
         : skill.p * skillAttackPower / 10;
-      const damage = Math.max(
+      const rawDamage = Math.max(
         1,
         Math.round(baseDamage * progressionMultiplier * (.85 + Math.random() * .3) * (isCritical ? 1.8 : 1) * affinity * classDamageMultiplier * bookDamageMultiplier),
       );
 
-      enemy.hp -= damage;
+      const damageResult = dealEnemyDamage(rawDamage, {
+        types: getSkillDamageTypes(skill),
+        skill: skill.n,
+        attackType: skill.t,
+        critical: isCritical,
+      });
+      const damage = damageResult.damage;
       playAnimation(getElementById('en'), 'hit');
       renderInterface();
-      const criticalPrefix = isCritical ? '¡Golpe crítico! ' : '';
+      const criticalPrefix = isCritical && !damageResult.corruptedHeal ? '¡Golpe crítico! ' : '';
       const damageTypes = getSkillDamageTypes(skill).join(' + ');
-      await typeMessage(`${criticalPrefix}${enemy.n} recibió ${damage} de daño (${damageTypes} x${affinity.toFixed(2)} · ${getAffinityLabel(affinity)}).`);
+      const reflectionMessage = damageResult.reflectedDamage
+        ? ` El Jefe refleja ${damageResult.reflectedDamage} de daño.`
+        : '';
+      const hitMessage = damageResult.corruptedHeal
+        ? `¡La paradoja invierte el crítico! ${enemy.n} recupera ${damageResult.corruptedHeal} PV.`
+        : `${criticalPrefix}${enemy.n} recibió ${damage} de daño (${damageTypes} x${affinity.toFixed(2)} · ${getAffinityLabel(affinity)}).${reflectionMessage}`;
+      await typeMessage(hitMessage, 700, Boolean(damageResult.corruptedHeal));
 
       if (skill.healAfterHit) {
-        const healing = Math.min(Math.round(getMaxHealth() * skill.healAfterHit), getMaxHealth() - hp);
-        hp += healing;
+        const healing = restoreHealth(Math.round(getMaxHealth() * skill.healAfterHit));
         if (healing) {
           renderInterface();
           await typeMessage(`${playerName} recupera ${healing} PV con la luz de la Estrella.`);
@@ -2021,9 +2476,9 @@ export const Game = (() => {
       const absorbedLife = absorbsCriticalKill ? Math.round(enemy.mx * 0.25) : 0;
       const healing = Math.round((skill.ls ? damage : 0) + damage * bonuses.vamp / 100 + absorbedLife);
       if (healing && hp < getMaxHealth()) {
-        hp = Math.min(getMaxHealth(), hp + healing);
+        const restoredHealth = restoreHealth(healing);
         renderInterface();
-        await typeMessage(`${playerName} recuperó ${healing} de vida${absorbsCriticalKill ? ' al absorber el último aliento.' : '.'}`);
+        await typeMessage(`${playerName} recuperó ${restoredHealth} de vida${absorbsCriticalKill ? ' al absorber el último aliento.' : '.'}`);
       }
 
       if (skill.st && enemy.hp > 0 && Math.random() < (skill.stChance ?? .4)) {
@@ -2038,6 +2493,9 @@ export const Game = (() => {
           label: skill.dt,
           turns: 2,
           damage: Math.max(1, Math.round(skill.dot * characterDamageMultiplier * getStatusDamageMultiplier())),
+          sourceSkill: skill.n,
+          damageTypes: getSkillDamageTypes(skill),
+          attackType: skill.t,
         });
         renderInterface();
         await typeMessage(`¡${enemy.n} queda afectado por ${skill.dt}!`);
@@ -2052,6 +2510,9 @@ export const Game = (() => {
           label: 'Veneno',
           turns: 3 + (vanitasPath === 'blessing' ? vanitasPathRank : 0),
           damage: poisonDamage,
+          sourceSkill: skill.n,
+          damageTypes: getSkillDamageTypes(skill),
+          attackType: skill.t,
         });
         renderInterface();
         await typeMessage(currentCharacter === 'vanitas'
@@ -2069,6 +2530,9 @@ export const Game = (() => {
           label: 'Sangrado',
           turns: 3 + (vanitasPath === 'blessing' ? vanitasPathRank : 0),
           damage: bleedDamage,
+          sourceSkill: skill.n,
+          damageTypes: getSkillDamageTypes(skill),
+          attackType: skill.t,
         });
         renderInterface();
         await typeMessage(`${enemy.n} empieza a sangrar.`);
@@ -2210,10 +2674,36 @@ export const Game = (() => {
     const smokeReduction = findStatusEffect(playerStatuses, 'smoke')
       ? Math.max(.1, .3 - (vanitasPath === 'blessing' ? vanitasPathRank * .05 : 0))
       : 1;
-    return Math.max(1, Math.round(baseDamage * smokeReduction * (frenzyTurns > 0 ? 2 : 1)));
+    const counterDamageMultiplier = (enemy.counterBuild?.superEffective ? 1.5 : 1)
+      * (enemy.counterBuild?.playerDamageTakenMultiplier || 1);
+    return Math.max(1, Math.round(
+      baseDamage * smokeReduction * (frenzyTurns > 0 ? 2 : 1) * counterDamageMultiplier,
+    ));
   }
 
   async function enemyTurn() {
+    if (enemy.b) {
+      bossTurnCount++;
+      if (bossTurnCount % 2 === 1 && enemy.counterBuild?.strategies.length) {
+        await typeBossMessage(getBossTaunt(), 350);
+      }
+      if (enemy.counterBuild?.dispelBuffs && bossTurnCount % 2 === 0) {
+        const removableBuffs = new Set(['roulette-attack', 'crit-next', 'gambler-luck']);
+        const removedBuffs = playerStatuses.filter(status => removableBuffs.has(status.id)).length;
+        playerStatuses = playerStatuses.filter(status => !removableBuffs.has(status.id));
+        const hadTransformation = Boolean(activeTransformation);
+        if (hadTransformation) {
+          restoreVanitasForm();
+          activeTransformation = null;
+          transformationTurns = 0;
+        }
+        if (removedBuffs || hadTransformation) {
+          renderInterface();
+          await typeBossMessage('El Jefe disipa tus mejoras de combate.');
+        }
+      }
+    }
+
     const restoredJeanneMana = restoreJeanneMana();
     if (restoredJeanneMana > 0) {
       renderInterface();
@@ -2230,6 +2720,18 @@ export const Game = (() => {
       await typeMessage(`${enemy.n} está aturdido y no puede actuar.`);
     } else if (findStatusEffect(enemy.statuses, 'sleep')) {
       await typeMessage(`${enemy.n} está dormido y no puede actuar.`);
+    } else if (enemy.b && enemy.counterBuild?.mirrorSkills.length && bossTurnCount % 2 === 1) {
+      const counterBuild = enemy.counterBuild;
+      const skill = counterBuild.mirrorSkills[counterBuild.mirrorIndex % counterBuild.mirrorSkills.length];
+      counterBuild.mirrorIndex++;
+      const mirrorAttack = getMirrorAttackStats(enemy.attack, mp, getMaxMana());
+      mp -= mirrorAttack.manaBurn;
+      const result = applyIncomingDamage(mirrorAttack.damage, false);
+      playAnimation(getElementById('kw'), 'shake');
+      renderInterface();
+      await typeBossMessage(
+        `¡${skill.corruptedName} (${skill.type || counterBuild.mirrorElement || 'Vacío'})! Drena ${mirrorAttack.manaBurn} MP y te hiere por ${result.damage || 0} PV.`,
+      );
     } else if (currentCharacter === 'vanitas' || currentCharacter === 'jeanne' || currentCharacter === 'varek') {
       await typeMessage(`${enemy.n} se lanza contra ${getCharacterName()}.`);
       const incomingDamage = calculateIncomingDamage(1);
@@ -2268,13 +2770,19 @@ export const Game = (() => {
 
         if (outcome === 'perfect') {
           const reflectedDamage = Math.round(incomingDamage * .1);
-          enemy.hp -= reflectedDamage;
+          const parryDamage = dealEnemyDamage(reflectedDamage, {
+            types: ['Contundente'],
+            skill: 'Parry perfecto',
+          }).damage;
           mp = Math.min(getMaxMana(), mp + 1);
           playAnimation(getElementById('en'), 'hit');
-          setCombatMessage('¡PARRY PERFECTO!\nDevuelves ' + reflectedDamage + ' de daño');
+          setCombatMessage('¡PARRY PERFECTO!\nDevuelves ' + parryDamage + ' de daño');
         } else if (outcome === 'good') {
           const reflectedDamage = Math.round(incomingDamage * .05);
-          enemy.hp -= reflectedDamage;
+          const parryDamage = dealEnemyDamage(reflectedDamage, {
+            types: ['Contundente'],
+            skill: 'Parry exitoso',
+          }).damage;
           const damageResult = applyIncomingDamage(Math.ceil(incomingDamage / 2));
           if (damageResult.recipient === 'companion') {
             companionDamageMessage = getIncomingDamageMessage(damageResult);
@@ -2284,7 +2792,7 @@ export const Game = (() => {
             'good',
             damageResult,
             getIncomingDamageMessage(damageResult),
-            reflectedDamage,
+            parryDamage,
           ));
         } else {
           const damageResult = applyIncomingDamage(incomingDamage);
@@ -2313,11 +2821,7 @@ export const Game = (() => {
       renderInterface();
     }
 
-    await tickDamageStatuses(enemy.statuses, enemy.n, damage => {
-      const damageDealt = Math.max(0, Math.min(enemy.hp, damage));
-      enemy.hp -= damage;
-      return damageDealt;
-    });
+    await tickDamageStatuses(enemy.statuses, enemy.n, recordEnemyDamageOverTime);
     if (enemy.hp <= 0) return win();
 
     await tickDamageStatuses(playerStatuses, getCharacterName(), damage => {
@@ -2349,6 +2853,18 @@ export const Game = (() => {
       }
     }
 
+    await activateBossPhaseTwo();
+    if (hp <= 0) {
+      if (bag.fen > 0) {
+        bag.fen--;
+        hp = Math.ceil(getMaxHealth() / 2);
+        renderInterface();
+        await typeMessage(`La pluma de fénix devuelve a ${getCharacterName()} a la pelea.`);
+      } else {
+        return lose();
+      }
+    }
+
     renderInterface();
     showCombatActions();
   }
@@ -2377,6 +2893,15 @@ export const Game = (() => {
 
   async function win() {
     lockCombatControls();
+    if (!enemy.defeatRecorded) {
+      RunTracker.recordEnemyDefeat({
+        name: enemy.n,
+        type: enemy.cl,
+        overkill: enemy.overkillDamage || 0,
+        oneHit: enemy.damageEvents === 1,
+      });
+      enemy.defeatRecorded = true;
+    }
     getElementById('en').classList.add('faint');
     await typeMessage(`¡${enemy.n} fue derrotado!`);
 
@@ -2428,10 +2953,10 @@ export const Game = (() => {
     best = Math.max(best, level);
     saveBestScore();
     spawnEnemy();
+    updateZone();
     const witchBarrier = createJeanneBarrier();
 
     if (getZoneIndex() !== previousZoneIndex) {
-      updateZone();
       playAnimation(getElementById('bgc'), 'fade');
       playAnimation(getElementById('bg'), 'fade');
       renderInterface();
@@ -2449,6 +2974,9 @@ export const Game = (() => {
       ? `¡Ronda ${level}! Un jefe bloquea el paso: ${enemy.n}.`
       : `¡Ronda ${level}! Aparece ${enemy.n}.`;
     await typeMessage(encounterMessage);
+    if (hasBossCounterEffects(enemy.counterBuild)) {
+      await typeBossMessage(describeBossCounterBuild(enemy.counterBuild), 900);
+    }
     if (witchBarrier) await typeMessage(`Jeanne alza una barrera mágica de ${witchBarrier} PV.`);
     await offerVanitasPathUpgrade();
     showCombatActions();
@@ -2594,6 +3122,8 @@ export const Game = (() => {
   function start(characterId = 'solaris') {
     if (!['solaris', 'vanitas', 'jeanne', 'varek'].includes(characterId)) return;
 
+    RunTracker.reset();
+    bossTurnCount = 0;
     currentCharacter = characterId;
     level = 1;
     bonuses = {
