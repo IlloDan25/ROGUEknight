@@ -1,4 +1,5 @@
 import { Game } from './game.js';
+import { createLanMultiplayer } from './lan-multiplayer.js';
 
 const titleScreen = document.getElementById('title-screen');
 const welcomePanel = document.getElementById('welcome-panel');
@@ -140,3 +141,5 @@ document.addEventListener('keydown', event => {
 		first.focus();
 	}
 });
+
+createLanMultiplayer({ Game });
