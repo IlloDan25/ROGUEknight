@@ -1589,11 +1589,15 @@ export const Game = (() => {
     const speaker = getElementById('dialogue-speaker');
     const showFinalBossSpeaker = finalBossSpeaker && level === 100 && enemy?.n === 'Tarrasque';
     game.classList.add('has-dialogue');
+    game.classList.toggle('final-boss-speaking', showFinalBossSpeaker);
     speaker.hidden = !showFinalBossSpeaker;
     if (showFinalBossSpeaker) {
       const phase = enemy.phaseTwo ? 2 : 1;
-      speaker.src = `./sprites/monsters/tarrasque-phase-${phase}.png`;
+      speaker.src = `./sprites/dialogue/final-boss-phase-${phase}.png`;
       speaker.alt = phase === 2 ? 'Diosa del Caos: Tarrasque' : 'Tarrasque';
+      messageOutput.dataset.speaker = phase === 2 ? 'DIOSA DEL CAOS · FASE II' : 'TARRASQUE · FASE I';
+    } else {
+      messageOutput.dataset.speaker = 'DIÁLOGO';
     }
     messageOutput.classList.toggle('is-corrupted', corrupted);
     messageOutput.textContent = '';
@@ -1607,6 +1611,7 @@ export const Game = (() => {
       await waitForDelay(Math.max(milliseconds, readingDelay));
     } finally {
       game.classList.remove('has-dialogue');
+      game.classList.remove('final-boss-speaking');
       speaker.hidden = true;
     }
   }
