@@ -12,6 +12,7 @@ import {
   isSabotagedAction,
   passesStatusChance,
   SCROLL_REWARD_WEIGHT,
+  shouldStartFinalBossSecondPhase,
   shouldMimicHealing,
   tickStatusDuration,
   tickStatusDurations,
@@ -66,6 +67,29 @@ test('bosses retain their health and attack multipliers', () => {
   const boss = getEnemyCombatStats(100, true);
   near(boss.mx / regular.mx, 2.5, .001);
   near(boss.attack / regular.attack, 1.4);
+});
+
+test('the final boss only enters phase two after its first health bar is depleted', () => {
+  equal(shouldStartFinalBossSecondPhase({
+    isFinalBoss: true,
+    phaseTwo: false,
+    health: 1,
+  }), false);
+  equal(shouldStartFinalBossSecondPhase({
+    isFinalBoss: true,
+    phaseTwo: false,
+    health: 0,
+  }), true);
+  equal(shouldStartFinalBossSecondPhase({
+    isFinalBoss: true,
+    phaseTwo: true,
+    health: 0,
+  }), false);
+  equal(shouldStartFinalBossSecondPhase({
+    isFinalBoss: false,
+    phaseTwo: false,
+    health: 0,
+  }), false);
 });
 
 test('Varek starter damage has a bounded high-level multiplier', () => {
