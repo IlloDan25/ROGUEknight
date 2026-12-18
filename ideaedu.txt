@@ -1,0 +1,7 @@
+Poner pistolero:
+Mecanica Única: Barra de balas, 6 balas.
+Cada bala es un ataque de tipo "disparo".
+Si se queda sin balas debe recargar -> Usar objeto unico balas de municion.
+
+Mecanica:
+Personaje con habilidades condicionales.
