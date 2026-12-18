@@ -110,7 +110,6 @@
       <span id="zn"></span>
       <button id="return-menu" type="button" aria-label="Volver al menú principal" disabled>Menu</button>
     </header>
-    <output class="box combat-log" id="log" aria-live="polite" aria-atomic="true"></output>
     <section id="final-boss-hud" class="final-boss-hud" aria-label="Vida del jefe final" hidden>
       <div class="final-boss-hud-heading">
         <strong id="final-boss-name"></strong>
@@ -171,6 +170,9 @@
       </div>
     </section>
   </section>
+  <div id="dialogue-shade" aria-hidden="true"></div>
+  <output class="box combat-log" id="log" aria-live="polite" aria-atomic="true"></output>
+  <img id="dialogue-speaker" class="dialogue-speaker" alt="" hidden>
 
   <!-- Acciones disponibles y detalles del combate -->
   <footer class="ui" aria-label="Controles de combate">

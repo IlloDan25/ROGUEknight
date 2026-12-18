@@ -31,6 +31,7 @@ import {
   isSabotagedAction,
   passesStatusChance,
   SCROLL_REWARD_WEIGHT,
+  shouldStartFinalBossSecondPhase,
   shouldMimicHealing,
   tickStatusDuration,
   tickStatusDurations,
@@ -1146,12 +1147,24 @@ export const Game = (() => {
 
   async function activateBossPhaseTwo() {
     const counterBuild = enemy?.counterBuild;
-    if (!enemy?.b || !counterBuild || counterBuild.phaseTwo
-      || enemy.hp > enemy.mx * .5 || enemy.hp <= 0) return false;
+    const isFinalBoss = level === 100 && enemy?.n === 'Tarrasque';
+    if (!enemy?.b || !counterBuild || !shouldStartFinalBossSecondPhase({
+      isFinalBoss,
+      phaseTwo: enemy.phaseTwo,
+      health: enemy.hp,
+    })) return false;
 
     counterBuild.phaseTwo = true;
     enemy.phaseTwo = true;
+    enemy.hp = enemy.mx;
+    enemy.statuses = [];
+    stun = 0;
+    const scene = document.querySelector('.scene');
+    playAnimation(scene, 'shake');
+    playAnimation(scene, 'phase-awakening');
     renderEnemy();
+    renderInterface();
+    playAnimation(getElementById('eimg'), 'phase-reforming');
     await typeBossMessage('FASE II: El Tarrasque revela su forma verdadera. Las rondas que borraste han vuelto.');
     if (counterBuild.echoDebtClaimed) return true;
     counterBuild.echoDebtClaimed = true;
@@ -1570,19 +1583,36 @@ export const Game = (() => {
     return shield;
   }
 
-  async function typeMessage(message, milliseconds = 700, corrupted = false) {
+  async function typeMessage(message, milliseconds = 700, corrupted = false, finalBossSpeaker = false) {
     const messageOutput = getElementById('log');
+    const game = getElementById('c');
+    const speaker = getElementById('dialogue-speaker');
+    const showFinalBossSpeaker = finalBossSpeaker && level === 100 && enemy?.n === 'Tarrasque';
+    game.classList.add('has-dialogue');
+    speaker.hidden = !showFinalBossSpeaker;
+    if (showFinalBossSpeaker) {
+      const phase = enemy.phaseTwo ? 2 : 1;
+      speaker.src = `./sprites/monsters/tarrasque-phase-${phase}.png`;
+      speaker.alt = phase === 2 ? 'Diosa del Caos: Tarrasque' : 'Tarrasque';
+    }
     messageOutput.classList.toggle('is-corrupted', corrupted);
     messageOutput.textContent = '';
-    for (const character of message) {
-      messageOutput.textContent += character;
-      await waitForDelay(12);
+    try {
+      for (const character of message) {
+        messageOutput.textContent += character;
+        await waitForDelay(12);
+      }
+      const wordCount = message.trim().split(/\s+/).length;
+      const readingDelay = Math.max(1400, Math.min(4200, wordCount * 220));
+      await waitForDelay(Math.max(milliseconds, readingDelay));
+    } finally {
+      game.classList.remove('has-dialogue');
+      speaker.hidden = true;
     }
-    await waitForDelay(milliseconds);
   }
 
   async function typeBossMessage(message, milliseconds = 700) {
-    return typeMessage(message, milliseconds, true);
+    return typeMessage(message, milliseconds, true, true);
   }
 
   function applySkillRarity(element, skill) {
@@ -1713,6 +1743,7 @@ export const Game = (() => {
     enemyElement.classList.toggle('final-boss', isFinalBoss);
     enemyElement.classList.toggle('phase-two', isFinalBoss && enemy.phaseTwo);
     document.querySelector('.scene').classList.toggle('has-final-boss', isFinalBoss);
+    getElementById('c').classList.toggle('has-final-boss', isFinalBoss);
     enemyElement.classList.remove('is-possessed');
     getElementById('pfe').style.background = isBoss
       ? 'radial-gradient(rgba(255,0,0,0.4) 20%,transparent 70%)'
@@ -2879,7 +2910,6 @@ export const Game = (() => {
       }
     }
 
-    await activateBossPhaseTwo();
     if (hp <= 0) {
       if (bag.fen > 0) {
         bag.fen--;
@@ -2919,6 +2949,28 @@ export const Game = (() => {
 
   async function win() {
     lockCombatControls();
+    const isFinalBoss = level === 100 && enemy.n === 'Tarrasque';
+    if (shouldStartFinalBossSecondPhase({
+      isFinalBoss,
+      phaseTwo: enemy.phaseTwo,
+      health: enemy.hp,
+    })) {
+      await activateBossPhaseTwo();
+      if (hp <= 0) {
+        if (bag.fen > 0) {
+          bag.fen--;
+          hp = Math.ceil(getMaxHealth() / 2);
+          renderInterface();
+          await typeMessage(`La pluma de fénix devuelve a ${getCharacterName()} a la pelea.`);
+        } else {
+          return lose();
+        }
+      }
+      renderInterface();
+      showCombatActions();
+      return;
+    }
+
     if (!enemy.defeatRecorded) {
       RunTracker.recordEnemyDefeat({
         name: enemy.n,

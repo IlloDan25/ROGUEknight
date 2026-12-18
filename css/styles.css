@@ -28,6 +28,7 @@ body {
   user-select: none
 }
 #c {
+  position: relative;
   width: min(100vw,960px);
   height: min(100%,600px);
   display: flex;
@@ -1924,7 +1925,7 @@ button small {
   bottom: 42%;
   width: min(24%, 14rem);
 }
-.scene.has-final-boss #log {
+#c.has-final-boss #log {
   top: 20%;
   left: 27%;
   max-width: 70%;
@@ -1957,7 +1958,7 @@ button small {
     bottom: 42%;
     width: 24%;
   }
-  .scene.has-final-boss #log {
+  #c.has-final-boss #log {
     top: 22%;
     left: 27%;
     max-width: 70%;
@@ -1968,6 +1969,100 @@ button small {
   90% { transform: translateX(-.12rem); }
   94% { transform: translateX(.12rem); }
 }
-.scene.has-final-boss #log.is-corrupted {
+#c.has-final-boss #log.is-corrupted {
   animation-name: final-boss-corrupted-log;
+}
+
+#dialogue-shade {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  background: rgba(0, 0, 0, .7);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease-out;
+}
+#c.has-dialogue #dialogue-shade {
+  opacity: 1;
+}
+#c.has-dialogue #log {
+  top: auto;
+  right: 3%;
+  bottom: 3%;
+  left: 3%;
+  z-index: 22;
+  width: 94%;
+  max-width: none;
+  min-height: 18%;
+  padding: .9rem 1.2rem;
+  padding-right: min(30%, 17rem);
+  transform: none;
+  border-color: rgba(234, 210, 164, .95);
+  background: linear-gradient(180deg, rgba(28, 27, 35, .98), rgba(11, 12, 19, .98));
+  box-shadow: 0 0 .7rem rgba(0, 0, 0, .9), inset 0 0 .4rem rgba(234, 210, 164, .16);
+  font-size: clamp(.62rem, 1.25vw, .82rem);
+  line-height: 1.9;
+  text-align: left;
+}
+#c.has-dialogue #log.is-corrupted {
+  animation: none;
+}
+.dialogue-speaker {
+  position: absolute;
+  right: 4%;
+  bottom: 17%;
+  z-index: 21;
+  width: min(29%, 18rem);
+  height: 48%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 0 .8rem rgba(0, 0, 0, .9));
+  pointer-events: none;
+}
+.dialogue-speaker[hidden] {
+  display: none;
+}
+.scene.phase-awakening #bg {
+  animation: final-boss-awakening .2s steps(2, end) 5;
+}
+#eimg.phase-reforming {
+  animation: final-boss-reforming 1.15s ease-out;
+}
+@keyframes final-boss-awakening {
+  0%, 100% { filter: brightness(.55) saturate(.8); }
+  50% { filter: brightness(1.9) saturate(1.8); }
+}
+@keyframes final-boss-reforming {
+  0% { opacity: .15; filter: brightness(3) saturate(0); }
+  45% { opacity: .75; filter: brightness(2) saturate(1.6); }
+  100% { opacity: 1; filter: none; }
+}
+@media (max-width: 640px) {
+  #c.has-dialogue #log {
+    right: 2%;
+    bottom: 2%;
+    left: 2%;
+    width: 96%;
+    min-height: 24%;
+    padding: .7rem .85rem;
+    padding-right: 34%;
+    font-size: .58rem;
+    line-height: 1.8;
+  }
+  .dialogue-speaker {
+    right: 2%;
+    bottom: 23%;
+    width: 36%;
+    height: 35%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #dialogue-shade {
+    transition: none;
+  }
+  .scene.phase-awakening #bg,
+  #eimg.phase-reforming {
+    animation-duration: .01ms;
+    animation-iteration-count: 1;
+  }
 }

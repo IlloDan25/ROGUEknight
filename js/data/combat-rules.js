@@ -91,6 +91,10 @@ export function getKarmaEchoDamage(enemyAttack, maxHealth, overkill) {
   ));
 }
 
+export function shouldStartFinalBossSecondPhase({ isFinalBoss, phaseTwo, health }) {
+  return isFinalBoss && !phaseTwo && health <= 0;
+}
+
 export function getParryMessage(outcome, damageResult, damageMessage, reflectedDamage = 0) {
   if (outcome === 'good') {
     return `Parry exitoso: ${damageMessage} Devuelves ${reflectedDamage} de daño.`;
