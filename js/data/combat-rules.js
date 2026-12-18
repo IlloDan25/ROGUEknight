@@ -12,6 +12,7 @@ export function getEnemyCombatStats(level, isBoss) {
 }
 
 export function getBarPercentage(fraction) {
+  if (!Number.isFinite(fraction)) return 0;
   const clampedFraction = Math.max(0, Math.min(1, fraction));
   return clampedFraction === 0 ? 0 : Math.max(1, Math.ceil(clampedFraction * 100));
 }

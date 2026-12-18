@@ -19,6 +19,7 @@ import {
   tickStatusDurations,
 } from '../js/data/combat-rules.js?test-suite=v5';
 import { createRunTracker } from '../js/run-tracker.js?test-suite=v1';
+import { restoreSaveStatuses } from '../js/data/save-rules.js?test-suite=v1';
 import {
   JEANNE_SKILLS,
   JEANNE_SKILL_LINES,
@@ -76,6 +77,23 @@ test('health bars remain visible while a high-health enemy has any HP left', () 
   equal(getBarPercentage(0), 0);
   equal(getBarPercentage(0.5), 50);
   equal(getBarPercentage(1), 100);
+  equal(getBarPercentage(Number.NaN), 0);
+  equal(getBarPercentage(Number.POSITIVE_INFINITY), 0);
+});
+
+test('save restoration preserves damage-over-time source and mitigation data', () => {
+  const [status] = restoreSaveStatuses([{
+    id: 'poison',
+    label: 'Veneno',
+    turns: 2,
+    damage: 8,
+    sourceSkill: 'Flecha venenosa',
+    damageTypes: ['Veneno', 'Fuego'],
+    attackType: 'mag',
+  }], ['poison'], 'Estados del enemigo');
+  equal(status.sourceSkill, 'Flecha venenosa');
+  equal(status.damageTypes.join(','), 'Veneno,Fuego');
+  equal(status.attackType, 'mag');
 });
 
 test('the final boss only enters phase two after its first health bar is depleted', () => {

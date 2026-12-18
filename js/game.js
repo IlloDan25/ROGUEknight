@@ -37,6 +37,7 @@ import {
   tickStatusDuration,
   tickStatusDurations,
 } from './data/combat-rules.js';
+import { restoreSaveStatuses } from './data/save-rules.js';
 import {
   MONSTER_CLASSES,
   MONSTER_LOOT_TABLE,
@@ -676,43 +677,6 @@ export const Game = (() => {
       throw new Error('La lista de habilidades guardada no es válida.');
     }
     return savedSkills.map(skill => restoreSaveSkill(skill, characterId));
-  }
-
-  function restoreSaveStatuses(savedStatuses, allowedIds, label) {
-    if (!Array.isArray(savedStatuses) || savedStatuses.length > 16) {
-      throw new Error(`${label} no son válidos.`);
-    }
-
-    const seenIds = new Set();
-    return savedStatuses.map(savedStatus => {
-      requireSaveRecord(savedStatus, label);
-      if (!allowedIds.includes(savedStatus.id) || seenIds.has(savedStatus.id)) {
-        throw new Error(`${label} incluyen un estado no válido.`);
-      }
-      if (typeof savedStatus.label !== 'string' || savedStatus.label.length > 80) {
-        throw new Error(`${label} incluyen una etiqueta no válida.`);
-      }
-      seenIds.add(savedStatus.id);
-
-      const status = { id: savedStatus.id, label: savedStatus.label };
-      for (const key of ['turns', 'damage', 'shield', 'maxShield', 'bonus']) {
-        if (savedStatus[key] !== undefined) {
-          status[key] = requireSaveNumber(savedStatus[key], 'Valor de estado', 0, 1_000_000_000_000);
-        }
-      }
-      if (savedStatus.reduction !== undefined) {
-        status.reduction = requireSaveNumber(savedStatus.reduction, 'Reducción de daño', 0, 100);
-      }
-      if (savedStatus.success !== undefined) {
-        if (typeof savedStatus.success !== 'boolean') throw new Error('El resultado de suerte guardado no es válido.');
-        status.success = savedStatus.success;
-      }
-      if (savedStatus.deferFirstTick !== undefined) {
-        if (typeof savedStatus.deferFirstTick !== 'boolean') throw new Error('La duración guardada no es válida.');
-        status.deferFirstTick = savedStatus.deferFirstTick;
-      }
-      return status;
-    });
   }
 
   function getSaveData() {
@@ -2918,17 +2882,6 @@ export const Game = (() => {
       if (bag.fen > 0) {
         bag.fen--;
         hp = Math.ceil(getMaxHealth() / 2);
-        await typeMessage(`La pluma de fénix devuelve a ${getCharacterName()} a la pelea.`);
-      } else {
-        return lose();
-      }
-    }
-
-    if (hp <= 0) {
-      if (bag.fen > 0) {
-        bag.fen--;
-        hp = Math.ceil(getMaxHealth() / 2);
-        renderInterface();
         await typeMessage(`La pluma de fénix devuelve a ${getCharacterName()} a la pelea.`);
       } else {
         return lose();
