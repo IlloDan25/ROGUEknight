@@ -28,6 +28,16 @@ const SPEEDS = {
 };
 
 const EXACT_TRANSLATIONS = {
+  'El Jefe aprovecha el turno.': {
+    en: 'The Boss takes advantage of the turn.',
+    ja: 'ボスはターンを利用した。',
+    zh: '首领趁机行动。',
+  },
+  'El Jefe disipa tus mejoras de combate.': {
+    en: 'The Boss dispels your combat buffs.',
+    ja: 'ボスはあなたの強化効果を解除した。',
+    zh: '首领驱散了你的战斗增益。',
+  },
   'El Libro se abre por completo. Vanitas entra en frenesí.': {
     en: 'The Book opens completely. Vanitas enters a frenzy.',
     ja: '本が完全に開く。ヴァニタスは狂乱状態に入る。',
@@ -147,6 +157,90 @@ const EXACT_TRANSLATIONS = {
 
 const TEMPLATE_TRANSLATIONS = [
   {
+    pattern: /^FASE II: El Tarrasque revela su forma verdadera\. Las rondas que borraste han vuelto\.$/,
+    render: (_match, language) => ({
+      en: 'PHASE II: The Tarrasque reveals its true form. The rounds you erased have returned.',
+      ja: '第2形態：タラスクが真の姿を現す。消し去ったラウンドが戻ってきた。',
+      zh: '第二阶段：塔拉斯克显露出真正形态。你抹去的回合回来了。',
+    })[language],
+  },
+  {
+    pattern: /^Eco de (.+) \((.+)\): reclama (\d+) PV de deuda kármica\.$/,
+    render: (match, language) => ({
+      en: `${match[1]}'s echo (${match[2]}) claims ${match[3]} HP of karmic debt.`,
+      ja: `${match[1]}の残響（${match[2]}）がカルマの負債としてHPを${match[3]}奪う。`,
+      zh: `${match[1]}的回响（${match[2]}）索取了${match[3]}点生命值作为业力债务。`,
+    })[language],
+  },
+  {
+    pattern: /^La carta (.+) de (Picas|Corazones|Diamantes|Tréboles) (.+?)(?: El Jefe refleja (\d+) de daño\.)?$/,
+    render: (match, language) => {
+      const suits = {
+        en: { Picas: 'Spades', Corazones: 'Hearts', Diamantes: 'Diamonds', 'Tréboles': 'Clubs' },
+        ja: { Picas: 'スペード', Corazones: 'ハート', Diamantes: 'ダイヤ', 'Tréboles': 'クラブ' },
+        zh: { Picas: '黑桃', Corazones: '红桃', Diamantes: '方块', 'Tréboles': '梅花' },
+      }[language];
+      const effects = [
+        [/^lanza un crítico corrupto que cura al Jefe (\d+) PV\.$/, {
+          en: value => `lands a corrupted critical hit that heals the Boss for ${value} HP.`,
+          ja: value => `汚染されたクリティカルを放ち、ボスのHPを${value}回復させた。`,
+          zh: value => `打出腐化暴击，为首领恢复了${value}点生命值。`,
+        }],
+        [/^inflige (\d+) de daño( crítico)? y Varek recupera (\d+) PV\.$/, {
+          en: (damage, critical, healing) => `deals ${damage} damage${critical ? ' as a critical hit' : ''} and Varek recovers ${healing} HP.`,
+          ja: (damage, critical, healing) => `${damage}ダメージ${critical ? '（クリティカル）' : ''}を与え、ヴァレクはHPを${healing}回復した。`,
+          zh: (damage, critical, healing) => `造成${damage}点${critical ? '暴击' : ''}伤害，瓦雷克恢复了${healing}点生命值。`,
+        }],
+        [/^restaura (\d+) PV\.$/, {
+          en: value => `restores ${value} HP.`,
+          ja: value => `HPを${value}回復した。`,
+          zh: value => `恢复了${value}点生命值。`,
+        }],
+        [/^intenta un escudo, pero el Jefe lo invierte y absorbe su poder\.$/, {
+          en: () => 'tries to raise a shield, but the Boss reverses it and absorbs its power.',
+          ja: () => '盾を張ろうとしたが、ボスに反転され、その力を吸収された。',
+          zh: () => '试图举起护盾，但首领将其反转并吸收了力量。',
+        }],
+        [/^prepara un escudo que reduce el próximo golpe un (\d+)%\.$/, {
+          en: value => `prepares a shield that reduces the next hit by ${value}%.`,
+          ja: value => `次の攻撃を${value}%軽減する盾を構えた。`,
+          zh: value => `准备了一个护盾，可使下一次攻击伤害降低${value}%。`,
+        }],
+        [/^intenta aumentar su ataque, pero el Jefe le roba el poder y lo vuelve una maldición\.$/, {
+          en: () => 'tries to increase its attack, but the Boss steals the power and turns it into a curse.',
+          ja: () => '攻撃力を上げようとしたが、ボスに力を奪われ、呪いに変えられた。',
+          zh: () => '试图提高攻击力，但首领夺走力量并将其化为诅咒。',
+        }],
+        [/^aumenta el ataque físico de Varek en (\d+) durante sus próximos 2 turnos\.$/, {
+          en: value => `increases Varek's physical attack by ${value} for the next 2 turns.`,
+          ja: value => `次の2ターン、ヴァレクの物理攻撃力が${value}上昇する。`,
+          zh: value => `瓦雷克接下来2回合的物理攻击提高${value}点。`,
+        }],
+      ];
+      const effect = effects.find(([pattern]) => pattern.test(match[3]));
+      if (!effect) return null;
+      const values = match[3].match(effect[0]);
+      const translatedEffect = effect[1][language](...values.slice(1));
+      const reflection = match[4]
+        ? ({
+          en: ` The Boss reflects ${match[4]} damage.`,
+          ja: ` ボスは${match[4]}ダメージを反射した。`,
+          zh: ` 首领反弹了${match[4]}点伤害。`,
+        })[language]
+        : '';
+      const face = ({
+        en: { As: 'Ace' },
+        ja: { As: 'エース' },
+        zh: { As: 'A' },
+      })[language][match[1]] || match[1];
+      return ({
+        en: `The ${face} of ${suits[match[2]]} ${translatedEffect}${reflection}`,
+        ja: `${suits[match[2]]}の${face}は${translatedEffect}${reflection}`,
+        zh: `${suits[match[2]]}${face}${translatedEffect}${reflection}`,
+      })[language];
+    },
+  },
+  {
     pattern: /^¡Comienza la aventura! (.+) bloquea el camino\.$/,
     render: (match, language) => ({
       en: `The adventure begins! ${match[1]} blocks the way.`,
@@ -179,7 +273,7 @@ const TEMPLATE_TRANSLATIONS = [
     })[language],
   },
   {
-    pattern: /^¡(.+) cae dormido durante (\d+) turnos\.$/,
+    pattern: /^(.+) cae dormido durante (\d+) turnos\.$/,
     render: (match, language) => ({
       en: `${match[1]} falls asleep for ${match[2]} turns.`,
       ja: match[1] + 'は' + match[2] + 'ターン眠りについた。',
@@ -435,7 +529,7 @@ const TEMPLATE_TRANSLATIONS = [
     })[language],
   },
   {
-    pattern: /^¡(.+) ha caído\.\.\.$/,
+    pattern: /^(.+) ha caído\.\.\.$/,
     render: (match, language) => ({
       en: `${match[1]} has fallen...`,
       ja: match[1] + 'は倒れた……',
@@ -494,6 +588,28 @@ const TEMPLATE_TRANSLATIONS = [
           ? match[3] + 'は' + match[4] + 'ダメージを受けた。'
           : match[3] + '受到' + match[4] + '点伤害。';
       return [...barriers, hit].join(language === 'en' ? ' ' : '');
+    },
+  },
+  {
+    pattern: /^((?:La barrera mágica absorbe \d+ de daño(?: y se rompe)?\. )?)((?:La barrera absorbe \d+ de daño(?: y se rompe)?\. )?)(.+) no recibe daño\.$/,
+    render: (match, language) => {
+      const barriers = [[match[1], true], [match[2], false]].filter(([text]) => text).map(([text, isMagic]) => {
+        const amount = text.match(/\d+/)?.[0] || '0';
+        const broken = text.includes('se rompe');
+        if (language === 'en') {
+          return `${isMagic ? 'Magic barrier' : 'Barrier'} absorbs ${amount} damage${broken ? ' and breaks' : ''}.`;
+        }
+        if (language === 'ja') {
+          return `${isMagic ? '魔法バリア' : 'バリア'}が${amount}ダメージを吸収${broken ? 'して破壊された' : 'した'}。`;
+        }
+        return `${isMagic ? '魔法屏障' : '屏障'}吸收了${amount}点伤害${broken ? '并破裂' : ''}。`;
+      });
+      const protectedText = language === 'en'
+        ? `${match[3]} takes no damage.`
+        : language === 'ja'
+          ? match[3] + 'はダメージを受けなかった。'
+          : match[3] + '没有受到伤害。';
+      return [...barriers, protectedText].join(language === 'en' ? ' ' : '');
     },
   },
   {
@@ -585,6 +701,54 @@ const TEMPLATE_TRANSLATIONS = [
     })[language],
   },
   {
+    pattern: /^¿De verdad crees que (.+) funcionará aquí después de usarla (\d+) veces\?$/,
+    render: (match, language) => ({
+      en: `Do you really think ${match[1]} will work here after using it ${match[2]} times?`,
+      ja: `${match[1]}を${match[2]}回使った後でも、ここで通用すると思うのか？`,
+      zh: `${match[1]}已经用过${match[2]}次了，你真以为它在这里还管用吗？`,
+    })[language],
+  },
+  {
+    pattern: /^Siempre te curas cuando bajas del (\d+)%\. Qué predecible\.$/,
+    render: (match, language) => ({
+      en: `You always heal when your health falls below ${match[1]}%. How predictable.`,
+      ja: `HPが${match[1]}%を下回るといつも回復する。実に予測しやすい。`,
+      zh: `你的生命值低于${match[1]}%时总会治疗。真是容易预测。`,
+    })[language],
+  },
+  {
+    pattern: /^He contado cada punto de daño de (.+)\. Ya no tienes secretos\.$/,
+    render: (match, language) => ({
+      en: `I have counted every point of ${match[1]} damage. You have no secrets left.`,
+      ja: `${match[1]}のダメージをすべて数えた。もう秘密はない。`,
+      zh: `我已经计算了你造成的每一点${match[1]}伤害。你没有秘密了。`,
+    })[language],
+  },
+  {
+    pattern: /^He observado tus (\d+) ejecuciones y (\d+) puntos de daño excedente\.$/,
+    render: (match, language) => ({
+      en: `I have witnessed your ${match[1]} executions and ${match[2]} points of overkill damage.`,
+      ja: `${match[1]}回の処刑と${match[2]}ポイントのオーバーキルを見届けた。`,
+      zh: `我见证了你完成的${match[1]}次处决和${match[2]}点过量伤害。`,
+    })[language],
+  },
+  {
+    pattern: /^(.+) sale de la página y se vuelve contra el nuevo enemigo\.$/,
+    render: (match, language) => ({
+      en: `${match[1]} steps out of the page and turns against the new enemy.`,
+      ja: match[1] + 'はページから現れ、新たな敵に立ち向かった。',
+      zh: match[1] + '从书页中现身，转而对抗新的敌人。',
+    })[language],
+  },
+  {
+    pattern: /^(.+) recibió (\d+) de daño y no recibe daño gracias al Bastión del Señor\.$/,
+    render: (match, language) => ({
+      en: `${match[1]} took ${match[2]} damage, but the Lord's Bastion negated it.`,
+      ja: `${match[1]}は${match[2]}ダメージを受けたが、主の砦がそれを無効化した。`,
+      zh: `${match[1]}受到${match[2]}点伤害，但领主壁垒将其抵消了。`,
+    })[language],
+  },
+  {
     pattern: /^Jeanne alza una barrera mágica de (\d+) PV\.$/,
     render: (match, language) => ({
       en: `Jeanne raises a magic barrier of ${match[1]} HP.`,
@@ -656,11 +820,85 @@ export function setKeyBinding(action, code) {
   persistSettings();
 }
 
+function translatePlayerEffects(message, language) {
+  const match = message.match(/^(.+?) (.+)\.$/);
+  if (!match || !/^(?:crea una barrera|queda protegido|recupera \d+ PV|elimina \d+ estados|prepara un \d+%|asegura un crítico|arriesga el próximo ataque|el Jefe absorbe)/.test(match[2])) {
+    return null;
+  }
+
+  const phraseTranslations = [
+    [/el Jefe absorbe la mejora y te deja una maldición/g, {
+      en: 'the Boss absorbs the buff and curses you',
+      ja: 'ボスは強化を吸収してあなたに呪いをかける',
+      zh: '首领吸收了增益并诅咒了你',
+    }],
+    [/crea una barrera de (\d+) PV/g, {
+      en: value => `creates a ${value} HP barrier`,
+      ja: value => `${value}HPのバリアを作る`,
+      zh: value => `创造一道${value}点生命值的屏障`,
+    }],
+    [/queda protegido de todo daño durante (\d+) turnos/g, {
+      en: value => `is protected from all damage for ${value} turns`,
+      ja: value => `${value}ターンの間、すべてのダメージから守られる`,
+      zh: value => `在${value}回合内免疫所有伤害`,
+    }],
+    [/recupera (\d+) PV/g, {
+      en: value => `recovers ${value} HP`,
+      ja: value => `HPを${value}回復する`,
+      zh: value => `恢复${value}点生命值`,
+    }],
+    [/elimina (\d+) estados alterados/g, {
+      en: value => `removes ${value} status effects`,
+      ja: value => `${value}個の状態異常を解除する`,
+      zh: value => `移除${value}个异常状态`,
+    }],
+    [/prepara un (\d+)% más de crítico para el siguiente ataque/g, {
+      en: value => `adds ${value}% critical chance to the next attack`,
+      ja: value => `次の攻撃のクリティカル率を${value}%上げる`,
+      zh: value => `使下一次攻击的暴击率提高${value}%`,
+    }],
+    [/asegura un crítico en el próximo ataque/g, {
+      en: 'guarantees a critical hit on the next attack',
+      ja: '次の攻撃が必ずクリティカルになる',
+      zh: '确保下一次攻击必定暴击',
+    }],
+    [/arriesga el próximo ataque a fallar/g, {
+      en: 'risks missing the next attack',
+      ja: '次の攻撃が外れる危険を冒す',
+      zh: '下一次攻击有可能落空',
+    }],
+  ];
+
+  let effects = match[2];
+  for (const [pattern, translations] of phraseTranslations) {
+    effects = effects.replace(pattern, (...values) => {
+      const translation = translations[language];
+      return typeof translation === 'function' ? translation(values[1]) : translation;
+    });
+  }
+  const conjunction = { en: ' and ', ja: '、', zh: '，' }[language];
+  return `${match[1]} ${effects.replace(/ y /g, conjunction)}.`;
+}
+
 export function translateDialogue(message) {
   const language = settings.language;
   if (language === 'es') return message;
   const exact = EXACT_TRANSLATIONS[message];
   if (exact?.[language]) return exact[language];
+  const playerEffects = translatePlayerEffects(message, language);
+  if (playerEffects) return playerEffects;
+  const statusDamage = message.match(/^(.+) sufre (.+?)\. (.+)$/);
+  if (statusDamage) {
+    const status = statusDamage[2]
+      .replace(/sangrado/gi, ({ en: 'bleeding', ja: '出血', zh: '流血' })[language])
+      .replace(/veneno/gi, ({ en: 'poison', ja: '毒', zh: '中毒' })[language])
+      .replace(/quemadura/gi, ({ en: 'burning', ja: '火傷', zh: '灼烧' })[language]);
+    return ({
+      en: `${statusDamage[1]} suffers ${status}. ${translateDialogue(statusDamage[3])}`,
+      ja: `${statusDamage[1]}は${status}状態。${translateDialogue(statusDamage[3])}`,
+      zh: `${statusDamage[1]}受到${status}效果。${translateDialogue(statusDamage[3])}`,
+    })[language];
+  }
   for (const entry of TEMPLATE_TRANSLATIONS) {
     const match = message.match(entry.pattern);
     if (match) return entry.render(match, language) || message;
