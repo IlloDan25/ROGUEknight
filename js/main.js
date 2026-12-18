@@ -13,6 +13,7 @@ const gameRoot = document.getElementById('c');
 const difficultyOpenButton = document.getElementById('difficulty-open');
 const difficultyBackButton = document.getElementById('difficulty-back');
 const characterButtons = [...document.querySelectorAll('.class-option[data-character]')];
+const characterCarousel = document.querySelector('.class-options');
 const characterDetails = {
 	solaris: {
 		name: 'Solaris',
@@ -63,6 +64,10 @@ const settingsFeedback = document.getElementById('settings-feedback');
 let selectedCharacterId = 'solaris';
 let settingsReturnToGameMenu = false;
 let capturingBinding = null;
+let carouselSettleTimer = 0;
+let gamepadAnimationFrame = 0;
+let gamepadDirection = 0;
+let gamepadNextMoveAt = 0;
 
 const KEY_NAMES = {
 	Space: 'Espacio',
@@ -81,9 +86,93 @@ function displayKey(code) {
 	return code;
 }
 
+function getSelectedCharacterIndex() {
+	return characterButtons.findIndex(button => button.dataset.character === selectedCharacterId);
+}
+
+function emitCharacterCarouselEvent(name) {
+	const index = getSelectedCharacterIndex();
+	const button = characterButtons[index];
+	if (!button) return;
+	characterCarousel.dispatchEvent(new CustomEvent(name, {
+		bubbles: true,
+		detail: { id: button.dataset.character, index },
+	}));
+}
+
+function finishCharacterCarouselTransition() {
+	if (!carouselSettleTimer) return;
+	window.clearTimeout(carouselSettleTimer);
+	carouselSettleTimer = 0;
+	emitCharacterCarouselEvent('character-carousel-settle');
+}
+
+function renderCharacterCarousel() {
+	const selectedIndex = getSelectedCharacterIndex();
+	if (selectedIndex < 0) return;
+	const radius = Math.min(characterCarousel.clientWidth * .34, 240);
+	characterButtons.forEach((button, index) => {
+		let offset = (index - selectedIndex + characterButtons.length) % characterButtons.length;
+		if (offset > characterButtons.length / 2) offset -= characterButtons.length;
+		const distance = Math.abs(offset);
+		button.style.setProperty('--carousel-x', `${offset * radius}px`);
+		button.style.setProperty('--carousel-y', `${distance * 10}px`);
+		button.style.setProperty('--carousel-scale', String(Math.max(.55, 1 - distance * .2)));
+		button.style.setProperty('--carousel-opacity', String(Math.max(.32, 1 - distance * .28)));
+		button.style.setProperty('--carousel-z', String(10 - distance * 2));
+		button.style.setProperty('--carousel-rotation', `${offset * -5}deg`);
+	});
+}
+
+function scheduleCharacterCarouselSettle() {
+	if (carouselSettleTimer) window.clearTimeout(carouselSettleTimer);
+	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	carouselSettleTimer = window.setTimeout(
+		finishCharacterCarouselTransition,
+		reducedMotion ? 0 : 520,
+	);
+}
+
+function moveSelectedCharacter(direction, focus = false) {
+	const currentIndex = getSelectedCharacterIndex();
+	const nextIndex = (currentIndex + direction + characterButtons.length) % characterButtons.length;
+	updateSelectedCharacter(characterButtons[nextIndex].dataset.character, focus);
+}
+
+function stopCharacterGamepadPolling() {
+	if (gamepadAnimationFrame) window.cancelAnimationFrame(gamepadAnimationFrame);
+	gamepadAnimationFrame = 0;
+	gamepadDirection = 0;
+	gamepadNextMoveAt = 0;
+}
+
+function pollCharacterGamepad() {
+	gamepadAnimationFrame = 0;
+	if (difficultyPanel.hidden) return;
+	const gamepad = [...(navigator.getGamepads?.() || [])].find(candidate => candidate?.connected);
+	const horizontalAxis = gamepad?.axes?.[0] || 0;
+	const direction = gamepad?.buttons?.[14]?.pressed || horizontalAxis < -.55
+		? -1
+		: gamepad?.buttons?.[15]?.pressed || horizontalAxis > .55 ? 1 : 0;
+	const now = performance.now();
+	if (direction && (direction !== gamepadDirection || now >= gamepadNextMoveAt)) {
+		moveSelectedCharacter(direction, true);
+		gamepadNextMoveAt = now + 240;
+	}
+	gamepadDirection = direction;
+	gamepadAnimationFrame = window.requestAnimationFrame(pollCharacterGamepad);
+}
+
+function startCharacterGamepadPolling() {
+	if (!gamepadAnimationFrame) {
+		gamepadAnimationFrame = window.requestAnimationFrame(pollCharacterGamepad);
+	}
+}
+
 function updateSelectedCharacter(characterId, focus = false) {
 	const details = characterDetails[characterId];
 	if (!details) return;
+	const changed = selectedCharacterId !== characterId;
 	selectedCharacterId = characterId;
 	characterButtons.forEach(button => {
 		const selected = button.dataset.character === characterId;
@@ -97,6 +186,11 @@ function updateSelectedCharacter(characterId, focus = false) {
 	characterDetailDescription.textContent = details.description;
 	characterDetailStats.textContent = details.stats;
 	startSelectedCharacterButton.textContent = `Jugar con ${details.name}`;
+	renderCharacterCarousel();
+	if (changed) {
+		emitCharacterCarouselEvent('character-carousel-change');
+		scheduleCharacterCarouselSettle();
+	}
 }
 
 function renderSettings() {
@@ -131,6 +225,7 @@ function closeSettings() {
 }
 
 function startCharacter(characterId) {
+	stopCharacterGamepadPolling();
 	titleScreen.hidden = true;
 	gameRoot.hidden = false;
 	Game.start(characterId);
@@ -140,26 +235,40 @@ difficultyOpenButton.addEventListener('click', () => {
 	titleScreen.dataset.view = 'difficulty';
 	welcomePanel.hidden = true;
 	difficultyPanel.hidden = false;
-	difficultyBackButton.focus();
+	renderCharacterCarousel();
+	startCharacterGamepadPolling();
+	characterButtons[getSelectedCharacterIndex()]?.focus();
 });
 
 difficultyBackButton.addEventListener('click', () => {
 	titleScreen.dataset.view = 'welcome';
 	difficultyPanel.hidden = true;
 	welcomePanel.hidden = false;
+	stopCharacterGamepadPolling();
 	difficultyOpenButton.focus();
 });
 
-characterButtons.forEach((button, index) => {
-	button.addEventListener('click', () => updateSelectedCharacter(button.dataset.character));
-	button.addEventListener('keydown', event => {
-		if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(event.key)) return;
-		event.preventDefault();
-		const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
-		const nextIndex = (index + direction + characterButtons.length) % characterButtons.length;
-		updateSelectedCharacter(characterButtons[nextIndex].dataset.character, true);
-	});
+characterCarousel.classList.add('is-carousel');
+characterCarousel.addEventListener('keydown', event => {
+	if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(event.key)) return;
+	event.preventDefault();
+	moveSelectedCharacter(event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1, true);
 });
+characterCarousel.addEventListener('wheel', event => {
+	event.preventDefault();
+	const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+	if (delta) moveSelectedCharacter(delta > 0 ? 1 : -1);
+}, { passive: false });
+characterCarousel.addEventListener('transitionend', event => {
+	if (event.propertyName === 'transform'
+		&& event.target === characterButtons[getSelectedCharacterIndex()]) {
+		finishCharacterCarouselTransition();
+	}
+});
+characterButtons.forEach(button => {
+	button.addEventListener('click', () => updateSelectedCharacter(button.dataset.character));
+});
+window.addEventListener('resize', renderCharacterCarousel);
 startSelectedCharacterButton.addEventListener('click', () => startCharacter(selectedCharacterId));
 updateSelectedCharacter(selectedCharacterId);
 
