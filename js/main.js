@@ -112,5 +112,31 @@ gameMenuModal.addEventListener('click', event => {
 });
 
 document.addEventListener('keydown', event => {
-	if (event.key === 'Escape' && !gameMenuModal.hidden) closeGameMenu();
+	const modal = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+		.find(dialog => !dialog.closest('[hidden]'));
+	if (!modal) return;
+
+	if (event.key === 'Escape' && modal.closest('#game-menu-modal')) {
+		closeGameMenu();
+		return;
+	}
+	if (event.key !== 'Tab') return;
+
+	const focusable = [...modal.querySelectorAll(
+		'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+	)].filter(element => !element.hidden && element.getClientRects().length);
+	if (!focusable.length) {
+		event.preventDefault();
+		return;
+	}
+
+	const first = focusable[0];
+	const last = focusable[focusable.length - 1];
+	if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+		event.preventDefault();
+		last.focus();
+	} else if (!event.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+		event.preventDefault();
+		first.focus();
+	}
 });
