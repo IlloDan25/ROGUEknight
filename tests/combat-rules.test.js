@@ -1,6 +1,7 @@
 import {
   chooseWeightedItems,
   getCorruptedSkillName,
+  getBarPercentage,
   getCriticalParadoxHealing,
   getEnemyCombatStats,
   getKarmaEchoDamage,
@@ -16,7 +17,7 @@ import {
   shouldMimicHealing,
   tickStatusDuration,
   tickStatusDurations,
-} from '../js/data/combat-rules.js?test-suite=v4';
+} from '../js/data/combat-rules.js?test-suite=v5';
 import { createRunTracker } from '../js/run-tracker.js?test-suite=v1';
 import {
   JEANNE_SKILLS,
@@ -67,6 +68,14 @@ test('bosses retain their health and attack multipliers', () => {
   const boss = getEnemyCombatStats(100, true);
   near(boss.mx / regular.mx, 2.5, .001);
   near(boss.attack / regular.attack, 1.4);
+});
+
+test('health bars remain visible while a high-health enemy has any HP left', () => {
+  equal(getBarPercentage(1 / 2121), 1);
+  equal(getBarPercentage(0.004), 1);
+  equal(getBarPercentage(0), 0);
+  equal(getBarPercentage(0.5), 50);
+  equal(getBarPercentage(1), 100);
 });
 
 test('the final boss only enters phase two after its first health bar is depleted', () => {

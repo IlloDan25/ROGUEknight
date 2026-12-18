@@ -429,19 +429,22 @@ body {
 }
 #grid::before,
 #info::before {
-  display: block;
-  min-height: 2rem;
-  padding: .22rem .55rem;
+  display: flex;
+  min-height: 1.9rem;
+  align-items: center;
+  justify-content: center;
+  padding: .12rem .45rem;
   border: 2px solid #c09b56;
   background: #742d32;
   box-shadow: inset 0 2px #a84c4a, inset 0 -3px #4b1d22;
   color: #fff0cf;
   font-family: var(--font-display);
-  font-size: .9rem;
+  font-size: 1rem;
   font-weight: 800;
   letter-spacing: .07em;
   line-height: 1.3;
   text-shadow: 1px 1px #32171a;
+  text-align: center;
 }
 #grid::before {
   grid-column: 1 / -1;
@@ -1672,14 +1675,19 @@ button small {
 }
 
 .inventory-section-title {
+  display: flex;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: center;
   border: 2px solid #b2955f;
-  padding: .3rem .5rem;
+  padding: .12rem .5rem;
   background: #742d32;
   color: #fff0cf;
   font-size: 1rem;
   font-weight: 800;
   letter-spacing: .06em;
   line-height: 1.8;
+  text-align: center;
   text-transform: uppercase;
 }
 
