@@ -14,6 +14,7 @@ import {
   SCROLL_REWARD_WEIGHT,
   shouldMimicHealing,
   tickStatusDuration,
+  tickStatusDurations,
 } from '../js/data/combat-rules.js?test-suite=v4';
 import { createRunTracker } from '../js/run-tracker.js?test-suite=v1';
 import {
@@ -176,6 +177,18 @@ test('deferred buffs last for exactly two later actions', () => {
   equal(buff.turns, 1);
   equal(tickStatusDuration(buff), true);
   equal(buff.turns, 0);
+});
+
+test('completed turns expire timed skills while preserving deferred buffs', () => {
+  const statuses = [
+    { id: 'invulnerable', turns: 1 },
+    { id: 'roulette-attack', turns: 2, deferFirstTick: true },
+  ];
+
+  equal(tickStatusDurations(statuses).join(','), 'invulnerable');
+  equal(statuses[0].turns, 0);
+  equal(statuses[1].turns, 2);
+  equal(statuses[1].deferFirstTick, false);
 });
 
 test('ordinary timed statuses decrement and expire normally', () => {

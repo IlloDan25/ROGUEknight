@@ -33,6 +33,7 @@ import {
   SCROLL_REWARD_WEIGHT,
   shouldMimicHealing,
   tickStatusDuration,
+  tickStatusDurations,
 } from './data/combat-rules.js';
 import {
   MONSTER_CLASSES,
@@ -1837,7 +1838,7 @@ export const Game = (() => {
 
   }
 
-  async function tickDamageStatuses(statuses, targetLabel, applyDamage) {
+  async function tickDamageStatuses(statuses, targetLabel, applyDamage, { tickDurations = true } = {}) {
     for (const effect of [...statuses]) {
       if (effect.damage && effect.turns > 0) {
         const damageResult = applyDamage(effect.damage, effect);
@@ -1856,8 +1857,39 @@ export const Game = (() => {
         }
       }
 
-      if (effect.turns !== undefined && effect.id !== 'frenzy') {
+      if (tickDurations && effect.turns !== undefined && effect.id !== 'frenzy') {
         if (tickStatusDuration(effect)) removeStatusEffect(statuses, effect.id);
+      }
+    }
+  }
+
+  async function finishPlayerTurn({ tickPlayerDamage = false } = {}) {
+    if (tickPlayerDamage) {
+      await tickDamageStatuses(
+        playerStatuses,
+        getCharacterName(),
+        damage => applyIncomingDamage(damage, false),
+        { tickDurations: false },
+      );
+    }
+
+    for (const statusId of tickStatusDurations(playerStatuses)) {
+      removeStatusEffect(playerStatuses, statusId);
+    }
+
+    if (frenzyTurns > 0) {
+      const restoredMana = Math.min(5, getMaxMana() - mp);
+      mp += restoredMana;
+      frenzyTurns--;
+      const frenzyStatus = findStatusEffect(playerStatuses, 'frenzy');
+      if (frenzyStatus) frenzyStatus.turns = frenzyTurns;
+      if (frenzyTurns === 0) {
+        removeStatusEffect(playerStatuses, 'frenzy');
+        corruption = 0;
+        nextCorruptionGain = 5;
+        await typeMessage('El frenesí se apaga. Vanitas vuelve a dominar el Libro.');
+      } else if (restoredMana > 0) {
+        await typeMessage(`El frenesí restaura ${restoredMana} MP.`);
       }
     }
   }
@@ -2281,8 +2313,10 @@ export const Game = (() => {
 
     renderInterface();
     await typeMessage(resultMessage);
-    if (enemy.hp <= 0) await win();
-    else await enemyTurn();
+    if (enemy.hp <= 0) {
+      await finishPlayerTurn();
+      await win();
+    } else await enemyTurn();
   }
 
   async function castSkill(skill) {
@@ -2571,6 +2605,7 @@ export const Game = (() => {
 
     if (enemy.hp > 0) await enemyTurn();
     else {
+      await finishPlayerTurn();
       restoreJeanneMana();
       renderInterface();
       await win();
@@ -2711,7 +2746,10 @@ export const Game = (() => {
     }
 
     if (companion) await companionAttack();
-    if (enemy.hp <= 0) return win();
+    if (enemy.hp <= 0) {
+      await finishPlayerTurn();
+      return win();
+    }
 
     const enemyIsStunned = stun || findStatusEffect(enemy.statuses, 'stun');
     if (enemyIsStunned) {
@@ -2806,7 +2844,10 @@ export const Game = (() => {
         renderInterface();
         if (companionDamageMessage) await typeMessage(companionDamageMessage);
         await waitForDelay(220);
-        if (enemy.hp <= 0) return win();
+        if (enemy.hp <= 0) {
+          await finishPlayerTurn();
+          return win();
+        }
         if (hp <= 0) {
           if (bag.fen > 0) {
             bag.fen--;
@@ -2822,11 +2863,12 @@ export const Game = (() => {
     }
 
     await tickDamageStatuses(enemy.statuses, enemy.n, recordEnemyDamageOverTime);
-    if (enemy.hp <= 0) return win();
+    if (enemy.hp <= 0) {
+      await finishPlayerTurn();
+      return win();
+    }
 
-    await tickDamageStatuses(playerStatuses, getCharacterName(), damage => {
-      return applyIncomingDamage(damage, false);
-    });
+    await finishPlayerTurn({ tickPlayerDamage: true });
     if (hp <= 0) {
       if (bag.fen > 0) {
         bag.fen--;
@@ -2834,22 +2876,6 @@ export const Game = (() => {
         await typeMessage(`La pluma de fénix devuelve a ${getCharacterName()} a la pelea.`);
       } else {
         return lose();
-      }
-    }
-
-    if (frenzyTurns > 0) {
-      const restoredMana = Math.min(5, getMaxMana() - mp);
-      mp += restoredMana;
-      frenzyTurns--;
-      const frenzyStatus = findStatusEffect(playerStatuses, 'frenzy');
-      if (frenzyStatus) frenzyStatus.turns = frenzyTurns;
-      if (frenzyTurns === 0) {
-        removeStatusEffect(playerStatuses, 'frenzy');
-        corruption = 0;
-        nextCorruptionGain = 5;
-        await typeMessage('El frenesí se apaga. Vanitas vuelve a dominar el Libro.');
-      } else if (restoredMana > 0) {
-        await typeMessage(`El frenesí restaura ${restoredMana} MP.`);
       }
     }
 

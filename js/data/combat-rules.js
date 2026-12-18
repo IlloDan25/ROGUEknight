@@ -38,6 +38,12 @@ export function tickStatusDuration(status) {
   return status.turns <= 0;
 }
 
+export function tickStatusDurations(statuses) {
+  return statuses
+    .filter(status => tickStatusDuration(status))
+    .map(status => status.id);
+}
+
 export function passesStatusChance(chance, roll) {
   return roll < chance;
 }
