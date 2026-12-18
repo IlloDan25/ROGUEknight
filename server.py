@@ -32,10 +32,12 @@ class RoomStore:
 
     @staticmethod
     def _validate_player(name, character):
-        clean_name = " ".join(str(name).split()).strip()
+        if not isinstance(name, str):
+            raise RoomError("El nombre debe tener entre 1 y 24 caracteres.")
+        clean_name = " ".join(name.split()).strip()
         if not clean_name or len(clean_name) > 24:
             raise RoomError("El nombre debe tener entre 1 y 24 caracteres.")
-        if character not in CHARACTERS:
+        if not isinstance(character, str) or character not in CHARACTERS:
             raise RoomError("El personaje seleccionado no existe.")
         return clean_name
 
@@ -176,6 +178,25 @@ class RoomStore:
         with self.lock:
             room = self._get_room(code)
             self._authenticate(room, player_id, token)
+            return self._public_room(room)
+
+    def update_profile(self, code, player_id, token, name, character):
+        clean_name = self._validate_player(name, character)
+        with self.lock:
+            room = self._get_room(code)
+            player = self._authenticate(room, player_id, token)
+            if room["status"] != "lobby":
+                raise RoomError("Los perfiles quedan bloqueados cuando empieza la partida.", 409)
+            if any(
+                other["id"] != player["id"] and other["character"] == character
+                for other in room["players"]
+            ):
+                raise RoomError("Ese personaje ya está elegido por otro jugador.", 409)
+            changed = player["name"] != clean_name or player["character"] != character
+            player["name"] = clean_name
+            player["character"] = character
+            if changed:
+                room["revision"] += 1
             return self._public_room(room)
 
     def send_chat(self, code, player_id, token, message):
@@ -332,6 +353,15 @@ class RequestHandler(BaseHTTPRequestHandler):
                     self._send_json(201, ROOMS.join(code, data.get("name"), data.get("character")))
                     return
                 player_id, token = self._player_credentials(data)
+                if action == "profile":
+                    self._send_json(200, ROOMS.update_profile(
+                        code,
+                        player_id,
+                        token,
+                        data.get("name"),
+                        data.get("character"),
+                    ))
+                    return
                 if action == "start":
                     self._send_json(200, ROOMS.start(code, player_id, token, data.get("state")))
                     return

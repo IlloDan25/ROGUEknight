@@ -1,5 +1,10 @@
 import { Game } from './game.js';
 import { createLanMultiplayer } from './lan-multiplayer.js';
+import {
+	getDialogueSettings,
+	setDialogueSetting,
+	setKeyBinding,
+} from './dialogue-settings.js';
 
 const titleScreen = document.getElementById('title-screen');
 const welcomePanel = document.getElementById('welcome-panel');
@@ -7,10 +12,38 @@ const difficultyPanel = document.getElementById('difficulty-panel');
 const gameRoot = document.getElementById('c');
 const difficultyOpenButton = document.getElementById('difficulty-open');
 const difficultyBackButton = document.getElementById('difficulty-back');
-const solarisButton = document.getElementById('select-solaris');
-const vanitasButton = document.getElementById('select-vanitas');
-const jeanneButton = document.getElementById('select-jeanne');
-const varekButton = document.getElementById('select-varek');
+const characterButtons = [...document.querySelectorAll('.class-option[data-character]')];
+const characterDetails = {
+	solaris: {
+		name: 'Solaris',
+		role: 'Caballero',
+		description: 'Va de frente y aguanta el golpe. Su armadura y su vitalidad le dan margen para resistir mientras responde con acero.',
+		stats: 'Alta defensa · Mucha vida',
+	},
+	jeanne: {
+		name: 'Jeanne',
+		role: 'Bruja',
+		description: 'Domina la magia elemental y arcana. Recupera 3 puntos de maná al terminar cada turno.',
+		stats: 'Magia · Regeneración de maná',
+	},
+	vanitas: {
+		name: 'Vanitas',
+		role: 'Bardo',
+		description: 'Pelea con la bachi de su shamisen y escribe magia en las páginas de su libro. Cada conjuro le acerca un poco más al frenesí.',
+		stats: 'Alcance · Corrupción',
+	},
+	varek: {
+		name: 'Varek',
+		role: 'Gambler · Vampiro',
+		description: 'Convierte cada herida en una apuesta. Su Baraja Sangrienta altera el combate y el sangrado alimenta su recuperación.',
+		stats: 'Robo de vida · Sangrado',
+	},
+};
+const characterDetailName = document.getElementById('character-detail-name');
+const characterDetailRole = document.getElementById('character-detail-role');
+const characterDetailDescription = document.getElementById('character-detail-description');
+const characterDetailStats = document.getElementById('character-detail-stats');
+const startSelectedCharacterButton = document.getElementById('start-selected-character');
 const returnMenuButton = document.getElementById('return-menu');
 const gameMenuModal = document.getElementById('game-menu-modal');
 const saveGameButton = document.getElementById('save-game-button');
@@ -20,6 +53,82 @@ const saveFeedback = document.getElementById('save-feedback');
 const importSaveButton = document.getElementById('import-save-button');
 const saveFileInput = document.getElementById('save-file-input');
 const importSaveStatus = document.getElementById('import-save-status');
+const settingsModal = document.getElementById('settings-modal');
+const settingsOpenButton = document.getElementById('settings-open-button');
+const gameSettingsButton = document.getElementById('game-settings-button');
+const settingsCloseButton = document.getElementById('settings-close-button');
+const languageSelect = document.getElementById('dialogue-language');
+const speedSelect = document.getElementById('dialogue-speed');
+const settingsFeedback = document.getElementById('settings-feedback');
+let selectedCharacterId = 'solaris';
+let settingsReturnToGameMenu = false;
+let capturingBinding = null;
+
+const KEY_NAMES = {
+	Space: 'Espacio',
+	Enter: 'Intro',
+	ArrowUp: '↑',
+	ArrowDown: '↓',
+	ArrowLeft: '←',
+	ArrowRight: '→',
+};
+
+function displayKey(code) {
+	if (KEY_NAMES[code]) return KEY_NAMES[code];
+	if (code.startsWith('Key')) return code.slice(3).toUpperCase();
+	if (code.startsWith('Digit')) return code.slice(5);
+	if (code.startsWith('Numpad')) return `Num ${code.slice(6)}`;
+	return code;
+}
+
+function updateSelectedCharacter(characterId, focus = false) {
+	const details = characterDetails[characterId];
+	if (!details) return;
+	selectedCharacterId = characterId;
+	characterButtons.forEach(button => {
+		const selected = button.dataset.character === characterId;
+		button.classList.toggle('is-selected', selected);
+		button.setAttribute('aria-checked', String(selected));
+		button.tabIndex = selected ? 0 : -1;
+		if (selected && focus) button.focus();
+	});
+	characterDetailName.textContent = details.name;
+	characterDetailRole.textContent = details.role;
+	characterDetailDescription.textContent = details.description;
+	characterDetailStats.textContent = details.stats;
+	startSelectedCharacterButton.textContent = `Jugar con ${details.name}`;
+}
+
+function renderSettings() {
+	const settings = getDialogueSettings();
+	languageSelect.value = settings.language;
+	speedSelect.value = settings.speed;
+	document.querySelectorAll('[data-key-binding]').forEach(button => {
+		button.textContent = capturingBinding === button.dataset.keyBinding
+			? 'Pulsa una tecla…'
+			: displayKey(settings.keys[button.dataset.keyBinding]);
+	});
+}
+
+function openSettings(fromGameMenu = false) {
+	settingsReturnToGameMenu = fromGameMenu;
+	if (fromGameMenu) gameMenuModal.hidden = true;
+	renderSettings();
+	settingsFeedback.textContent = '';
+	settingsModal.hidden = false;
+	settingsCloseButton.focus();
+}
+
+function closeSettings() {
+	capturingBinding = null;
+	settingsModal.hidden = true;
+	if (settingsReturnToGameMenu) {
+		gameMenuModal.hidden = false;
+		gameSettingsButton.focus();
+	} else {
+		settingsOpenButton.focus();
+	}
+}
 
 function startCharacter(characterId) {
 	titleScreen.hidden = true;
@@ -41,10 +150,73 @@ difficultyBackButton.addEventListener('click', () => {
 	difficultyOpenButton.focus();
 });
 
-solarisButton.addEventListener('click', () => startCharacter('solaris'));
-vanitasButton.addEventListener('click', () => startCharacter('vanitas'));
-jeanneButton.addEventListener('click', () => startCharacter('jeanne'));
-varekButton.addEventListener('click', () => startCharacter('varek'));
+characterButtons.forEach((button, index) => {
+	button.addEventListener('click', () => updateSelectedCharacter(button.dataset.character));
+	button.addEventListener('keydown', event => {
+		if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(event.key)) return;
+		event.preventDefault();
+		const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+		const nextIndex = (index + direction + characterButtons.length) % characterButtons.length;
+		updateSelectedCharacter(characterButtons[nextIndex].dataset.character, true);
+	});
+});
+startSelectedCharacterButton.addEventListener('click', () => startCharacter(selectedCharacterId));
+updateSelectedCharacter(selectedCharacterId);
+
+settingsOpenButton.addEventListener('click', () => openSettings());
+gameSettingsButton.addEventListener('click', () => openSettings(true));
+settingsCloseButton.addEventListener('click', closeSettings);
+settingsModal.addEventListener('click', event => {
+	if (event.target === event.currentTarget) closeSettings();
+});
+languageSelect.addEventListener('change', () => {
+	try {
+		setDialogueSetting('language', languageSelect.value);
+		settingsFeedback.textContent = 'Idioma de los diálogos actualizado.';
+	} catch (error) {
+		settingsFeedback.textContent = error.message;
+		renderSettings();
+	}
+});
+speedSelect.addEventListener('change', () => {
+	try {
+		setDialogueSetting('speed', speedSelect.value);
+		settingsFeedback.textContent = 'Velocidad de los diálogos actualizada.';
+	} catch (error) {
+		settingsFeedback.textContent = error.message;
+		renderSettings();
+	}
+});
+document.querySelectorAll('[data-key-binding]').forEach(button => {
+	button.addEventListener('click', () => {
+		capturingBinding = button.dataset.keyBinding;
+		settingsFeedback.textContent = 'Pulsa la tecla que quieres asignar. Escape cancela.';
+		renderSettings();
+		button.focus();
+	});
+});
+
+document.addEventListener('keydown', event => {
+	if (!capturingBinding || settingsModal.hidden) return;
+	event.preventDefault();
+	event.stopImmediatePropagation();
+	if (event.code === 'Escape') {
+		capturingBinding = null;
+		settingsFeedback.textContent = 'Cambio de tecla cancelado.';
+		renderSettings();
+		return;
+	}
+	try {
+		setKeyBinding(capturingBinding, event.code);
+		capturingBinding = null;
+		settingsFeedback.textContent = 'Tecla actualizada.';
+		renderSettings();
+	} catch (error) {
+		settingsFeedback.textContent = error.message;
+		capturingBinding = null;
+		renderSettings();
+	}
+}, true);
 
 function closeGameMenu() {
 	gameMenuModal.hidden = true;
@@ -115,30 +287,59 @@ gameMenuModal.addEventListener('click', event => {
 document.addEventListener('keydown', event => {
 	const modal = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
 		.find(dialog => !dialog.closest('[hidden]'));
-	if (!modal) return;
-
-	if (event.key === 'Escape' && modal.closest('#game-menu-modal')) {
+	if (event.key === 'Escape' && modal?.closest('#settings-modal')) {
+		closeSettings();
+		return;
+	}
+	if (event.key === 'Escape' && modal?.closest('#game-menu-modal')) {
 		closeGameMenu();
 		return;
 	}
-	if (event.key !== 'Tab') return;
+	if (modal) {
+		if (event.key !== 'Tab') return;
+		const focusable = [...modal.querySelectorAll(
+			'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+		)].filter(element => !element.hidden && element.getClientRects().length);
+		if (!focusable.length) {
+			event.preventDefault();
+			return;
+		}
 
-	const focusable = [...modal.querySelectorAll(
-		'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-	)].filter(element => !element.hidden && element.getClientRects().length);
-	if (!focusable.length) {
-		event.preventDefault();
+		const first = focusable[0];
+		const last = focusable[focusable.length - 1];
+		if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+			event.preventDefault();
+			first.focus();
+		}
 		return;
 	}
 
-	const first = focusable[0];
-	const last = focusable[focusable.length - 1];
-	if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+	if (event.repeat || gameRoot.hidden || document.activeElement.matches('input, textarea, select, [contenteditable="true"]')
+		|| gameRoot.classList.contains('has-dialogue')) return;
+	const { keys } = getDialogueSettings();
+	const skillIndex = ['skill1', 'skill2', 'skill3', 'skill4'].findIndex(key => keys[key] === event.code);
+	if (skillIndex >= 0) {
+		const action = document.querySelectorAll('#grid button')[skillIndex];
+		if (action && !action.disabled) {
+			event.preventDefault();
+			action.click();
+		}
+		return;
+	}
+	if (keys.inventory === event.code) {
 		event.preventDefault();
-		last.focus();
-	} else if (!event.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+		document.getElementById('bagb').click();
+		return;
+	}
+	if (keys.parry === event.code) {
 		event.preventDefault();
-		first.focus();
+		const parryButton = document.getElementById('tg');
+		if (!parryButton.disabled && !parryButton.hidden && parryButton.getClientRects().length) {
+			parryButton.click();
+		}
 	}
 });
 

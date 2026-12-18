@@ -6,6 +6,8 @@
   <title>Knight Rogue - Grimoire Edition</title>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Crimson+Text:wght@400;600;700&family=Press+Start+2P&family=Roboto+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/styles.css">
+  <link rel="stylesheet" href="./css/inventory-ui.css">
+  <link rel="stylesheet" href="./css/game-ui.css">
 </head>
 <body>
 <main id="title-screen" class="title-screen" data-view="welcome" aria-label="Inicio de Knight Rogue">
@@ -23,6 +25,7 @@
     </button>
     <button id="lan-open-button" class="back-action" type="button">Jugar en LAN con amigos</button>
     <button id="import-save-button" class="back-action" type="button">Importar partida</button>
+    <button id="settings-open-button" class="back-action" type="button">Configuración</button>
     <input id="save-file-input" type="file" accept=".sav,application/json" hidden>
     <p id="import-save-status" class="save-feedback" role="status" aria-live="polite"></p>
   </section>
@@ -40,13 +43,8 @@
         <h2 id="lan-player-title">Tu personaje</h2>
         <label for="lan-player-name">Nombre</label>
         <input id="lan-player-name" maxlength="24" autocomplete="nickname" value="Jugador">
-        <label for="lan-player-character">Personaje</label>
-        <select id="lan-player-character">
-          <option value="solaris">Solaris · Caballero</option>
-          <option value="jeanne">Jeanne · Bruja</option>
-          <option value="vanitas">Vanitas · Bardo</option>
-          <option value="varek">Varek · Gambler</option>
-        </select>
+        <p id="lan-character-label" class="lan-field-label">Elige tu personaje</p>
+        <div id="lan-player-character" class="lan-character-grid" role="radiogroup" aria-labelledby="lan-character-label"></div>
         <button id="lan-host-button" class="primary-action" type="button">Crear partida en este equipo</button>
       </section>
       <section class="lan-card" aria-labelledby="lan-join-title">
@@ -82,68 +80,61 @@
     <header class="difficulty-heading">
       <div>
         <p class="screen-kicker">Elige tu camino</p>
-        <h1 id="difficulty-title">Escoge tu dificultad</h1>
+        <h1 id="difficulty-title">Elige tu personaje</h1>
       </div>
       <button id="difficulty-back" class="back-action" type="button">Volver</button>
     </header>
 
-    <div class="class-options" aria-label="Personajes disponibles">
-      <button id="select-solaris" class="class-option class-option--solaris" type="button">
-        <span class="class-number">01 · Disponible</span>
+    <div class="character-select-layout">
+    <div class="class-options" role="radiogroup" aria-label="Personajes disponibles">
+      <button id="select-solaris" class="class-option class-option--solaris is-selected" data-character="solaris" type="button" role="radio" aria-checked="true" tabindex="0">
+        <span class="class-number">01</span>
         <img class="class-portrait" src="./sprites/knight.png" alt="">
         <h2>Solaris</h2>
         <p class="class-role">Caballero</p>
-        <p class="class-description">
-          Va de frente y aguanta el golpe. Su armadura y su vitalidad le dan margen para resistir mientras responde con acero.
-        </p>
-        <span class="class-stats">Alta defensa <span aria-hidden="true">·</span> Mucha vida</span>
-        <span class="class-cta">Jugar con Solaris <span aria-hidden="true">→</span></span>
       </button>
 
-      <button id="select-jeanne" class="class-option class-option--jeanne" type="button">
-        <span class="class-number">02 · Disponible</span>
+      <button id="select-jeanne" class="class-option class-option--jeanne" data-character="jeanne" type="button" role="radio" aria-checked="false" tabindex="-1">
+        <span class="class-number">02</span>
         <img class="class-portrait" src="./sprites/witch.png" alt="">
         <h2>Jeanne</h2>
         <p class="class-role">Bruja</p>
-        <p class="class-description">
-          Domina la magia elemental y arcana. Recupera 3 puntos de maná al terminar cada turno.
-        </p>
-        <span class="class-stats">Magia <span aria-hidden="true">·</span> Regeneración de maná</span>
-        <span class="class-cta">Jugar con Jeanne <span aria-hidden="true">→</span></span>
       </button>
 
-      <button id="select-vanitas" class="class-option class-option--vanitas" type="button">
-        <span class="class-number">03 · Disponible</span>
+      <button id="select-vanitas" class="class-option class-option--vanitas" data-character="vanitas" type="button" role="radio" aria-checked="false" tabindex="-1">
+        <span class="class-number">03</span>
         <img class="class-portrait" src="./sprites/bard.png" alt="">
         <h2>Vanitas</h2>
         <p class="class-role">Bardo</p>
-        <p class="class-description">
-          Pelea con la bachi de su shamisen y escribe magia en las páginas de su libro. Cada conjuro le acerca un poco más al frenesí.
-        </p>
-        <span class="class-stats">Alcance <span aria-hidden="true">·</span> Corrupción</span>
-        <span class="class-cta">Jugar con Vanitas <span aria-hidden="true">→</span></span>
       </button>
 
-      <button id="select-varek" class="class-option class-option--varek" type="button">
-        <span class="class-number">04 · Disponible</span>
+      <button id="select-varek" class="class-option class-option--varek" data-character="varek" type="button" role="radio" aria-checked="false" tabindex="-1">
+        <span class="class-number">04</span>
         <img class="class-portrait" src="./sprites/gambler.png" alt="">
         <h2>Varek</h2>
         <p class="class-role">Gambler · Vampiro</p>
-        <p class="class-description">
-          Convierte cada herida en una apuesta. Su Baraja Sangrienta altera el combate y el sangrado alimenta su recuperación.
-        </p>
-        <span class="class-stats">Robo de vida <span aria-hidden="true">·</span> Sangrado</span>
-        <span class="class-cta">Jugar con Varek <span aria-hidden="true">→</span></span>
       </button>
 
-      <article class="class-option class-option--development" aria-label="Personaje 4, en desarrollo">
-        <span class="class-number">05 · Próximamente</span>
-        <h2>En desarrollo</h2>
-      </article>
       <article class="class-option class-option--development" aria-label="Personaje 5, en desarrollo">
-        <span class="class-number">06 · Próximamente</span>
-        <h2>En desarrollo</h2>
+        <span class="class-number">05 · Próximamente</span>
+        <span class="class-lock" aria-hidden="true">?</span>
+        <h2>???</h2>
       </article>
+      <article class="class-option class-option--development" aria-label="Personaje 6, en desarrollo">
+        <span class="class-number">06 · Próximamente</span>
+        <span class="class-lock" aria-hidden="true">?</span>
+        <h2>???</h2>
+      </article>
+    </div>
+    <section id="character-details" class="character-details" aria-live="polite">
+      <div>
+        <p id="character-detail-role" class="screen-kicker">Caballero</p>
+        <h2 id="character-detail-name">Solaris</h2>
+        <p id="character-detail-description">Va de frente y aguanta el golpe. Su armadura y su vitalidad le dan margen para resistir mientras responde con acero.</p>
+        <p id="character-detail-stats" class="class-stats">Alta defensa · Mucha vida</p>
+      </div>
+      <button id="start-selected-character" class="primary-action" type="button">Jugar con Solaris</button>
+    </section>
     </div>
   </section>
 </main>
@@ -251,44 +242,71 @@
   </footer>
 
   <div id="inventory-modal" class="inventory-overlay" hidden>
-    <section class="inventory-panel inventory-panel--character" role="dialog" aria-modal="true" aria-labelledby="inventory-title">
-      <header class="inventory-header">
-        <div>
-          <p class="screen-kicker">Personaje y objetos</p>
-          <h2 id="inventory-title">Inventario</h2>
+    <div class="bag-ui" data-tab="items" role="dialog" aria-modal="true" aria-labelledby="inventory-title">
+      <h2 id="inventory-title" class="sr-only">Inventario</h2>
+
+      <section class="frame frame--bag" aria-label="Mochila y grimorio">
+        <header class="frame-head">
+          <h3 id="inventory-items-title">Mochila</h3>
+          <button id="inventory-close" class="bag-close" type="button" aria-label="Cerrar mochila">×</button>
+        </header>
+        <div class="bag-tabs" role="tablist" aria-label="Contenido de la mochila">
+          <button id="bag-tab-items" class="bag-tab" role="tab" type="button" data-tab="items" aria-selected="true" aria-controls="bag-pane-items">Objetos</button>
+          <button id="bag-tab-skills" class="bag-tab" role="tab" type="button" data-tab="skills" aria-selected="false" aria-controls="bag-pane-skills" tabindex="-1">Habilidades</button>
         </div>
-        <button id="inventory-close" class="inventory-close" type="button" aria-label="Cerrar mochila">×</button>
-      </header>
-      <div class="inventory-layout">
-        <section class="inventory-left" aria-labelledby="inventory-items-title">
-          <h3 id="inventory-items-title" class="inventory-section-title">Inventario</h3>
-          <div id="inventory-items" class="inventory-items" aria-label="Objetos disponibles"></div>
-        </section>
-        <div class="inventory-right">
-          <section class="character-sheet" aria-label="Estadísticas del personaje">
-            <div id="inventory-portrait" class="inventory-portrait-slot" aria-hidden="true"></div>
-            <dl class="inventory-stat-list">
-              <div><dt>Personaje</dt><dd id="inventory-character"></dd></div>
-              <div><dt>HP</dt><dd id="inventory-hp"></dd></div>
-              <div><dt>MP</dt><dd id="inventory-mp"></dd></div>
-              <div><dt>Atq. físico</dt><dd id="inventory-physical-attack"></dd></div>
-              <div><dt>Atq. mágico</dt><dd id="inventory-magic-attack"></dd></div>
-              <div><dt>Defensa</dt><dd id="inventory-defense"></dd></div>
-              <div><dt>Prob. crit.</dt><dd id="inventory-crit"></dd></div>
-              <div><dt id="inventory-extra-label">Libro de Vanitas</dt><dd id="inventory-extra"></dd></div>
-            </dl>
-            <p id="inventory-path" class="inventory-path"></p>
-          </section>
-          <section class="grimoire-sheet" aria-labelledby="inventory-grimoire-title">
-            <h3 id="inventory-grimoire-title" class="inventory-section-title">Grimorio</h3>
-            <div id="inventory-equipped" class="inventory-equipped" aria-label="Habilidades equipadas"></div>
-            <h4 class="inventory-subtitle">Aprendidas</h4>
-            <div id="inventory-skills" class="inventory-skills" aria-label="Habilidades aprendidas"></div>
-            <p id="inventory-grimoire-status" class="grimoire-status" role="status" aria-live="polite"></p>
-          </section>
+
+        <div id="bag-pane-items" class="bag-pane" role="tabpanel" aria-labelledby="bag-tab-items">
+          <div id="inventory-items" class="slot-grid" aria-label="Objetos disponibles"></div>
+          <footer class="bag-foot">
+            <output id="inventory-selected" class="bag-note" aria-live="polite"></output>
+            <button id="inventory-use" class="bag-btn" type="button" disabled>Usar</button>
+          </footer>
         </div>
-      </div>
-    </section>
+
+        <div id="bag-pane-skills" class="bag-pane" role="tabpanel" aria-labelledby="bag-tab-skills" hidden>
+          <h3 id="inventory-grimoire-title" class="sr-only">Árbol de habilidades</h3>
+          <div id="inventory-skills" class="skill-tree-viewport" aria-label="Árbol de habilidades"></div>
+          <footer class="bag-foot">
+            <p id="inventory-grimoire-status" class="bag-note" role="status" aria-live="polite"></p>
+          </footer>
+        </div>
+      </section>
+
+      <section class="frame frame--hero" aria-label="Estadísticas del personaje">
+        <header class="frame-head">
+          <h3>Héroe</h3>
+        </header>
+        <p class="hero-name"><span id="inventory-character"></span></p>
+
+        <div class="paperdoll">
+          <div id="inventory-portrait" class="hero-niche" aria-hidden="true"></div>
+          <div class="hero-side">
+            <div id="inventory-equipped" class="equip-slots" aria-label="Habilidades equipadas"></div>
+            <div class="gauges">
+              <div class="gauge gauge--hp">
+                <span class="gauge-label">PV</span>
+                <output id="inventory-hp"></output>
+                <span class="gauge-track"><i></i></span>
+              </div>
+              <div class="gauge gauge--mp">
+                <span class="gauge-label">MP</span>
+                <output id="inventory-mp"></output>
+                <span class="gauge-track"><i></i></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <dl class="stat-list" aria-label="Atributos">
+          <div><dt>Atq. físico</dt><dd id="inventory-physical-attack"></dd></div>
+          <div><dt>Atq. mágico</dt><dd id="inventory-magic-attack"></dd></div>
+          <div><dt>Defensa</dt><dd id="inventory-defense"></dd></div>
+          <div><dt>Prob. crit.</dt><dd id="inventory-crit"></dd></div>
+          <div class="stat-wide"><dt id="inventory-extra-label">Libro de Vanitas</dt><dd id="inventory-extra"></dd></div>
+        </dl>
+        <p id="inventory-path" class="hero-path"></p>
+      </section>
+    </div>
   </div>
 </main>
 
@@ -305,8 +323,8 @@
 </aside>
 
 <div id="game-menu-modal" class="inventory-overlay" hidden>
-  <section class="inventory-panel game-menu-panel" role="dialog" aria-modal="true" aria-labelledby="game-menu-title">
-    <header class="inventory-header">
+  <section class="frame frame--menu" role="dialog" aria-modal="true" aria-labelledby="game-menu-title">
+    <header class="frame-head">
       <div>
         <p class="screen-kicker">Partida en curso</p>
         <h2 id="game-menu-title">Menú de partida</h2>
@@ -315,10 +333,48 @@
     <p class="game-menu-copy">¿Quieres volver al menú principal o guardar la partida?</p>
     <div class="game-menu-actions">
       <button id="save-game-button" class="primary-action" type="button">Guardar partida (.sav)</button>
+      <button id="game-settings-button" class="inventory-secondary" type="button">Configuración</button>
       <button id="return-to-title" class="inventory-secondary" type="button">Volver al menú principal</button>
       <button id="resume-game" class="inventory-secondary" type="button">Continuar jugando</button>
     </div>
     <p id="save-feedback" class="save-feedback" role="status" aria-live="polite"></p>
+  </section>
+</div>
+<div id="settings-modal" class="inventory-overlay" hidden>
+  <section class="frame frame--settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <header class="frame-head">
+      <div>
+        <p class="screen-kicker">Preferencias</p>
+        <h2 id="settings-title">Configuración</h2>
+      </div>
+      <button id="settings-close-button" class="bag-close" type="button" aria-label="Cerrar configuración">×</button>
+    </header>
+    <div class="settings-fields">
+      <label for="dialogue-language">Idioma de los diálogos</label>
+      <select id="dialogue-language">
+        <option value="es">Español</option>
+        <option value="en">English</option>
+        <option value="ja">日本語</option>
+        <option value="zh">中文（简体）</option>
+      </select>
+      <label for="dialogue-speed">Velocidad de los diálogos</label>
+      <select id="dialogue-speed">
+        <option value="slow">Lenta</option>
+        <option value="normal">Normal</option>
+        <option value="fast">Rápida</option>
+      </select>
+    </div>
+    <fieldset class="key-bindings">
+      <legend>Configuración de teclas</legend>
+      <div class="key-binding-row"><span>Habilidad 1</span><button type="button" data-key-binding="skill1">1</button></div>
+      <div class="key-binding-row"><span>Habilidad 2</span><button type="button" data-key-binding="skill2">2</button></div>
+      <div class="key-binding-row"><span>Habilidad 3</span><button type="button" data-key-binding="skill3">3</button></div>
+      <div class="key-binding-row"><span>Habilidad 4</span><button type="button" data-key-binding="skill4">4</button></div>
+      <div class="key-binding-row"><span>Abrir mochila</span><button type="button" data-key-binding="inventory">I</button></div>
+      <div class="key-binding-row"><span>Parry</span><button type="button" data-key-binding="parry">Espacio</button></div>
+      <div class="key-binding-row"><span>Acelerar diálogo</span><button type="button" data-key-binding="dialogue">Intro</button></div>
+    </fieldset>
+    <p id="settings-feedback" class="save-feedback" role="status" aria-live="polite"></p>
   </section>
 </div>
 <script type="module" src="./js/main.js"></script>

@@ -32,6 +32,82 @@ class RoomStoreTests(unittest.TestCase):
         self.assertNotIn("token", room["players"][0])
         self.assertEqual(self.rooms.discover()["code"], self.code)
 
+    def test_players_can_change_name_and_character_during_lobby(self):
+        guest = self.join_guest()
+        updated = self.rooms.update_profile(
+            self.code,
+            guest["playerId"],
+            guest["token"],
+            "  Invitada   Ana ",
+            "vanitas",
+        )
+        self.assertEqual(updated["revision"], 2)
+        self.assertEqual(
+            (updated["players"][1]["name"], updated["players"][1]["character"]),
+            ("Invitada Ana", "vanitas"),
+        )
+        unchanged = self.rooms.update_profile(
+            self.code,
+            guest["playerId"],
+            guest["token"],
+            "Invitada Ana",
+            "vanitas",
+        )
+        self.assertEqual(unchanged["revision"], 2)
+
+    def test_profile_update_rejects_taken_character_and_invalid_name(self):
+        guest = self.join_guest()
+        with self.assertRaisesRegex(RoomError, "ya está elegido") as duplicate:
+            self.rooms.update_profile(
+                self.code,
+                guest["playerId"],
+                guest["token"],
+                "Invitado",
+                "solaris",
+            )
+        self.assertEqual(duplicate.exception.status, 409)
+        with self.assertRaisesRegex(RoomError, "entre 1 y 24"):
+            self.rooms.update_profile(
+                self.code,
+                guest["playerId"],
+                guest["token"],
+                " ",
+                "vanitas",
+            )
+        with self.assertRaisesRegex(RoomError, "entre 1 y 24"):
+            self.rooms.update_profile(
+                self.code,
+                guest["playerId"],
+                guest["token"],
+                None,
+                "vanitas",
+            )
+        with self.assertRaisesRegex(RoomError, "personaje seleccionado no existe"):
+            self.rooms.update_profile(
+                self.code,
+                guest["playerId"],
+                guest["token"],
+                "Invitado",
+                [],
+            )
+
+    def test_profile_update_is_locked_after_start(self):
+        guest = self.join_guest()
+        self.rooms.start(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            self.party_snapshot(guest, 0, 1),
+        )
+        with self.assertRaisesRegex(RoomError, "bloqueados"):
+            self.rooms.update_profile(
+                self.code,
+                guest["playerId"],
+                guest["token"],
+                "Invitada",
+                "vanitas",
+            )
+
     def test_only_one_room_can_be_open_on_a_host(self):
         with self.assertRaisesRegex(RoomError, "Ya hay una sala abierta"):
             self.rooms.create("Otro anfitrión", "jeanne")
