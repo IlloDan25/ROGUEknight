@@ -1160,11 +1160,16 @@ export const Game = (() => {
     enemy.statuses = [];
     stun = 0;
     const scene = document.querySelector('.scene');
+    scene.classList.remove('shake', 'phase-awakening');
     playAnimation(scene, 'shake');
     playAnimation(scene, 'phase-awakening');
     renderEnemy();
     renderInterface();
-    playAnimation(getElementById('eimg'), 'phase-reforming');
+    const enemyElement = getElementById('en');
+    playAnimation(enemyElement, 'phase-reforming');
+    await waitForDelay(1150);
+    scene.classList.remove('shake', 'phase-awakening');
+    enemyElement.classList.remove('phase-reforming');
     await typeBossMessage('FASE II: El Tarrasque revela su forma verdadera. Las rondas que borraste han vuelto.');
     if (counterBuild.echoDebtClaimed) return true;
     counterBuild.echoDebtClaimed = true;
@@ -1586,9 +1591,11 @@ export const Game = (() => {
   async function typeMessage(message, milliseconds = 700, corrupted = false, finalBossSpeaker = false) {
     const messageOutput = getElementById('log');
     const game = getElementById('c');
+    const dialogueShade = getElementById('dialogue-shade');
     const speaker = getElementById('dialogue-speaker');
     const showFinalBossSpeaker = finalBossSpeaker && level === 100 && enemy?.n === 'Tarrasque';
     game.classList.add('has-dialogue');
+    dialogueShade.hidden = false;
     game.classList.toggle('final-boss-speaking', showFinalBossSpeaker);
     speaker.hidden = !showFinalBossSpeaker;
     if (showFinalBossSpeaker) {
@@ -1612,6 +1619,7 @@ export const Game = (() => {
     } finally {
       game.classList.remove('has-dialogue');
       game.classList.remove('final-boss-speaking');
+      dialogueShade.hidden = true;
       speaker.hidden = true;
     }
   }
