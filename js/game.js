@@ -33,6 +33,7 @@ import {
   passesStatusChance,
   SCROLL_REWARD_WEIGHT,
   shouldStartFinalBossSecondPhase,
+  shouldSpawnDoubleEncounter,
   shouldMimicHealing,
   tickStatusDuration,
   tickStatusDurations,
@@ -584,7 +585,8 @@ export const Game = (() => {
     item.id === itemId && isAvailableToCurrentCharacter(item),
   );
 
-  let level, hp, mp, bag, bonuses, enemy, stun;
+  let level, hp, mp, bag, bonuses, enemy, additionalEnemy, stun;
+  let additionalEnemyActedThisTurn = false;
   let bossTurnCount = 0;
   let playerStatuses = [];
   let companion = null;
@@ -617,7 +619,7 @@ export const Game = (() => {
   };
 
   const SAVE_DATA_FORMAT = 'rogueknight-save';
-  const SAVE_DATA_VERSION = 4;
+  const SAVE_DATA_VERSION = 5;
   const SAVE_BAG_KEYS = ['pot', 'sup', 'eter', 'fen', 'scrolls', 'smoke', 'trap', 'bladeOil', 'bookInk', 'bloodLetter'];
   const SAVE_BONUS_KEYS = ['hp', 'attack', 'def', 'vamp', 'crit', 'mp', 'bookPower'];
   const SAVE_PLAYER_STATUS_IDS = ['frenzy', 'smoke', 'barrier', 'witch-barrier', 'invulnerable', 'crit-next', 'roulette-attack', 'gambler-luck'];
@@ -679,6 +681,42 @@ export const Game = (() => {
     return savedSkills.map(skill => restoreSaveSkill(skill, characterId));
   }
 
+  function restoreSavedEnemy(savedEnemy, savedLevel, version, label) {
+    requireSaveRecord(savedEnemy, label);
+    const monster = Object.values(ZONES)
+      .flatMap(zone => [...zone.m, ...zone.b])
+      .find(candidate => candidate.n === savedEnemy.n);
+    if (!monster || typeof savedEnemy.b !== 'boolean') throw new Error(`${label} no existe.`);
+    if (savedEnemy.phaseTwo !== undefined && typeof savedEnemy.phaseTwo !== 'boolean') {
+      throw new Error('La fase del enemigo guardada no es válida.');
+    }
+
+    const monsterClass = MONSTER_CLASSES[monster.n] || 'Bestia';
+    const savedMaximumHealth = requireSaveNumber(savedEnemy.mx, 'PV máximos del enemigo', 1, 1_000_000_000_000);
+    const savedHealth = requireSaveNumber(savedEnemy.hp, 'PV del enemigo', 1, savedMaximumHealth);
+    const savedAttack = requireSaveNumber(savedEnemy.attack, 'Ataque del enemigo', .1, 1_000_000_000_000);
+    const currentStats = getEnemyCombatStats(savedLevel, savedEnemy.b);
+    const maximumHealth = version < 4 ? currentStats.mx : savedMaximumHealth;
+    return {
+      n: monster.n,
+      e: monster.e,
+      u: monster.u,
+      b: savedEnemy.b,
+      cl: monsterClass,
+      affinities: getMonsterAffinities(monster.n, monsterClass),
+      mx: maximumHealth,
+      hp: version < 4
+        ? Math.max(1, Math.round(savedHealth / savedMaximumHealth * maximumHealth))
+        : savedHealth,
+      attack: version < 4 ? currentStats.attack : savedAttack,
+      statuses: restoreSaveStatuses(savedEnemy.statuses, SAVE_ENEMY_STATUS_IDS, 'Los estados del enemigo'),
+      damageEvents: requireSaveNumber(savedEnemy.damageEvents ?? 0, 'Golpes recibidos', 0, 1_000_000, true),
+      overkillDamage: requireSaveNumber(savedEnemy.overkillDamage ?? 0, 'Daño excedente del enemigo', 0, 1_000_000_000_000),
+      phaseTwo: savedEnemy.phaseTwo === true,
+      defeatRecorded: false,
+    };
+  }
+
   function getSaveData() {
     if (!saveAvailable || !level || !enemy) {
       throw new Error('Espera a que el combate esté listo antes de guardar.');
@@ -696,6 +734,7 @@ export const Game = (() => {
         bag,
         bonuses,
         enemy,
+        additionalEnemy,
         stun,
         playerStatuses,
         companion,
@@ -723,7 +762,7 @@ export const Game = (() => {
 
   function loadSaveData(saveData) {
     requireSaveRecord(saveData, 'El archivo');
-    if (saveData.format !== SAVE_DATA_FORMAT || ![1, 2, 3, SAVE_DATA_VERSION].includes(saveData.version)) {
+    if (saveData.format !== SAVE_DATA_FORMAT || ![1, 2, 3, 4, SAVE_DATA_VERSION].includes(saveData.version)) {
       throw new Error('El archivo no es una partida compatible de RogueKnight.');
     }
 
@@ -754,44 +793,17 @@ export const Game = (() => {
       requireSaveNumber(savedBag[key] ?? (key === 'bloodLetter' ? 0 : undefined), 'Un objeto de la mochila', 0, 100000, true),
     ]));
 
-    const savedEnemy = requireSaveRecord(savedState.enemy, 'El enemigo');
-    const monster = Object.values(ZONES)
-      .flatMap(zone => [...zone.m, ...zone.b])
-      .find(candidate => candidate.n === savedEnemy.n);
-    if (!monster || typeof savedEnemy.b !== 'boolean') throw new Error('El enemigo guardado no existe.');
-    if (savedEnemy.phaseTwo !== undefined && typeof savedEnemy.phaseTwo !== 'boolean') {
-      throw new Error('La fase del enemigo guardada no es válida.');
+    const restoredEnemy = restoreSavedEnemy(savedState.enemy, savedLevel, saveData.version, 'El enemigo');
+    const restoredAdditionalEnemy = savedState.additionalEnemy == null
+      ? null
+      : restoreSavedEnemy(savedState.additionalEnemy, savedLevel, saveData.version, 'El segundo enemigo');
+    if (restoredAdditionalEnemy
+      && (saveData.version < 5
+        || restoredAdditionalEnemy.b
+        || restoredAdditionalEnemy.n === restoredEnemy.n
+        || savedLevel % 10 === 0)) {
+      throw new Error('El segundo enemigo guardado no es válido.');
     }
-    const monsterClass = MONSTER_CLASSES[monster.n] || 'Bestia';
-    const savedMaximumEnemyHealth = requireSaveNumber(savedEnemy.mx, 'PV máximos del enemigo', 1, 1_000_000_000_000);
-    const savedEnemyHealth = requireSaveNumber(savedEnemy.hp, 'PV del enemigo', 1, savedMaximumEnemyHealth);
-    const savedEnemyAttack = requireSaveNumber(savedEnemy.attack, 'Ataque del enemigo', .1, 1_000_000_000_000);
-    const currentEnemyStats = getEnemyCombatStats(savedLevel, savedEnemy.b);
-    const maximumEnemyHealth = saveData.version < SAVE_DATA_VERSION
-      ? currentEnemyStats.mx
-      : savedMaximumEnemyHealth;
-    const restoredEnemyHealth = saveData.version < SAVE_DATA_VERSION
-      ? Math.max(1, Math.round(savedEnemyHealth / savedMaximumEnemyHealth * maximumEnemyHealth))
-      : savedEnemyHealth;
-    const restoredEnemyAttack = saveData.version < SAVE_DATA_VERSION
-      ? currentEnemyStats.attack
-      : savedEnemyAttack;
-    const restoredEnemy = {
-      n: monster.n,
-      e: monster.e,
-      u: monster.u,
-      b: savedEnemy.b,
-      cl: monsterClass,
-      affinities: getMonsterAffinities(monster.n, monsterClass),
-      mx: maximumEnemyHealth,
-      hp: restoredEnemyHealth,
-      attack: restoredEnemyAttack,
-      statuses: restoreSaveStatuses(savedEnemy.statuses, SAVE_ENEMY_STATUS_IDS, 'Los estados del enemigo'),
-      damageEvents: requireSaveNumber(savedEnemy.damageEvents ?? 0, 'Golpes recibidos', 0, 1_000_000, true),
-      overkillDamage: requireSaveNumber(savedEnemy.overkillDamage ?? 0, 'Daño excedente del enemigo', 0, 1_000_000_000_000),
-      phaseTwo: savedEnemy.phaseTwo === true,
-      defeatRecorded: false,
-    };
 
     const restoredStun = requireSaveNumber(savedState.stun, 'Aturdimiento', 0, 1, true);
     const restoredPlayerStatuses = restoreSaveStatuses(
@@ -908,6 +920,8 @@ export const Game = (() => {
     bag = restoredBag;
     bonuses = restoredBonuses;
     enemy = restoredEnemy;
+    additionalEnemy = restoredAdditionalEnemy;
+    additionalEnemyActedThisTurn = false;
     stun = restoredStun;
     playerStatuses = restoredPlayerStatuses;
     companion = restoredCompanion;
@@ -1524,6 +1538,22 @@ export const Game = (() => {
     getElementById('enm').textContent = `${enemy.n} · ${enemy.cl}`;
     getElementById('enl').textContent = `Nv${level}`;
     updateBar('ebar', enemy.hp / enemy.mx, 1);
+    const secondaryTarget = getElementById('enemy-target-secondary');
+    secondaryTarget.hidden = !additionalEnemy;
+    if (additionalEnemy) {
+      getElementById('enm2').textContent = `${additionalEnemy.n} · ${additionalEnemy.cl}`;
+      getElementById('enl2').textContent = `Nv${level}`;
+      updateBar('ebar2', additionalEnemy.hp / additionalEnemy.mx, 1);
+    }
+    const primaryTarget = getElementById('enemy-target-primary');
+    primaryTarget.classList.add('is-active');
+    primaryTarget.setAttribute('aria-pressed', 'true');
+    primaryTarget.setAttribute('aria-label', `Objetivo seleccionado: ${enemy.n}`);
+    secondaryTarget.classList.remove('is-active');
+    secondaryTarget.setAttribute('aria-pressed', 'false');
+    secondaryTarget.setAttribute('aria-label', additionalEnemy
+      ? `Cambiar objetivo a ${additionalEnemy.n}`
+      : 'Sin segundo enemigo');
     getElementById('pl').textContent = `${getCharacterName()} · Nv ${level}`;
     updateBar('pbar', hp / getMaxHealth(), 1);
     getElementById('php').textContent = `${Math.max(0, hp)}/${getMaxHealth()}`;
@@ -1673,17 +1703,31 @@ export const Game = (() => {
     const monster = finalBoss || encounterPool[Math.floor(Math.random() * encounterPool.length)];
     const { n: monsterName, e: monsterEmoji } = monster;
 
-    const combatStats = getEnemyCombatStats(level, isBoss);
-    const monsterClass = MONSTER_CLASSES[monsterName] || 'Bestia';
+    enemy = createEnemyState(monster, isBoss);
+    const doubleRoll = Math.random();
+    const otherMonsters = encounterPool.filter(candidate => candidate.n !== monsterName);
+    additionalEnemy = shouldSpawnDoubleEncounter(isBoss, doubleRoll) && otherMonsters.length
+      ? createEnemyState(otherMonsters[Math.floor(Math.random() * otherMonsters.length)], false)
+      : null;
+    additionalEnemyActedThisTurn = false;
+    bossTurnCount = 0;
+    applyBossCounterBuild();
+    stun = 0;
+    renderEnemy();
+  }
 
-    enemy = {
-      n: monsterName,
-      e: monsterEmoji,
+  function createEnemyState(monster, isBoss) {
+    const combatStats = getEnemyCombatStats(level, isBoss);
+    const monsterClass = MONSTER_CLASSES[monster.n] || 'Bestia';
+    return {
+      n: monster.n,
+      e: monster.e,
       u: monster.u,
       b: isBoss,
       cl: monsterClass,
-      affinities: getMonsterAffinities(monsterName, monsterClass),
+      affinities: getMonsterAffinities(monster.n, monsterClass),
       mx: combatStats.mx,
+      hp: combatStats.mx,
       attack: combatStats.attack,
       statuses: [],
       damageEvents: 0,
@@ -1691,11 +1735,6 @@ export const Game = (() => {
       phaseTwo: false,
       defeatRecorded: false,
     };
-    enemy.hp = enemy.mx;
-    bossTurnCount = 0;
-    applyBossCounterBuild();
-    stun = 0;
-    renderEnemy();
   }
 
   function renderEnemy() {
@@ -1722,11 +1761,41 @@ export const Game = (() => {
     enemyElement.classList.toggle('phase-two', isFinalBoss && enemy.phaseTwo);
     document.querySelector('.scene').classList.toggle('has-final-boss', isFinalBoss);
     getElementById('c').classList.toggle('has-final-boss', isFinalBoss);
+    const secondEnemyElement = getElementById('en2');
+    const secondEnemyImage = getElementById('eimg2');
+    const secondEnemyEmoji = getElementById('eemo2');
+    secondEnemyElement.hidden = !additionalEnemy;
+    document.querySelector('.scene').classList.toggle('has-double-enemy', Boolean(additionalEnemy));
+    if (additionalEnemy) {
+      const secondEnemy = additionalEnemy;
+      const secondImageSource = MONSTER_SPRITES[secondEnemy.n]
+        || (secondEnemy.u ? MONSTER_SPRITE_BASE_URL + secondEnemy.u : '');
+      secondEnemyImage.style.display = '';
+      secondEnemyEmoji.textContent = '';
+      secondEnemyImage.onerror = () => {
+        secondEnemyImage.style.display = 'none';
+        secondEnemyEmoji.textContent = secondEnemy.e;
+        console.warn('Sprite no encontrado:', secondEnemy.n, secondImageSource);
+      };
+      if (secondImageSource) secondEnemyImage.src = secondImageSource;
+      else secondEnemyImage.onerror();
+      secondEnemyImage.alt = secondEnemy.n;
+      secondEnemyElement.setAttribute('aria-label', secondEnemy.n);
+    }
     enemyElement.classList.remove('is-possessed');
     getElementById('pfe').style.background = isBoss
       ? 'radial-gradient(rgba(255,0,0,0.4) 20%,transparent 70%)'
       : 'radial-gradient(rgba(0,0,0,0.7) 20%,transparent 70%)';
     enemyElement.classList.remove('faint');
+  }
+
+  function swapEnemyTarget() {
+    if (!saveAvailable || !additionalEnemy) return;
+    [enemy, additionalEnemy] = [additionalEnemy, enemy];
+    stun = findStatusEffect(enemy.statuses, 'stun') ? 1 : 0;
+    renderEnemy();
+    renderInterface();
+    setCombatMessage(`Objetivo: ${enemy.n}.`);
   }
 
   function renderCompanion() {
@@ -1749,7 +1818,7 @@ export const Game = (() => {
   }
 
   function rewriteCurrentEnemy() {
-    if (currentCharacter !== 'vanitas' || enemy.b || companion) return false;
+    if (currentCharacter !== 'vanitas' || enemy.b || companion || additionalEnemy) return false;
 
     const enemyImage = getElementById('eimg');
     companion = {
@@ -1847,12 +1916,17 @@ export const Game = (() => {
 
   }
 
-  async function tickDamageStatuses(statuses, targetLabel, applyDamage, { tickDurations = true } = {}) {
+  async function tickDamageStatuses(
+    statuses,
+    targetLabel,
+    applyDamage,
+    { tickDurations = true, render = true } = {},
+  ) {
     for (const effect of [...statuses]) {
       if (effect.damage && effect.turns > 0) {
         const damageResult = applyDamage(effect.damage, effect);
         const damageDealt = typeof damageResult === 'number' ? damageResult : damageResult.damage;
-        renderInterface();
+        if (render) renderInterface();
         const damageMessage = typeof damageResult === 'number'
           ? `${targetLabel} sufre ${effect.damage} de ${effect.label.toLowerCase()}.`
           : `${targetLabel} sufre ${effect.label.toLowerCase()}. ${getIncomingDamageMessage(damageResult)}`;
@@ -1861,7 +1935,7 @@ export const Game = (() => {
           recordPlayerRecovery();
           const restoredHealth = restoreHealth(damageDealt);
           mp = Math.min(getMaxMana(), mp + 1);
-          renderInterface();
+          if (render) renderInterface();
           await typeMessage(`Alimentación Vampírica: Varek recupera ${restoredHealth} PV y 1 MP.`);
         }
       }
@@ -1904,20 +1978,23 @@ export const Game = (() => {
   }
 
   function showCombatActions() {
+    additionalEnemyActedThisTurn = false;
     if (!getElementById('log').classList.contains('is-corrupted')) setCombatMessage('');
     showActionDetails('Elige un ataque.', '—');
     getElementById('bagb').disabled = false;
 
     const skillActions = activeSkills.map(skill => {
       const manaCost = skill.allManaCost ? mp : skill.book && frenzyTurns > 0 ? 0 : skill.c;
-      const rewriteBlocked = skill.rewrite && (companion || enemy.b);
+      const rewriteBlocked = skill.rewrite && (companion || enemy.b || additionalEnemy);
       const isSupportSkill = Boolean(
         skill.baraja || skill.barrier || skill.heal || skill.critNext || skill.luckNext
         || skill.allManaCost || skill.fullHeal || skill.healPercent || skill.cleanse || skill.sleep || skill.invulnerable,
       );
       return {
         t: `<span class="ic">${createSkillIconMarkup(skill)}</span>${skill.n}`,
-        s: rewriteBlocked ? `${skill.dt} · ${companion ? 'Aliado activo' : 'Jefe inmune'}` : `${skill.dt} · MP ${manaCost}`,
+        s: rewriteBlocked
+          ? `${skill.dt} · ${companion ? 'Aliado activo' : enemy.b ? 'Jefe inmune' : 'Combate doble'}`
+          : `${skill.dt} · MP ${manaCost}`,
         rarity: skill.rarity,
         sabotageKind: 'skill',
         sabotageId: skill.n,
@@ -2627,6 +2704,7 @@ export const Game = (() => {
   parryButton.setAttribute('aria-label', 'Activar parry cuando el aro coincida');
   parryButton.tabIndex = -1;
   getElementById('tg').replaceWith(parryButton);
+  getElementById('enemy-target-secondary').addEventListener('click', swapEnemyTarget);
 
   getElementById('tg').addEventListener('pointerdown', event => {
     if (!parryHandler || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -2710,19 +2788,70 @@ export const Game = (() => {
     return isBoss ? base * 2 : base;
   };
 
-  function calculateIncomingDamage(attackCount) {
+  function calculateIncomingDamage(attackCount, attacker = enemy) {
     const baseDamage = Math.max(
       1,
-      Math.round(enemy.attack * (.85 + Math.random() * .3) * (1 + .2 * (attackCount - 1)) / attackCount * 100 / (100 + getDefense() * 2)),
+      Math.round(attacker.attack * (.85 + Math.random() * .3) * (1 + .2 * (attackCount - 1)) / attackCount * 100 / (100 + getDefense() * 2)),
     );
     const smokeReduction = findStatusEffect(playerStatuses, 'smoke')
       ? Math.max(.1, .3 - (vanitasPath === 'blessing' ? vanitasPathRank * .05 : 0))
       : 1;
-    const counterDamageMultiplier = (enemy.counterBuild?.superEffective ? 1.5 : 1)
-      * (enemy.counterBuild?.playerDamageTakenMultiplier || 1);
+    const counterDamageMultiplier = (attacker.counterBuild?.superEffective ? 1.5 : 1)
+      * (attacker.counterBuild?.playerDamageTakenMultiplier || 1);
     return Math.max(1, Math.round(
       baseDamage * smokeReduction * (frenzyTurns > 0 ? 2 : 1) * counterDamageMultiplier,
     ));
+  }
+
+  async function performAutomaticEnemyAttack(attacker) {
+    if (findStatusEffect(attacker.statuses, 'stun')) {
+      removeStatusEffect(attacker.statuses, 'stun');
+      await typeMessage(`${attacker.n} está aturdido y no puede actuar.`);
+      return true;
+    }
+    if (findStatusEffect(attacker.statuses, 'sleep')) {
+      await typeMessage(`${attacker.n} está dormido y no puede actuar.`);
+      return true;
+    }
+
+    await typeMessage(`${attacker.n} aprovecha la apertura y ataca a ${getCharacterName()}.`);
+    const damageResult = applyIncomingDamage(calculateIncomingDamage(1, attacker));
+    playAnimation(getElementById('kw'), 'shake');
+    renderInterface();
+    if (damageResult.recipient === 'companion') {
+      await typeMessage(getIncomingDamageMessage(damageResult));
+    }
+    await waitForDelay(220);
+    if (hp <= 0) {
+      if (bag.fen > 0) {
+        bag.fen--;
+        hp = Math.ceil(getMaxHealth() / 2);
+        renderInterface();
+        await typeMessage(`La pluma de fénix devuelve a ${getCharacterName()} a la pelea.`);
+      } else {
+        await lose();
+        return false;
+      }
+    }
+    return true;
+  }
+
+  async function tickAdditionalEnemyStatuses() {
+    if (!additionalEnemy) return;
+    const activeEnemy = enemy;
+    enemy = additionalEnemy;
+    await tickDamageStatuses(enemy.statuses, enemy.n, recordEnemyDamageOverTime, { render: false });
+    if (enemy.hp <= 0) {
+      recordEnemyDefeat(enemy);
+      const lootDrop = grantMonsterLoot(false);
+      if (lootDrop) await typeMessage(`${enemy.n} dejó ${lootDrop.name}: ${lootDrop.description}`);
+      additionalEnemy = null;
+    } else {
+      additionalEnemy = enemy;
+    }
+    enemy = activeEnemy;
+    renderEnemy();
+    renderInterface();
   }
 
   async function enemyTurn() {
@@ -2871,6 +3000,12 @@ export const Game = (() => {
       renderInterface();
     }
 
+    if (additionalEnemy) {
+      if (!await performAutomaticEnemyAttack(additionalEnemy)) return;
+      additionalEnemyActedThisTurn = true;
+      await tickAdditionalEnemyStatuses();
+    }
+
     await tickDamageStatuses(enemy.statuses, enemy.n, recordEnemyDamageOverTime);
     if (enemy.hp <= 0) {
       await finishPlayerTurn();
@@ -2914,6 +3049,17 @@ export const Game = (() => {
     return item;
   }
 
+  function recordEnemyDefeat(defeatedEnemy) {
+    if (defeatedEnemy.defeatRecorded) return;
+    RunTracker.recordEnemyDefeat({
+      name: defeatedEnemy.n,
+      type: defeatedEnemy.cl,
+      overkill: defeatedEnemy.overkillDamage || 0,
+      oneHit: defeatedEnemy.damageEvents === 1,
+    });
+    defeatedEnemy.defeatRecorded = true;
+  }
+
   async function win() {
     lockCombatControls();
     const isFinalBoss = level === 100 && enemy.n === 'Tarrasque';
@@ -2938,17 +3084,27 @@ export const Game = (() => {
       return;
     }
 
-    if (!enemy.defeatRecorded) {
-      RunTracker.recordEnemyDefeat({
-        name: enemy.n,
-        type: enemy.cl,
-        overkill: enemy.overkillDamage || 0,
-        oneHit: enemy.damageEvents === 1,
-      });
-      enemy.defeatRecorded = true;
-    }
+    recordEnemyDefeat(enemy);
     getElementById('en').classList.add('faint');
     await typeMessage(`¡${enemy.n} fue derrotado!`);
+
+    if (additionalEnemy) {
+      const lootDrop = grantMonsterLoot(false);
+      if (lootDrop) await typeMessage(`${lootDrop.name}: ${lootDrop.description}`);
+      enemy = additionalEnemy;
+      additionalEnemy = null;
+      stun = findStatusEffect(enemy.statuses, 'stun') ? 1 : 0;
+      renderEnemy();
+      renderInterface();
+      await typeMessage(`¡${enemy.n} sigue en pie!`);
+      if (!additionalEnemyActedThisTurn) {
+        const survived = await performAutomaticEnemyAttack(enemy);
+        if (!survived) return;
+      }
+      renderInterface();
+      showCombatActions();
+      return;
+    }
 
     if (enemy.b) {
       bag.scrolls = (bag.scrolls || 0) + 1;

@@ -17,6 +17,10 @@ export function getBarPercentage(fraction) {
   return clampedFraction === 0 ? 0 : Math.max(1, Math.ceil(clampedFraction * 100));
 }
 
+export function shouldSpawnDoubleEncounter(isBoss, roll) {
+  return !isBoss && Number.isFinite(roll) && roll < .15;
+}
+
 export function getVarekStarterDamageMultiplier(level) {
   const skillTier = Math.min(10, Math.floor(level / 10));
   return Math.pow(1.06, Math.max(0, skillTier - 1));

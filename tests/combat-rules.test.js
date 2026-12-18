@@ -14,10 +14,11 @@ import {
   passesStatusChance,
   SCROLL_REWARD_WEIGHT,
   shouldStartFinalBossSecondPhase,
+  shouldSpawnDoubleEncounter,
   shouldMimicHealing,
   tickStatusDuration,
   tickStatusDurations,
-} from '../js/data/combat-rules.js?test-suite=v5';
+} from '../js/data/combat-rules.js?test-suite=v6';
 import { createRunTracker } from '../js/run-tracker.js?test-suite=v1';
 import { restoreSaveStatuses } from '../js/data/save-rules.js?test-suite=v1';
 import {
@@ -79,6 +80,14 @@ test('health bars remain visible while a high-health enemy has any HP left', () 
   equal(getBarPercentage(1), 100);
   equal(getBarPercentage(Number.NaN), 0);
   equal(getBarPercentage(Number.POSITIVE_INFINITY), 0);
+});
+
+test('double encounters occur on a 15 percent roll and never double bosses', () => {
+  equal(shouldSpawnDoubleEncounter(false, 0), true);
+  equal(shouldSpawnDoubleEncounter(false, .149999), true);
+  equal(shouldSpawnDoubleEncounter(false, .15), false);
+  equal(shouldSpawnDoubleEncounter(false, .99), false);
+  equal(shouldSpawnDoubleEncounter(true, 0), false);
 });
 
 test('save restoration preserves damage-over-time source and mitigation data', () => {

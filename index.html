@@ -119,18 +119,29 @@
       </div>
     </section>
     <aside id="ie" aria-label="Estado del enemigo">
-      <div class="nv" id="enl"></div>
-      <div class="bar-status-row enemy-bar-row">
-        <div id="status-enemy" class="effect-indicators" aria-label="Estados del enemigo" aria-live="polite"></div>
-        <div class="bar" role="progressbar" aria-label="Vida del enemigo" aria-valuemin="0" aria-valuemax="100"><i id="ebar"></i></div>
-      </div>
-      <div class="box" id="enm"></div>
+      <button id="enemy-target-primary" class="enemy-target is-active" type="button" aria-pressed="true">
+        <span class="nv" id="enl"></span>
+        <div class="bar-status-row enemy-bar-row">
+          <div id="status-enemy" class="effect-indicators" aria-label="Estados del enemigo" aria-live="polite"></div>
+          <div class="bar" role="progressbar" aria-label="Vida del enemigo" aria-valuemin="0" aria-valuemax="100"><i id="ebar"></i></div>
+        </div>
+        <span class="box" id="enm"></span>
+      </button>
+      <button id="enemy-target-secondary" class="enemy-target" type="button" aria-pressed="false" hidden>
+        <span class="nv" id="enl2"></span>
+        <div class="bar" role="progressbar" aria-label="Vida del segundo enemigo" aria-valuemin="0" aria-valuemax="100"><i id="ebar2"></i></div>
+        <span class="box" id="enm2"></span>
+      </button>
     </aside>
 
     <div id="pfe" aria-hidden="true"></div>
     <div id="en" role="img" aria-label="Enemigo">
       <img class="spr" id="eimg" alt="">
       <span id="eemo" aria-hidden="true"></span>
+    </div>
+    <div id="en2" role="img" aria-label="Segundo enemigo" hidden>
+      <img class="spr" id="eimg2" alt="">
+      <span id="eemo2" aria-hidden="true"></span>
     </div>
 
     <div id="ally" class="ally-companion" hidden aria-label="Aliado temporal">
