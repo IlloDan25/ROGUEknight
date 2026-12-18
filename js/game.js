@@ -20,6 +20,7 @@ import {
 import {
   chooseWeightedItems,
   getEnemyCombatStats,
+  getBarPercentage,
   getCorruptedSkillName,
   getCriticalParadoxHealing,
   getInitialRouteState,
@@ -1537,7 +1538,7 @@ export const Game = (() => {
   }
   function updateBar(id, fraction, color) {
     const fill = getElementById(id);
-    const percentage = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
+    const percentage = getBarPercentage(fraction);
     fill.style.width = percentage + '%';
     fill.parentElement.setAttribute('aria-valuenow', percentage);
     fill.parentElement.setAttribute('aria-valuetext', percentage + '%');
