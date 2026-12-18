@@ -21,9 +21,61 @@
     <button id="difficulty-open" class="primary-action" type="button">
       Seleccionar Dificultad
     </button>
+    <button id="lan-open-button" class="back-action" type="button">Jugar en LAN con amigos</button>
     <button id="import-save-button" class="back-action" type="button">Importar partida</button>
     <input id="save-file-input" type="file" accept=".sav,application/json" hidden>
     <p id="import-save-status" class="save-feedback" role="status" aria-live="polite"></p>
+  </section>
+
+  <section id="lan-panel" class="lan-panel" aria-labelledby="lan-title" hidden>
+    <header class="difficulty-heading">
+      <div>
+        <p class="screen-kicker">Cooperativo · 2–4 jugadores</p>
+        <h1 id="lan-title">Partida en red local</h1>
+      </div>
+      <button id="lan-close-button" class="back-action" type="button">Volver</button>
+    </header>
+    <div class="lan-layout">
+      <section class="lan-card" aria-labelledby="lan-player-title">
+        <h2 id="lan-player-title">Tu personaje</h2>
+        <label for="lan-player-name">Nombre</label>
+        <input id="lan-player-name" maxlength="24" autocomplete="nickname" value="Jugador">
+        <label for="lan-player-character">Personaje</label>
+        <select id="lan-player-character">
+          <option value="solaris">Solaris · Caballero</option>
+          <option value="jeanne">Jeanne · Bruja</option>
+          <option value="vanitas">Vanitas · Bardo</option>
+          <option value="varek">Varek · Gambler</option>
+        </select>
+        <button id="lan-host-button" class="primary-action" type="button">Crear partida en este equipo</button>
+      </section>
+      <section class="lan-card" aria-labelledby="lan-join-title">
+        <h2 id="lan-join-title">Unirse a un amigo</h2>
+        <label for="lan-host-address">IP del anfitrión</label>
+        <input id="lan-host-address" autocomplete="off" placeholder="192.168.1.10" inputmode="url">
+        <label for="lan-host-port">Puerto</label>
+        <input id="lan-host-port" type="number" min="1" max="65535" value="8000" inputmode="numeric">
+        <button id="lan-connect-button" class="inventory-secondary" type="button">Conectar con el anfitrión</button>
+        <p class="lan-hint">Abre RogueKnight desde la IP y el puerto del anfitrión. En Android puedes conectarte desde el navegador.</p>
+      </section>
+    </div>
+    <section id="lan-room" class="lan-room" aria-label="Sala de juego" hidden>
+      <h2>Sala <span id="lan-room-code"></span></h2>
+      <p id="lan-room-address" class="lan-hint"></p>
+      <ol id="lan-player-list" class="lan-player-list"></ol>
+      <p id="lan-turn-status" class="save-feedback" role="status" aria-live="polite"></p>
+      <button id="lan-start-button" class="primary-action" type="button" hidden>Empezar partida</button>
+      <button id="lan-leave-button" class="inventory-secondary" type="button" hidden>Salir de la sala</button>
+      <section class="lan-chat" aria-labelledby="lan-chat-title">
+        <h3 id="lan-chat-title">Chat del equipo</h3>
+        <div id="lan-chat-log" class="lan-chat-log" role="log" aria-live="polite"></div>
+        <div class="lan-chat-input-row">
+          <input id="lan-chat-input" maxlength="500" autocomplete="off" placeholder="Escribe un mensaje">
+          <button id="lan-chat-send" class="inventory-secondary" type="button">Enviar</button>
+        </div>
+      </section>
+    </section>
+    <p id="lan-status" class="save-feedback" role="status" aria-live="polite"></p>
   </section>
 
   <section id="difficulty-panel" class="difficulty-panel" aria-labelledby="difficulty-title" hidden>
@@ -239,6 +291,18 @@
     </section>
   </div>
 </main>
+
+<aside id="lan-game-chat" class="lan-game-chat" aria-label="Chat de la partida LAN" hidden>
+  <button id="lan-game-chat-toggle" class="lan-game-chat-toggle" type="button" aria-expanded="false">Chat del equipo</button>
+  <section id="lan-game-chat-body" class="lan-game-chat-body" aria-labelledby="lan-game-chat-title" hidden>
+    <h2 id="lan-game-chat-title">Chat del equipo</h2>
+    <div id="lan-game-chat-log" class="lan-chat-log" role="log" aria-live="polite"></div>
+    <div class="lan-chat-input-row">
+      <input id="lan-game-chat-input" maxlength="500" autocomplete="off" placeholder="Escribe un mensaje">
+      <button id="lan-game-chat-send" class="inventory-secondary" type="button">Enviar</button>
+    </div>
+  </section>
+</aside>
 
 <div id="game-menu-modal" class="inventory-overlay" hidden>
   <section class="inventory-panel game-menu-panel" role="dialog" aria-modal="true" aria-labelledby="game-menu-title">

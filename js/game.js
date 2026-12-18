@@ -608,6 +608,9 @@ export const Game = (() => {
   let parryAnimationToken = 0;
   let unlockedSkills = [];
   let lastParrySector = -1;
+  let party = null;
+  let partyInputEnabled = true;
+  let partyStateListener = null;
   try {
     best = Number(localStorage.getItem('kr')) || 0;
   } catch {}
@@ -620,6 +623,7 @@ export const Game = (() => {
 
   const SAVE_DATA_FORMAT = 'rogueknight-save';
   const SAVE_DATA_VERSION = 5;
+  const PARTY_WORLD_STATE_KEYS = ['level', 'enemy', 'additionalEnemy', 'stun', 'bossTurnCount', 'best', 'runTracker'];
   const SAVE_BAG_KEYS = ['pot', 'sup', 'eter', 'fen', 'scrolls', 'smoke', 'trap', 'bladeOil', 'bookInk', 'bloodLetter'];
   const SAVE_BONUS_KEYS = ['hp', 'attack', 'def', 'vamp', 'crit', 'mp', 'bookPower'];
   const SAVE_PLAYER_STATUS_IDS = ['frenzy', 'smoke', 'barrier', 'witch-barrier', 'invulnerable', 'crit-next', 'roulette-attack', 'gambler-luck'];
@@ -717,16 +721,8 @@ export const Game = (() => {
     };
   }
 
-  function getSaveData() {
-    if (!saveAvailable || !level || !enemy) {
-      throw new Error('Espera a que el combate esté listo antes de guardar.');
-    }
-
-    return {
-      format: SAVE_DATA_FORMAT,
-      version: SAVE_DATA_VERSION,
-      savedAt: new Date().toISOString(),
-      state: JSON.parse(JSON.stringify({
+  function getCurrentSaveState() {
+    return JSON.parse(JSON.stringify({
         currentCharacter,
         level,
         hp,
@@ -756,8 +752,157 @@ export const Game = (() => {
         lastParrySector,
         bossTurnCount,
         runTracker: RunTracker.snapshot(),
-      })),
+      }));
+  }
+
+  function createSaveData(state = getCurrentSaveState()) {
+    return {
+      format: SAVE_DATA_FORMAT,
+      version: SAVE_DATA_VERSION,
+      savedAt: new Date().toISOString(),
+      state,
     };
+  }
+
+  function getSaveData() {
+    if (!saveAvailable || !level || !enemy) {
+      throw new Error('Espera a que el combate esté listo antes de guardar.');
+    }
+
+    return createSaveData();
+  }
+
+  function createPartySnapshot() {
+    if (!party) throw new Error('No hay una partida cooperativa activa.');
+    return JSON.parse(JSON.stringify({
+      version: 1,
+      players: party.players,
+      activeIndex: party.activeIndex,
+      world: party.world,
+      members: party.members,
+    }));
+  }
+
+  function setPartyStateListener(listener) {
+    partyStateListener = typeof listener === 'function' ? listener : null;
+  }
+
+  function setPartyInputEnabled(enabled) {
+    partyInputEnabled = Boolean(enabled);
+    getElementById('bagb').disabled = !partyInputEnabled || !saveAvailable;
+    for (const button of getElementById('grid').querySelectorAll('button')) {
+      button.disabled = button.dataset.actionDisabled === 'true' || !partyInputEnabled;
+    }
+    getElementById('enemy-target-secondary').disabled = !partyInputEnabled;
+  }
+
+  function mergePartyState(memberState, worldState) {
+    return { ...memberState, ...worldState };
+  }
+
+  async function startParty(players) {
+    if (!Array.isArray(players) || players.length < 2 || players.length > 4) {
+      throw new Error('La partida cooperativa necesita entre 2 y 4 jugadores.');
+    }
+    const playerIds = new Set();
+    const characters = new Set();
+    for (const player of players) {
+      if (!player?.id || playerIds.has(player.id)
+        || !['solaris', 'jeanne', 'vanitas', 'varek'].includes(player.character)
+        || characters.has(player.character)) {
+        throw new Error('La lista de jugadores o personajes no es válida.');
+      }
+      playerIds.add(player.id);
+      characters.add(player.character);
+    }
+
+    party = null;
+    const saves = [];
+    for (const player of players) {
+      await start(player.character);
+      saves.push(getCurrentSaveState());
+    }
+
+    const firstState = saves[0];
+    const world = Object.fromEntries(PARTY_WORLD_STATE_KEYS.map(key => [key, firstState[key]]));
+    const members = Object.fromEntries(players.map((player, index) => {
+      const state = { ...saves[index] };
+      for (const key of PARTY_WORLD_STATE_KEYS) delete state[key];
+      return [player.id, state];
+    }));
+    party = {
+      players: players.map(({ id, name, character }) => ({ id, name, character })),
+      activeIndex: 0,
+      world,
+      members,
+    };
+    loadSaveData(createSaveData(mergePartyState(members[players[0].id], world)));
+    setPartyInputEnabled(true);
+    return createPartySnapshot();
+  }
+
+  function loadPartySnapshot(snapshot) {
+    if (!snapshot || snapshot.version !== 1 || !Array.isArray(snapshot.players)
+      || snapshot.players.length < 2 || snapshot.players.length > 4
+      || !Number.isInteger(snapshot.activeIndex) || snapshot.activeIndex < 0
+      || snapshot.activeIndex >= snapshot.players.length
+      || !snapshot.world || typeof snapshot.world !== 'object'
+      || !snapshot.members || typeof snapshot.members !== 'object') {
+      throw new Error('El estado de la partida cooperativa no es válido.');
+    }
+
+    const memberIds = new Set();
+    const characters = new Set();
+    for (const player of snapshot.players) {
+      if (!player?.id || memberIds.has(player.id)
+        || !['solaris', 'jeanne', 'vanitas', 'varek'].includes(player.character)
+        || characters.has(player.character)
+        || !snapshot.members[player.id] || typeof snapshot.members[player.id] !== 'object') {
+        throw new Error('La lista de jugadores cooperativos no es válida.');
+      }
+      memberIds.add(player.id);
+      characters.add(player.character);
+    }
+
+    const activePlayer = snapshot.players[snapshot.activeIndex];
+    const nextParty = {
+      players: snapshot.players.map(({ id, name, character }) => ({ id, name, character })),
+      activeIndex: snapshot.activeIndex,
+      world: JSON.parse(JSON.stringify(snapshot.world)),
+      members: JSON.parse(JSON.stringify(snapshot.members)),
+    };
+    const previousParty = party;
+    party = nextParty;
+    try {
+      loadSaveData(createSaveData(mergePartyState(
+        nextParty.members[activePlayer.id],
+        nextParty.world,
+      )));
+      setPartyInputEnabled(partyInputEnabled);
+    } catch (error) {
+      party = previousParty;
+      throw error;
+    }
+    return createPartySnapshot();
+  }
+
+  async function advancePartyTurn() {
+    if (!party) {
+      showCombatActions();
+      return;
+    }
+
+    const completedPlayer = party.players[party.activeIndex];
+    const currentState = getCurrentSaveState();
+    party.members[completedPlayer.id] = { ...currentState };
+    for (const key of PARTY_WORLD_STATE_KEYS) delete party.members[completedPlayer.id][key];
+    party.world = Object.fromEntries(PARTY_WORLD_STATE_KEYS.map(key => [key, currentState[key]]));
+    party.activeIndex = (party.activeIndex + 1) % party.players.length;
+
+    const nextPlayer = party.players[party.activeIndex];
+    loadSaveData(createSaveData(mergePartyState(party.members[nextPlayer.id], party.world)));
+    setPartyInputEnabled(partyInputEnabled);
+    await partyStateListener?.(createPartySnapshot(), completedPlayer.id);
   }
 
   function loadSaveData(saveData) {
@@ -1554,7 +1699,8 @@ export const Game = (() => {
     secondaryTarget.setAttribute('aria-label', additionalEnemy
       ? `Cambiar objetivo a ${additionalEnemy.n}`
       : 'Sin segundo enemigo');
-    getElementById('pl').textContent = `${getCharacterName()} · Nv ${level}`;
+    const activePartyPlayer = party?.players[party.activeIndex];
+    getElementById('pl').textContent = `${getCharacterName()}${activePartyPlayer ? ` · ${activePartyPlayer.name}` : ''} · Nv ${level}`;
     updateBar('pbar', hp / getMaxHealth(), 1);
     getElementById('php').textContent = `${Math.max(0, hp)}/${getMaxHealth()}`;
     const witchBarrier = findStatusEffect(playerStatuses, 'witch-barrier');
@@ -1655,7 +1801,8 @@ export const Game = (() => {
       button.type = 'button';
       button.innerHTML = `${label}${subtitle ? `<small>${subtitle}</small>` : ''}`;
       const sabotaged = isCounterBuildActionJammed(sabotageKind, sabotageId);
-      button.disabled = Boolean(isDisabled) && !sabotaged;
+      button.dataset.actionDisabled = String(Boolean(isDisabled) && !sabotaged);
+      button.disabled = button.dataset.actionDisabled === 'true' || !partyInputEnabled;
       if (sabotaged) {
         button.classList.add('is-sabotaged');
         button.setAttribute('aria-label', `${button.textContent}. Infectado: límpialo para gastar un turno.`);
@@ -3024,7 +3171,7 @@ export const Game = (() => {
     }
 
     renderInterface();
-    showCombatActions();
+    await advancePartyTurn();
   }
 
   function restoreJeanneMana() {
@@ -3080,7 +3227,7 @@ export const Game = (() => {
         }
       }
       renderInterface();
-      showCombatActions();
+      await advancePartyTurn();
       return;
     }
 
@@ -3102,7 +3249,7 @@ export const Game = (() => {
         if (!survived) return;
       }
       renderInterface();
-      showCombatActions();
+      await advancePartyTurn();
       return;
     }
 
@@ -3180,7 +3327,7 @@ export const Game = (() => {
     }
     if (witchBarrier) await typeMessage(`Jeanne alza una barrera mágica de ${witchBarrier} PV.`);
     await offerVanitasPathUpgrade();
-    showCombatActions();
+    await advancePartyTurn();
   }
 
   async function lose() {
@@ -3323,6 +3470,8 @@ export const Game = (() => {
   function start(characterId = 'solaris') {
     if (!['solaris', 'vanitas', 'jeanne', 'varek'].includes(characterId)) return;
 
+    party = null;
+    partyInputEnabled = true;
     RunTracker.reset();
     bossTurnCount = 0;
     currentCharacter = characterId;
@@ -3387,8 +3536,17 @@ export const Game = (() => {
     updateZone();
     renderInterface();
     lockCombatControls();
-    typeMessage(`¡Comienza la aventura! ${enemy.n} bloquea el camino.`).then(showCombatActions);
+    return typeMessage(`¡Comienza la aventura! ${enemy.n} bloquea el camino.`).then(showCombatActions);
   }
 
-    return { start, getSaveData, loadSaveData };
+    return {
+      start,
+      startParty,
+      getSaveData,
+      getPartySnapshot: createPartySnapshot,
+      loadPartySnapshot,
+      loadSaveData,
+      setPartyInputEnabled,
+      setPartyStateListener,
+    };
 })();

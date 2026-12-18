@@ -556,6 +556,181 @@ body {
     animation: none;
   }
 }
+
+.lan-panel {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 64rem);
+  max-height: 100%;
+  overflow: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  color: #f5ead6;
+  background: rgba(18, 18, 24, .96);
+  border: 3px solid #827b6e;
+  box-shadow: inset 0 0 0 3px #302c27, 0 8px 32px rgba(0, 0, 0, .6);
+}
+
+.lan-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.lan-card,
+.lan-room {
+  display: grid;
+  gap: .65rem;
+  padding: 1rem;
+  border: 2px solid #625b50;
+  background: rgba(0, 0, 0, .35);
+}
+
+.lan-card h2,
+.lan-room h2 {
+  margin-bottom: .35rem;
+  color: #e8cf91;
+  font-size: 1.15rem;
+}
+
+.lan-card label {
+  color: #d3b86f;
+  font-weight: 700;
+}
+
+.lan-card input,
+.lan-card select {
+  width: 100%;
+  min-height: 2.8rem;
+  border: 2px solid #827b6e;
+  border-radius: 0;
+  padding: .5rem .65rem;
+  color: #fff;
+  background: #17181b;
+  font: 1rem var(--font-ui);
+  user-select: text;
+}
+
+.lan-card .primary-action,
+.lan-card .inventory-secondary,
+.lan-room .primary-action,
+.lan-room .inventory-secondary {
+  width: 100%;
+  margin-top: .5rem;
+}
+
+.lan-room {
+  margin-top: 1rem;
+}
+
+.lan-player-list {
+  display: grid;
+  gap: .4rem;
+  padding-left: 1.5rem;
+  font-family: var(--font-reading);
+}
+
+.lan-hint {
+  color: #c8d8e7;
+  font-size: .9rem;
+}
+
+.lan-chat {
+  display: grid;
+  gap: .5rem;
+  margin-top: .35rem;
+  border-top: 1px solid #625b50;
+  padding-top: .75rem;
+}
+
+.lan-chat h3,
+.lan-game-chat h2 {
+  color: #e8cf91;
+  font-size: 1rem;
+}
+
+.lan-chat-log {
+  min-height: 5rem;
+  max-height: 10rem;
+  overflow-y: auto;
+  border: 1px solid #625b50;
+  background: rgba(0, 0, 0, .45);
+  padding: .5rem;
+  user-select: text;
+}
+
+.lan-chat-message {
+  margin-bottom: .35rem;
+  color: #f5ead6;
+  font-family: var(--font-reading);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.lan-chat-message strong {
+  color: #d3b86f;
+}
+
+.lan-chat-input-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem;
+}
+
+.lan-chat-input-row input {
+  min-height: 2.5rem;
+  border: 2px solid #827b6e;
+  padding: .45rem .65rem;
+  color: #fff;
+  background: #17181b;
+  font: 1rem var(--font-ui);
+  user-select: text;
+}
+
+.lan-game-chat {
+  position: fixed;
+  z-index: 30;
+  right: 1rem;
+  bottom: 1rem;
+  width: min(18rem, calc(100vw - 2rem));
+  border: 2px solid #827b6e;
+  background: rgba(18, 18, 24, .96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .65);
+}
+
+.lan-game-chat-toggle {
+  width: 100%;
+  min-height: 2.5rem;
+  border: 0;
+  padding: .45rem .7rem;
+  color: #fff0cf;
+  background: #742d32;
+  font: 800 1rem var(--font-display);
+  cursor: pointer;
+}
+
+.lan-game-chat-body {
+  display: grid;
+  gap: .5rem;
+  padding: .65rem;
+}
+
+.lan-game-chat-body[hidden] {
+  display: none;
+}
+
+.lan-game-chat .lan-chat-log {
+  max-height: 12rem;
+}
+
+@media (max-width: 640px) {
+  .lan-panel {
+    width: 100%;
+    padding: .8rem;
+  }
+  .lan-layout {
+    grid-template-columns: 1fr;
+  }
+}
 .row {
   display: flex;
   align-items: center;
@@ -1507,6 +1682,18 @@ button small {
   width: 15%;
 }
 
+.scene.has-final-boss.has-companion #kw {
+  left: 5%;
+  width: 20%;
+}
+
+.scene.has-final-boss.has-companion .ally-companion {
+  left: 32%;
+  bottom: 3%;
+  width: 10%;
+  min-width: 3rem;
+}
+
 .bar-status-row {
   display: flex;
   width: 100%;
@@ -2144,6 +2331,17 @@ button small {
     left: 64%;
     width: 14%;
     min-width: 0;
+  }
+
+  .scene.has-final-boss.has-companion #kw {
+    left: 4%;
+    width: 18%;
+  }
+
+  .scene.has-final-boss.has-companion .ally-companion {
+    left: 27%;
+    bottom: 3%;
+    width: 9%;
   }
 
   .player-effects {
