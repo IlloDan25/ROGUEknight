@@ -110,17 +110,18 @@ function finishCharacterCarouselTransition() {
 function renderCharacterCarousel() {
 	const selectedIndex = getSelectedCharacterIndex();
 	if (selectedIndex < 0) return;
-	const radius = Math.min(characterCarousel.clientWidth * .34, 240);
+	const radius = Math.min(characterCarousel.clientWidth * .22, 160);
 	characterButtons.forEach((button, index) => {
 		let offset = (index - selectedIndex + characterButtons.length) % characterButtons.length;
 		if (offset > characterButtons.length / 2) offset -= characterButtons.length;
 		const distance = Math.abs(offset);
-		button.style.setProperty('--carousel-x', `${offset * radius}px`);
+		const visualOffset = offset === characterButtons.length / 2 ? -offset : offset;
+		button.style.setProperty('--carousel-x', `${visualOffset * radius}px`);
 		button.style.setProperty('--carousel-y', `${distance * 10}px`);
 		button.style.setProperty('--carousel-scale', String(Math.max(.55, 1 - distance * .2)));
 		button.style.setProperty('--carousel-opacity', String(Math.max(.32, 1 - distance * .28)));
 		button.style.setProperty('--carousel-z', String(10 - distance * 2));
-		button.style.setProperty('--carousel-rotation', `${offset * -5}deg`);
+		button.style.setProperty('--carousel-rotation', `${visualOffset * -5}deg`);
 	});
 }
 

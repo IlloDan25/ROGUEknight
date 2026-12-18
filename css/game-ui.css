@@ -431,7 +431,7 @@ button:disabled {
   top: 7rem;
   left: 50%;
   z-index: var(--carousel-z, 1);
-  width: min(56vw, 14rem);
+  width: min(46vw, 12rem);
   height: 13rem;
   min-height: 13rem;
   transform:
