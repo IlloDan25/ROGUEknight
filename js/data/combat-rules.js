@@ -54,6 +54,10 @@ export function tickStatusDurations(statuses) {
     .map(status => status.id);
 }
 
+export function shouldTickStatusDamage(status) {
+  return Boolean(status?.damage > 0 && status.turns > 0 && !status.deferFirstTick);
+}
+
 export function passesStatusChance(chance, roll) {
   return roll < chance;
 }
@@ -102,7 +106,11 @@ export function getKarmaEchoDamage(enemyAttack, maxHealth, overkill) {
 }
 
 export function shouldStartFinalBossSecondPhase({ isFinalBoss, phaseTwo, health }) {
-  return isFinalBoss && !phaseTwo && health <= 0;
+  return shouldStartBossSecondPhase({ hasSecondPhase: isFinalBoss, phaseTwo, health });
+}
+
+export function shouldStartBossSecondPhase({ hasSecondPhase, phaseTwo, health }) {
+  return Boolean(hasSecondPhase) && !phaseTwo && health <= 0;
 }
 
 export function getParryMessage(outcome, damageResult, damageMessage, reflectedDamage = 0) {

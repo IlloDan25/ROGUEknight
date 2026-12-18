@@ -203,6 +203,33 @@ body {
 #en.boss {
   filter: drop-shadow(0 0 1.2rem rgba(255,0,0,0.8))
 }
+#en.stage-boss {
+  filter: drop-shadow(0 0 1.25rem var(--boss-glow, rgba(220, 189, 113, .8)));
+}
+#en[data-boss-id="sacristan"] {
+  --boss-glow: rgba(165, 133, 211, .9);
+}
+#en[data-boss-id="monarca"] {
+  --boss-glow: rgba(236, 112, 52, .9);
+}
+#en[data-boss-id="viuda"] {
+  --boss-glow: rgba(138, 197, 93, .8);
+}
+#en[data-boss-id="escriba"] {
+  --boss-glow: rgba(224, 192, 123, .85);
+}
+#en[data-boss-id="oraculo"] {
+  --boss-glow: rgba(228, 223, 177, .9);
+}
+#en[data-boss-id="farolero"] {
+  --boss-glow: rgba(105, 211, 255, .95);
+}
+#en[data-boss-id="reina-brasa"] {
+  --boss-glow: rgba(255, 115, 39, .95);
+}
+#en[data-boss-id="vigilia-roja"] {
+  --boss-glow: rgba(225, 47, 67, .95);
+}
 #en.boss img {
   transform: scale(1.25);
   transform-origin: 50% 100%
@@ -259,6 +286,12 @@ body {
   height: auto;
 }
 .final-boss-hud {
+  --boss-frame: #a38854;
+  --boss-edge: #d5bd8a;
+  --boss-title: #f2dfbd;
+  --boss-hp-start: #7d171b;
+  --boss-hp-end: #e5a84e;
+  --boss-hp-glow: rgba(232, 98, 56, .8);
   position: absolute;
   top: 3%;
   left: 50%;
@@ -266,12 +299,29 @@ body {
   width: min(86%, 52rem);
   padding: .3rem .7rem .45rem;
   transform: translateX(-50%);
-  border: 3px solid #827b6e;
+  border: 3px solid var(--boss-edge);
   border-radius: 0;
   background: #17181b;
-  box-shadow: inset 0 0 0 2px #302c27, inset 0 0 0 4px #a38854, 0 3px #090a0d;
+  box-shadow: inset 0 0 0 2px #302c27, inset 0 0 0 4px var(--boss-frame), 0 3px #090a0d;
   pointer-events: none;
   text-align: center;
+}
+.scene.has-stage-boss .final-boss-hud {
+  top: calc(4% + 2.75rem);
+  width: min(88%, 52rem);
+}
+.scene.has-stage-boss #rb {
+  width: auto;
+}
+.scene.has-stage-boss #rn,
+.scene.has-stage-boss #zn {
+  display: none;
+}
+.scene.has-stage-boss #return-menu {
+  margin-top: 0;
+}
+.scene.has-stage-boss #ie {
+  display: none;
 }
 .final-boss-hud-heading {
   display: flex;
@@ -279,7 +329,7 @@ body {
   justify-content: center;
   gap: .6rem;
   margin-bottom: .28rem;
-  color: #f2dfbd;
+  color: var(--boss-title);
   line-height: 1.2;
   text-shadow: 0 1px .2rem #000;
 }
@@ -289,20 +339,112 @@ body {
   text-transform: uppercase;
   letter-spacing: .04em;
 }
+.final-boss-hud[data-theme="forest"] {
+  --boss-frame: #63784d;
+  --boss-edge: #c4bd83;
+  --boss-title: #e3e7c2;
+  --boss-hp-start: #345b2b;
+  --boss-hp-end: #b7c55b;
+  --boss-hp-glow: rgba(149, 202, 86, .8);
+}
+.final-boss-hud[data-theme="dungeon"] {
+  --boss-frame: #7a638d;
+  --boss-edge: #c7b6dc;
+  --boss-title: #eee2ff;
+  --boss-hp-start: #43325e;
+  --boss-hp-end: #ae7cce;
+  --boss-hp-glow: rgba(166, 115, 214, .8);
+}
+.final-boss-hud[data-theme="cavern"] {
+  --boss-frame: #985633;
+  --boss-edge: #e0b479;
+  --boss-title: #ffe0bc;
+  --boss-hp-start: #702817;
+  --boss-hp-end: #e78438;
+  --boss-hp-glow: rgba(240, 112, 44, .85);
+}
+.final-boss-hud[data-theme="swamp"] {
+  --boss-frame: #526b43;
+  --boss-edge: #acbc77;
+  --boss-title: #e5edc7;
+  --boss-hp-start: #294b39;
+  --boss-hp-end: #8dab4b;
+  --boss-hp-glow: rgba(144, 187, 72, .8);
+}
+.final-boss-hud[data-theme="crypt"] {
+  --boss-frame: #87724a;
+  --boss-edge: #d8c38b;
+  --boss-title: #f2e7c9;
+  --boss-hp-start: #55311f;
+  --boss-hp-end: #c9a84e;
+  --boss-hp-glow: rgba(219, 178, 78, .8);
+}
+.final-boss-hud[data-theme="oracle"] {
+  --boss-frame: #8d845a;
+  --boss-edge: #e6dda7;
+  --boss-title: #fff5d0;
+  --boss-hp-start: #625e47;
+  --boss-hp-end: #e4d27b;
+  --boss-hp-glow: rgba(241, 220, 119, .9);
+}
+.final-boss-hud[data-theme="frost"] {
+  --boss-frame: #3d6478;
+  --boss-edge: #b6eaff;
+  --boss-title: #e8faff;
+  --boss-hp-start: #16384d;
+  --boss-hp-end: #73d9f4;
+  --boss-hp-glow: rgba(89, 205, 255, .9);
+}
+.final-boss-hud[data-theme="ember"] {
+  --boss-frame: #793b27;
+  --boss-edge: #ffd18b;
+  --boss-title: #fff0cf;
+  --boss-hp-start: #501d1a;
+  --boss-hp-end: #ff6d2e;
+  --boss-hp-glow: rgba(255, 104, 35, .9);
+}
+.final-boss-hud[data-theme="vigil"] {
+  --boss-frame: #642a36;
+  --boss-edge: #f3a5a8;
+  --boss-title: #ffe4e5;
+  --boss-hp-start: #321522;
+  --boss-hp-end: #dc354f;
+  --boss-hp-glow: rgba(231, 39, 68, .9);
+}
+#boss-phase-label {
+  color: var(--boss-edge);
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+#boss-round-label {
+  display: block;
+  margin: -.12rem 0 .28rem;
+  color: #b6b0a5;
+  font-size: .62rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+#boss-status-enemy {
+  justify-content: center;
+  margin-top: .25rem;
+}
 .final-boss-health-track {
   height: clamp(.9rem, 1.5vw, 1.15rem);
   overflow: hidden;
   padding: 2px;
-  border: 1px solid #d5bd8a;
-  background: #1b1519;
+  border: 1px solid var(--boss-edge);
+  background: repeating-linear-gradient(90deg, #1b1519 0 1.4rem, #262027 1.4rem 1.48rem);
   box-shadow: inset 0 0 .25rem #000, 0 1px .2rem #000;
 }
 #final-boss-hpbar {
   display: block;
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, #7d171b, #bd3024 62%, #e5a84e);
-  box-shadow: 0 0 .35rem rgba(232, 98, 56, .8);
+  background: linear-gradient(90deg, var(--boss-hp-start), var(--boss-hp-end));
+  box-shadow: 0 0 .35rem var(--boss-hp-glow);
   transition: width .3s ease;
 }
 .spr {
@@ -723,6 +865,10 @@ body {
 }
 
 @media (max-width: 640px) {
+  .scene.has-stage-boss .final-boss-hud {
+    top: calc(4% + 2.4rem);
+    width: min(94%, 52rem);
+  }
   .lan-panel {
     width: 100%;
     padding: .8rem;
@@ -985,6 +1131,38 @@ button small {
 }
 .fxon {
   animation: fxp .55s ease-out forwards
+}
+.fxspr {
+  animation: fxspr var(--fx-total, 700ms) linear forwards
+}
+@keyframes fxspr {
+  0%, 90% { opacity: 1 }
+  100% { opacity: 0 }
+}
+#fx .combat-effect-sprite.combat-effect-pixel,
+#fk .combat-effect-sprite.combat-effect-pixel {
+  width: 135%;
+  height: 135%;
+  max-width: none;
+  flex: none;
+  transform: scale(var(--fx-scale, 1));
+  filter: drop-shadow(0 0 .3rem var(--fx-glow, rgba(255,255,255,.7)))
+}
+#fx.meteor-impact .combat-effect-sprite.combat-effect-pixel.meteor-impact-sprite {
+  width: 190%;
+  height: 190%;
+  animation: none
+}
+@media(max-width:640px) {
+  #fx .combat-effect-sprite.combat-effect-pixel,
+  #fk .combat-effect-sprite.combat-effect-pixel {
+    width: 115%;
+    height: 115%
+  }
+  #fx.meteor-impact .combat-effect-sprite.combat-effect-pixel.meteor-impact-sprite {
+    width: 160%;
+    height: 160%
+  }
 }
 @keyframes fxp {
   0% {
@@ -2360,6 +2538,9 @@ button small {
 .scene.has-final-boss #ie {
   display: none;
 }
+.scene.has-stage-boss #enemy-target-primary .enemy-bar-row > .bar {
+  display: none;
+}
 .scene.has-final-boss #rb {
   top: auto;
   bottom: 42%;
@@ -2533,6 +2714,94 @@ button small {
   z-index: 1;
   animation: final-boss-reforming 1.15s cubic-bezier(.2,.8,.2,1) both;
 }
+.boss-attack-effect {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.boss-attack-effect[hidden] {
+  display: none;
+}
+#boss-attack-sprite {
+  position: absolute;
+  right: 12%;
+  bottom: 20%;
+  width: clamp(7rem, 18vw, 14rem);
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 .65rem rgba(255, 230, 160, .8));
+}
+#boss-attack-effect[data-attack="root-snare"] img,
+#boss-attack-effect[data-attack="sap-lantern"] img {
+  filter: drop-shadow(0 0 .8rem rgba(149, 225, 85, .95));
+}
+#boss-attack-effect[data-attack="drowned-toll"] img,
+#boss-attack-effect[data-attack="chain-requiem"] img,
+#boss-attack-effect[data-attack="black-requiem"] img,
+#boss-attack-effect[data-attack="hollow-bell"] img {
+  filter: drop-shadow(0 0 .8rem rgba(178, 134, 222, .95));
+}
+#boss-attack-effect[data-attack="seam-splitter"] img,
+#boss-attack-effect[data-attack="orequake"] img {
+  filter: drop-shadow(0 0 .8rem rgba(237, 111, 44, .95));
+}
+#boss-attack-effect[data-attack="reed-lash"] img,
+#boss-attack-effect[data-attack="mire-lullaby"] img {
+  filter: drop-shadow(0 0 .8rem rgba(148, 205, 87, .95));
+}
+#boss-attack-effect[data-attack="ink-edict"] img,
+#boss-attack-effect[data-attack="last-quill"] img {
+  filter: drop-shadow(0 0 .8rem rgba(226, 194, 117, .95));
+}
+#boss-attack-effect[data-attack="stitched-gaze"] img,
+#boss-attack-effect[data-attack="nail-rain"] img,
+#boss-attack-effect[data-attack="unthreaded-future"] img,
+#boss-attack-effect[data-attack="futureless-sun"] img {
+  filter: drop-shadow(0 0 .8rem rgba(244, 230, 145, .95));
+}
+.boss-attack {
+  animation: boss-attack-launch .68s cubic-bezier(.16, .76, .26, 1) both;
+}
+@keyframes boss-attack-launch {
+  0% { opacity: 0; transform: translateX(0) scale(.5) rotate(-8deg); }
+  16% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-58vw) translateY(-12vh) scale(1.15) rotate(12deg); }
+}
+.scene.boss-theme-sacristan.phase-awakening::after {
+  background:
+    radial-gradient(ellipse at 74% 58%, rgba(245, 220, 255, .9), rgba(160, 105, 213, .5) 18%, transparent 62%),
+    conic-gradient(from 0deg at 74% 58%, transparent 0deg, rgba(202, 169, 240, .5) 8deg, transparent 17deg, transparent 45deg, rgba(106, 76, 158, .45) 55deg, transparent 65deg);
+}
+.scene.boss-theme-oraculo.phase-awakening::after {
+  background:
+    radial-gradient(ellipse at 74% 58%, rgba(255, 255, 218, .95), rgba(229, 205, 120, .5) 18%, transparent 64%),
+    conic-gradient(from 0deg at 74% 58%, transparent 0deg, rgba(255, 242, 174, .52) 7deg, transparent 14deg, transparent 40deg, rgba(153, 170, 214, .4) 50deg, transparent 60deg);
+}
+.scene.boss-theme-frost.phase-awakening::after {
+  background:
+    radial-gradient(ellipse at 74% 58%, rgba(225, 250, 255, .95), rgba(78, 196, 240, .5) 18%, transparent 64%),
+    conic-gradient(from 0deg at 74% 58%, transparent 0deg, rgba(153, 231, 255, .55) 8deg, transparent 16deg, transparent 44deg, rgba(84, 162, 220, .45) 54deg, transparent 64deg);
+}
+.scene.boss-theme-ember.phase-awakening::after {
+  background:
+    radial-gradient(ellipse at 74% 58%, rgba(255, 239, 177, .95), rgba(255, 95, 34, .55) 18%, transparent 64%),
+    conic-gradient(from 0deg at 74% 58%, transparent 0deg, rgba(255, 197, 77, .55) 8deg, transparent 16deg, transparent 44deg, rgba(216, 49, 28, .5) 54deg, transparent 64deg);
+}
+.scene.boss-theme-vigil.phase-awakening::after {
+  background:
+    radial-gradient(ellipse at 74% 58%, rgba(255, 207, 204, .95), rgba(209, 34, 57, .6) 18%, transparent 64%),
+    conic-gradient(from 0deg at 74% 58%, transparent 0deg, rgba(255, 86, 102, .6) 8deg, transparent 16deg, transparent 44deg, rgba(112, 21, 46, .55) 54deg, transparent 64deg);
+}
+#en[data-boss-id="sacristan"].phase-two img {
+  filter: hue-rotate(80deg) saturate(1.65) brightness(1.08);
+  transform: scale(1.34);
+}
+#en[data-boss-id="oraculo"].phase-two img {
+  filter: sepia(.35) saturate(1.55) brightness(1.12);
+  transform: scale(1.3);
+}
 @keyframes final-boss-impact {
   0%, 100% { transform: translate(0, 0); }
   20%, 60% { transform: translate(-.5rem, .18rem); }
@@ -2590,7 +2859,8 @@ button small {
   .scene.phase-awakening #bg,
   .scene.phase-awakening::after,
   #en.phase-reforming::before,
-  #en.phase-reforming img {
+  #en.phase-reforming img,
+  #boss-attack-effect.boss-attack {
     animation-duration: .01ms;
     animation-iteration-count: 1;
   }

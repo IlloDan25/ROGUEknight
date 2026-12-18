@@ -146,6 +146,9 @@
     <div id="bgc" aria-hidden="true"></div>
     <div id="scanlines" aria-hidden="true"></div>
     <div id="fx" aria-hidden="true"></div>
+    <div id="boss-attack-effect" class="boss-attack-effect" aria-hidden="true" hidden>
+      <img id="boss-attack-sprite" alt="">
+    </div>
     <div id="fk" aria-hidden="true"></div>
 
     <header class="box" id="rb" aria-label="Progreso de la partida">
@@ -153,13 +156,16 @@
       <span id="zn"></span>
       <button id="return-menu" type="button" aria-label="Volver al menú principal" disabled>Menu</button>
     </header>
-    <section id="final-boss-hud" class="final-boss-hud" aria-label="Vida del jefe final" hidden>
+    <section id="final-boss-hud" class="final-boss-hud" aria-label="Vida del jefe" hidden>
       <div class="final-boss-hud-heading">
         <strong id="final-boss-name"></strong>
+        <span id="boss-phase-label"></span>
       </div>
-      <div class="final-boss-health-track" role="progressbar" aria-label="Vida del jefe final" aria-valuemin="0" aria-valuemax="100">
+      <span id="boss-round-label"></span>
+      <div class="final-boss-health-track" role="progressbar" aria-label="Vida del jefe" aria-valuemin="0" aria-valuemax="100">
         <i id="final-boss-hpbar"></i>
       </div>
+      <div id="boss-status-enemy" class="effect-indicators" aria-label="Estados del jefe" aria-live="polite" hidden></div>
     </section>
     <aside id="ie" aria-label="Estado del enemigo">
       <button id="enemy-target-primary" class="enemy-target is-active" type="button" aria-pressed="true">
@@ -207,20 +213,28 @@
     <!-- Recursos del jugador y barras de estado -->
     <section id="ps" aria-label="Estado del personaje">
       <div class="nv" id="pl"></div>
-      <div class="r sm"><span>MP</span><span id="mpt"></span></div>
-      <div class="bar mp" role="progressbar" aria-label="Maná" aria-valuemin="0" aria-valuemax="100"><i id="mpb"></i></div>
-      <div class="r sm"><span>HP</span><span id="php"></span></div>
-      <div class="bar-status-row player-bar-row">
-        <div class="bar" role="progressbar" aria-label="Vida del personaje" aria-valuemin="0" aria-valuemax="100"><i id="pbar"></i></div>
-        <div id="status-player" class="effect-indicators player-effects" aria-label="Estados del personaje" aria-live="polite"></div>
+      <div class="player-gauges">
+        <div class="gauge gauge--mp">
+          <span class="gauge-label">MP</span>
+          <output id="mpt"></output>
+          <span class="gauge-track" role="progressbar" aria-label="Maná" aria-valuemin="0" aria-valuemax="100"><i id="mpb"></i></span>
+        </div>
+        <div class="gauge gauge--hp">
+          <span class="gauge-label">PV</span>
+          <output id="php"></output>
+          <span class="gauge-track" role="progressbar" aria-label="Vida del personaje" aria-valuemin="0" aria-valuemax="100"><i id="pbar"></i></span>
+        </div>
       </div>
-      <div id="witch-barrier-meter" class="witch-barrier-meter" hidden>
-        <div class="r sm"><span>Barrera mágica</span><span id="witch-barrier-value"></span></div>
-        <div class="bar witch-barrier-bar" role="progressbar" aria-label="Barrera mágica de Jeanne" aria-valuemin="0" aria-valuemax="100"><i id="witch-barrier-fill"></i></div>
+      <div id="status-player" class="effect-indicators player-effects" aria-label="Estados del personaje" aria-live="polite"></div>
+      <div id="witch-barrier-meter" class="gauge gauge--barrier witch-barrier-meter" hidden>
+        <span class="gauge-label">Barrera mágica</span>
+        <output id="witch-barrier-value"></output>
+        <span class="gauge-track witch-barrier-bar" role="progressbar" aria-label="Barrera mágica de Jeanne" aria-valuemin="0" aria-valuemax="100"><i id="witch-barrier-fill"></i></span>
       </div>
-      <div id="vanitas-meter" class="corruption-meter" hidden>
-        <div class="r sm"><span>Corrupción</span><span id="corruption-value">0%</span></div>
-        <div class="bar corruption-bar" role="progressbar" aria-label="Corrupción de Vanitas" aria-valuemin="0" aria-valuemax="100"><i id="corruption-fill"></i></div>
+      <div id="vanitas-meter" class="gauge gauge--corruption corruption-meter" hidden>
+        <span class="gauge-label">Corrupción</span>
+        <output id="corruption-value">0%</output>
+        <span class="gauge-track corruption-bar" role="progressbar" aria-label="Corrupción de Vanitas" aria-valuemin="0" aria-valuemax="100"><i id="corruption-fill"></i></span>
       </div>
     </section>
   </section>

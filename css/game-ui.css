@@ -234,10 +234,92 @@ button:disabled {
 }
 
 #rb,
-#ps,
 #ie {
   border-color: var(--forge-copper-dark);
   background-color: rgba(26, 19, 13, .94);
+}
+
+#ps {
+  gap: .55rem;
+}
+
+#ps > .nv {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--forge-bone);
+  font-size: .75rem;
+  text-shadow: 2px 2px 0 var(--forge-soot);
+}
+
+.player-gauges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+
+#ps .gauge {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: .32rem .42rem;
+  --fill: 0%;
+}
+
+#ps .gauge-label,
+#ps .gauge output {
+  font: 400 clamp(8px, .75vw, 10px)/1 var(--pixel, "Press Start 2P", "Courier New", monospace);
+}
+
+#ps .gauge-label {
+  color: var(--forge-ash, #a99f8b);
+}
+
+#ps .gauge output {
+  overflow: hidden;
+  color: var(--forge-bone, #eadfc4);
+  text-align: right;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+#ps .gauge-track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 14px;
+  background: #0d0907;
+  box-shadow: 0 0 0 2px var(--forge-soot, #14100d);
+  overflow: hidden;
+}
+
+#ps .gauge-track i {
+  display: block;
+  width: var(--fill);
+  height: 100%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .28) 0 3px, transparent 3px), var(--bar, #c8432e);
+  transition: width .5s, background .3s;
+}
+
+#ps .gauge-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 8px, var(--forge-soot, #14100d) 8px 10px);
+}
+
+#ps .gauge--hp { --bar: #c8432e; }
+#ps .gauge--mp { --bar: #3f86d6; }
+#ps .gauge--barrier { --bar: #58d6c2; }
+#ps .gauge--corruption { --bar: #bb55a4; }
+
+#ps .corruption-meter.is-frenzied .gauge-track {
+  box-shadow: 0 0 1rem rgba(255, 86, 211, .65);
+}
+
+#ps .corruption-meter.is-frenzied .gauge-track i {
+  background: #ff65d7;
 }
 
 #zn,

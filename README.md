@@ -11,6 +11,7 @@
   - **Varek**, gambler vampiro con Baraja Sangrienta, sangrado y robo de vida.
 - Más de 800 habilidades y rutas de progresión distribuidas entre los personajes.
 - Combates por turnos contra monstruos, jefes por decena de ronda y jefe final en la ronda 100.
+- Nueve jefes fijos en las rondas 10–90, con HUD temático, ataques propios y fases dobles para el Sacristán, el Oráculo y el Caballero de la Vigilia Roja.
 - Encuentros individuales y dobles.
 - Sistema de rarezas, pergaminos, inventario, estados alterados, afinidades y objetos.
 - Guardado e importación de partidas en archivos `.sav`.
@@ -103,6 +104,7 @@ Las reglas principales están separadas del motor visual para facilitar pruebas 
 - `js/game.js`: motor de combate y estado de partida.
 - `js/data/skills.js`: personajes y catálogo de habilidades.
 - `js/data/combat-rules.js`: reglas puras reutilizables.
+- `js/data/stage-bosses.js`: jefes de zona, estadísticas, ataques, fases y diálogos.
 - `js/data/save-rules.js`: restauración segura de partidas guardadas.
 - `js/lan-multiplayer.js`: lobby, chat y sincronización cooperativa.
 - `server.py`: servidor HTTP LAN y protocolo de sala.

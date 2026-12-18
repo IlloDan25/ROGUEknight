@@ -1,5 +1,7 @@
 // Datos de monstruos y reglas de afinidad, separados del motor para facilitar el balance.
 // Datos visuales editables: rutas externas mantienen ligero el HTML y el emoji sirve como respaldo.
+import { STAGE_BOSSES } from './stage-bosses.js';
+
 export const MONSTER_SPRITES = {
   "Goblin": "./sprites/monsters/goblin.png",
   "Lobo Huargo": "./sprites/monsters/lobo-huargo.png",
@@ -50,7 +52,8 @@ export const MONSTER_SPRITES = {
   "Gólem Hierro": "./sprites/monsters/crawl/nonliving/iron_golem.png",
   "Dragón Zombi": "./sprites/monsters/crawl/undead/bone_dragon.png",
   "Lich": "./sprites/monsters/crawl/undead/lich.png",
-  "Tarrasque": "./sprites/monsters/crawl/abyss/ancient_zyme.png"
+  "Tarrasque": "./sprites/monsters/crawl/abyss/ancient_zyme.png",
+  ...Object.fromEntries(Object.values(STAGE_BOSSES).map(boss => [boss.n, boss.u]))
 };
 
 // Las afinidades de clase definen valores base; cada monstruo solo declara sus excepciones.
@@ -84,6 +87,9 @@ registerMonsterClass('Diablillo|Súcubo|Demonio|Balor|Señor del Foso|Cerbero|Ca
 registerMonsterClass('Dragón Verde|Wyvern|Dragón Rojo|Dragón Zombi|Dragón Hueso','Dragón');
 registerMonsterClass('Cubo Gelatinoso|Mímico|Horror|Azotamentes|Matriarca|Beholder|Hongo Errante|Devorador|Aboleth','Aberración');
 registerMonsterClass('Troll|Minotauro|Gigante Escarcha|Gigante Fuego|Tarrasque|Rey Troll','Gigante');
+Object.values(STAGE_BOSSES).forEach(boss => {
+  MONSTER_CLASSES[boss.n] = boss.cl;
+});
 export const MONSTER_ELEMENTS = {'Elemental Fuego':'Fuego','Salamandra':'Fuego','Elemental de Hielo':'Hielo','Gólem Hielo':'Hielo','Dragón de Hielo':'Hielo','Gólem de Magma':'Fuego','Ave de Fuego':'Fuego','Ifrit':'Fuego'};
 export const MONSTER_AFFINITIES = {
   Goblin:{Contundente:1,Corte:1,Arcano:1,Fuego:1.25},
@@ -135,6 +141,9 @@ export const MONSTER_AFFINITIES = {
   Lich:{Sagrado:1.5,Arcano:.75,Rúnico:1.5,Sangre:.5},
   Tarrasque:{Corte:.5,Contundente:.75,Arcano:1.25,Rúnico:1.25,Sagrado:1.25}
 };
+Object.values(STAGE_BOSSES).forEach(boss => {
+  MONSTER_AFFINITIES[boss.n] = boss.stats.affinities;
+});
 export function getMonsterAffinities(name,cls){
   const result={...(CLASS_AFFINITIES[cls]||{})},element=MONSTER_ELEMENTS[name];
   if(element==='Fuego')Object.assign(result,{Fuego:.25,Hielo:1.5});
@@ -154,6 +163,7 @@ export const ZONES = [
       { n: 'Araña Gigante', e: '🕷️' },
     ],
     b: [
+      STAGE_BOSSES[10],
       { n: 'Jefe Goblin', e: '👹' },
       { n: 'Oso Lechuza', e: '🐻' },
     ],
@@ -166,6 +176,7 @@ export const ZONES = [
       { n: 'Mímico', e: '📦' },
     ],
     b: [
+      STAGE_BOSSES[20],
       { n: 'Rey Esqueleto', e: '☠️' },
       { n: 'Gárgola', e: '🗿' },
     ],
@@ -178,6 +189,7 @@ export const ZONES = [
       { n: 'Ciempiés', e: '🐛' },
     ],
     b: [
+      STAGE_BOSSES[30],
       { n: 'Señor Orco', e: '👑' },
       { n: 'Minotauro', e: '🐂' },
     ],
@@ -190,6 +202,7 @@ export const ZONES = [
       { n: 'Sapo Gigante', e: '🐸' },
     ],
     b: [
+      STAGE_BOSSES[40],
       { n: 'Hidra', e: '🐍' },
       { n: 'Dragón Verde', e: '🐉' },
     ],
@@ -202,6 +215,7 @@ export const ZONES = [
       { n: 'Sombra', e: '👥' },
     ],
     b: [
+      STAGE_BOSSES[50],
       { n: 'Vampiro', e: '🧛‍♂️️' },
       { n: 'Nigromante', e: '🧙‍♂️' },
     ],
@@ -214,6 +228,7 @@ export const ZONES = [
       { n: 'Azotamentes', e: '🐙' },
     ],
     b: [
+      STAGE_BOSSES[60],
       { n: 'Matriarca', e: '👑' },
       { n: 'Beholder', e: '👁️' },
     ],
@@ -226,6 +241,7 @@ export const ZONES = [
       { n: 'Gólem Hielo', e: '🧊' },
     ],
     b: [
+      STAGE_BOSSES[70],
       { n: 'Gigante Escarcha', e: '🏔️' },
       { n: 'Wyvern', e: '🐲' },
     ],
@@ -238,6 +254,7 @@ export const ZONES = [
       { n: 'Salamandra', e: '🦎' },
     ],
     b: [
+      STAGE_BOSSES[80],
       { n: 'Gigante Fuego', e: '🌋' },
       { n: 'Dragón Rojo', e: '🔥' },
     ],
@@ -250,6 +267,7 @@ export const ZONES = [
       { n: 'Demonio', e: '👺' },
     ],
     b: [
+      STAGE_BOSSES[90],
       { n: 'Balor', e: '🔥' },
       { n: 'Señor del Foso', e: '👹' },
     ],

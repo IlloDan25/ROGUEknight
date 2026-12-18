@@ -13,9 +13,11 @@ import {
   isSabotagedAction,
   passesStatusChance,
   SCROLL_REWARD_WEIGHT,
+  shouldStartBossSecondPhase,
   shouldStartFinalBossSecondPhase,
   shouldSpawnDoubleEncounter,
   shouldMimicHealing,
+  shouldTickStatusDamage,
   tickStatusDuration,
   tickStatusDurations,
 } from '../js/data/combat-rules.js?test-suite=v6';
@@ -37,6 +39,16 @@ import {
   VAREK_SKILL_LINES,
   VAREK_STARTER_SKILLS,
 } from '../js/data/skills.js?test-suite=v3';
+import {
+  getStageBossAttack,
+  getStageBossByName,
+  getStageBossForRound,
+  getStageBossSprite,
+  localizeStageBossName,
+  localizeStageBossText,
+  scaleStageBossStats,
+  STAGE_BOSSES,
+} from '../js/data/stage-bosses.js?test-suite=v2';
 
 const results = document.querySelector('#test-results');
 const tests = [];
@@ -126,6 +138,71 @@ test('the final boss only enters phase two after its first health bar is deplete
     phaseTwo: false,
     health: 0,
   }), false);
+});
+
+test('rounds 10 through 90 have a fixed, uniquely tuned stage boss', () => {
+  const rounds = [10, 20, 30, 40, 50, 60, 70, 80, 90];
+  const names = rounds.map(round => getStageBossForRound(round)?.n);
+  equal(names.every(Boolean), true);
+  equal(new Set(names).size, rounds.length);
+  equal(getStageBossForRound(100), null);
+  for (const round of rounds) {
+    const boss = getStageBossForRound(round);
+    equal(getStageBossByName(boss.n), boss);
+    equal(Boolean(boss.u), true);
+    equal(Boolean(boss.theme), true);
+    equal(Boolean(boss.attacks.length), true);
+    equal(boss.attacks.every(attack => Boolean(attack.sprite)), true);
+  }
+  equal(new Set(rounds.map(round => {
+    const boss = getStageBossForRound(round);
+    return `${boss.stats.health}:${boss.stats.attack}`;
+  })).size, rounds.length);
+});
+
+test('boss combat stats apply per-boss tuning without changing regular stats', () => {
+  const base = { mx: 100, attack: 20 };
+  const custodia = scaleStageBossStats(getStageBossForRound(10), base);
+  const monarca = scaleStageBossStats(getStageBossForRound(30), base);
+  equal(custodia.mx, 130);
+  near(custodia.attack, 17.6);
+  equal(monarca.mx, 148);
+  near(monarca.attack, 24.8);
+  equal(scaleStageBossStats(null, base), base);
+});
+
+test('phase bosses have unique sprites, names, and attacks', () => {
+  const phaseBosses = Object.values(STAGE_BOSSES).filter(boss => boss.phaseTwo);
+  equal(phaseBosses.map(boss => boss.id).join(','), 'sacristan,oraculo,vigilia-roja');
+  for (const boss of phaseBosses) {
+    equal(getStageBossAttack(boss, 1, false).id !== getStageBossAttack(boss, 1, true).id, true);
+    equal(Boolean(boss.phaseTwo.u), true);
+    equal(getStageBossSprite(boss, true), boss.phaseTwo.u);
+    equal(getStageBossSprite(boss, false), boss.u);
+  }
+  equal(getStageBossSprite(getStageBossForRound(70), true), getStageBossForRound(70).u);
+  equal(getStageBossAttack(getStageBossForRound(10), 1, true).id, 'root-snare');
+  equal(shouldStartBossSecondPhase({ hasSecondPhase: true, phaseTwo: false, health: 0 }), true);
+  equal(shouldStartBossSecondPhase({ hasSecondPhase: false, phaseTwo: false, health: 0 }), false);
+  equal(shouldStartBossSecondPhase({ hasSecondPhase: true, phaseTwo: true, health: 0 }), false);
+});
+
+test('stage boss names and combat dialogue follow the selected language', () => {
+  const custodia = getStageBossForRound(10);
+  const sacristan = getStageBossForRound(20);
+  equal(localizeStageBossName(custodia, 'en'), 'Custodian of Blind Sap');
+  equal(localizeStageBossName(sacristan, 'ja', true), '井戸の聖具係 — 三つの嘆きの鐘');
+  equal(localizeStageBossText(custodia.intro, 'es'), custodia.intro);
+  equal(localizeStageBossText(custodia.intro, 'en').startsWith('The Custodian'), true);
+  equal(localizeStageBossText(getStageBossAttack(sacristan, 1).line, 'zh').startsWith('沉钟'), true);
+  for (const boss of Object.values(STAGE_BOSSES)) {
+    const lines = [
+      boss.intro,
+      ...boss.attacks.map(attack => attack.line),
+      ...(boss.phaseTwo ? [boss.phaseTwo.line, ...boss.phaseTwo.attacks.map(attack => attack.line)] : []),
+    ];
+    equal(lines.every(line => localizeStageBossText(line, 'en') !== line), true);
+  }
 });
 
 test('Varek starter damage has a bounded high-level multiplier', () => {
@@ -255,6 +332,12 @@ test('ordinary timed statuses decrement and expire normally', () => {
   const sleep = { id: 'sleep', turns: 1 };
   equal(tickStatusDuration(sleep), true);
   equal(sleep.turns, 0);
+});
+
+test('damage-over-time effects wait until the turn after they are applied', () => {
+  equal(shouldTickStatusDamage({ id: 'poison', turns: 2, damage: 4, deferFirstTick: true }), false);
+  equal(shouldTickStatusDamage({ id: 'poison', turns: 2, damage: 4, deferFirstTick: false }), true);
+  equal(shouldTickStatusDamage({ id: 'poison', turns: 0, damage: 4 }), false);
 });
 
 test('frenzy duration remains controlled by its dedicated timer', () => {

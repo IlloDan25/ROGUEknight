@@ -32,12 +32,22 @@ import {
   isSabotagedAction,
   passesStatusChance,
   SCROLL_REWARD_WEIGHT,
-  shouldStartFinalBossSecondPhase,
+  shouldStartBossSecondPhase,
   shouldSpawnDoubleEncounter,
   shouldMimicHealing,
+  shouldTickStatusDamage,
   tickStatusDuration,
   tickStatusDurations,
 } from './data/combat-rules.js';
+import {
+  getStageBossAttack,
+  getStageBossByName,
+  getStageBossForRound,
+  getStageBossSprite,
+  localizeStageBossName,
+  localizeStageBossText,
+  scaleStageBossStats,
+} from './data/stage-bosses.js';
 import { restoreSaveStatuses } from './data/save-rules.js';
 import { getDialogueSettings, translateDialogue } from './dialogue-settings.js';
 import {
@@ -107,20 +117,37 @@ export const Game = (() => {
     vanitas: ['enchantment/tukimas_dance', 'translocation/dispersal', 'poison/poison_arrow', 'necromancy/pain'],
     jeanne: ['earth/stone_arrow', 'conjuration/magic_dart', 'ice/throw_frost', 'fire/throw_flame'],
   };
-  const COMBAT_EFFECT_BASE_URL = './sprites/effects/';
+  const COMBAT_EFFECT_BASE_URL = './sprites/fx/';
   const createCombatEffectFrames = (prefix, frameCount) =>
-    Array.from({ length: frameCount }, (_, frameIndex) => `${prefix}${frameIndex}`);
-  const COMBAT_EFFECT_FRAMES = {
-    Contundente: createCombatEffectFrames('stone_arrow', 8),
-    Sagrado: createCombatEffectFrames('orb_glow', 2),
-    Arcano: createCombatEffectFrames('zap', 4),
-    Rúnico: createCombatEffectFrames('searing_ray', 6),
-    Sangre: createCombatEffectFrames('drain', 3),
-    Fuego: createCombatEffectFrames('flame', 3),
-    Hielo: createCombatEffectFrames('icicle', 8),
-    Veneno: createCombatEffectFrames('poison_arrow', 8),
-    Vacío: createCombatEffectFrames('disjunct', 4),
+    Array.from({ length: frameCount }, (_, frameIndex) => `${prefix}_${frameIndex}`);
+  const COMBAT_EFFECT_SPRITES = {
+    Corte: { prefix: 'slash', tiered: true, frameCount: 9, frameMs: 52, glow: ['#b9c9e0', '#7fd0ff', '#ffd84a', '#ff7a3a'] },
+    Contundente: { prefix: 'blunt', frameCount: 9, frameMs: 62, glow: '#f0b050' },
+    Sagrado: { prefix: 'holy', frameCount: 10, frameMs: 66, glow: '#ffd85a' },
+    Arcano: { prefix: 'arcane', frameCount: 10, frameMs: 62, glow: '#a070ff' },
+    Rúnico: { prefix: 'rune', frameCount: 10, frameMs: 66, glow: '#40e0e8' },
+    Sangre: { prefix: 'blood', frameCount: 9, frameMs: 64, glow: '#e02a3c' },
+    Fuego: { prefix: 'fire', frameCount: 10, frameMs: 66, glow: '#ff8a1e' },
+    Hielo: { prefix: 'ice', frameCount: 10, frameMs: 64, glow: '#6fc8ff' },
+    Veneno: { prefix: 'poison', frameCount: 10, frameMs: 68, glow: '#6ad23a' },
+    Vacío: { prefix: 'void', frameCount: 10, frameMs: 66, glow: '#b040f0' },
+    meteor: { prefix: 'meteor', frameCount: 12, frameMs: 58, glow: '#ff8a1e' },
+    support: { prefix: 'heal', frameCount: 10, frameMs: 68, glow: '#5fe08a' },
   };
+  const COMBAT_EFFECT_TIER_SCALES = [1, 1.08, 1.16, 1.26];
+  const preloadedCombatEffectImages = [];
+  Object.values(COMBAT_EFFECT_SPRITES).forEach(definition => {
+    const prefixes = definition.tiered
+      ? [0, 1, 2, 3].map(tier => `${definition.prefix}${tier}`)
+      : [definition.prefix];
+    prefixes.forEach(prefix => {
+      createCombatEffectFrames(prefix, definition.frameCount).forEach(frame => {
+        const image = new Image();
+        image.src = `${COMBAT_EFFECT_BASE_URL}${frame}.png`;
+        preloadedCombatEffectImages.push(image);
+      });
+    });
+  });
   const EFFECT_TIER_COLORS = ['#dfe8f5', '#7fd0ff', '#ffd84a', '#ff7a3a'];
 
   function createCinematicMarkup(skill) {
@@ -220,7 +247,7 @@ export const Game = (() => {
   }
 
   function createEffectMarkup(skill) {
-    if (skill.cinematic) return createCinematicMarkup(skill);
+    if (skill.cinematic) return { k: 'cinematic', svg: createCinematicMarkup(skill) };
 
     const tier = skill.tier ?? Math.min(3, Math.floor(skill.p / 28));
     const color = EFFECT_TIER_COLORS[tier];
@@ -305,36 +332,60 @@ export const Game = (() => {
     };
   }
 
+  function getCombatEffectSprite(skill, effectType) {
+    let spriteKey = skill.dt;
+    if (effectType === 'sup') spriteKey = 'support';
+    else if (skill.meteor) spriteKey = 'meteor';
+    else if (skill.book) spriteKey = 'Arcano';
+
+    const definition = COMBAT_EFFECT_SPRITES[spriteKey];
+    if (!definition) return null;
+
+    const rawTier = skill.tier ?? Math.floor((skill.p || 0) / 28);
+    const tier = Math.min(3, Math.max(0, rawTier));
+    return {
+      frames: createCombatEffectFrames(
+        definition.tiered ? `${definition.prefix}${tier}` : definition.prefix,
+        definition.frameCount,
+      ),
+      frameMs: definition.frameMs,
+      glow: definition.tiered ? definition.glow[tier] : definition.glow,
+      scale: definition.tiered ? 1 : COMBAT_EFFECT_TIER_SCALES[tier],
+    };
+  }
+
   function playCombatEffect(skill) {
     const { k: effectType, svg } = createEffectMarkup(skill);
     const effectElement = getElementById(effectType === 'sup' ? 'fk' : 'fx');
     effectElement.classList.toggle('meteor-impact', Boolean(skill.meteor));
-    const frames = skill.meteor
-      ? COMBAT_EFFECT_FRAMES.Fuego
-      : skill.book ? COMBAT_EFFECT_FRAMES.Arcano : COMBAT_EFFECT_FRAMES[skill.dt];
+    effectElement.classList.remove('fxon', 'fxspr');
+    const sprite = skill.cinematic ? null : getCombatEffectSprite(skill, effectType);
 
-    if (frames) {
+    if (sprite) {
       const frameRun = Number(effectElement.dataset.frameRun || 0) + 1;
       effectElement.dataset.frameRun = String(frameRun);
       const frameImage = document.createElement('img');
-      frameImage.className = `combat-effect-sprite${skill.meteor ? ' meteor-impact-sprite' : ''}`;
+      frameImage.className = `combat-effect-sprite combat-effect-pixel${skill.meteor ? ' meteor-impact-sprite' : ''}`;
       frameImage.alt = '';
       effectElement.replaceChildren(frameImage);
+      effectElement.style.setProperty('--fx-glow', sprite.glow);
+      effectElement.style.setProperty('--fx-scale', sprite.scale);
+      effectElement.style.setProperty('--fx-total', `${sprite.frames.length * sprite.frameMs}ms`);
 
       let frameIndex = 0;
       const showNextFrame = () => {
         if (effectElement.dataset.frameRun !== String(frameRun)) return;
 
-        frameImage.src = `${COMBAT_EFFECT_BASE_URL}${frames[frameIndex]}.png`;
+        frameImage.src = `${COMBAT_EFFECT_BASE_URL}${sprite.frames[frameIndex]}.png`;
         frameIndex++;
-        if (frameIndex < frames.length) setTimeout(showNextFrame, 70);
+        if (frameIndex < sprite.frames.length) setTimeout(showNextFrame, sprite.frameMs);
       };
       showNextFrame();
+      playAnimation(effectElement, 'fxspr');
     } else {
       effectElement.innerHTML = svg;
+      playAnimation(effectElement, 'fxon');
     }
-
-    playAnimation(effectElement, 'fxon');
   }
 
   function createSkillIconMarkup(skill) {
@@ -641,7 +692,7 @@ export const Game = (() => {
   const PARTY_WORLD_STATE_KEYS = ['level', 'enemy', 'additionalEnemy', 'stun', 'bossTurnCount', 'best', 'runTracker'];
   const SAVE_BAG_KEYS = ['pot', 'sup', 'eter', 'fen', 'scrolls', 'smoke', 'trap', 'bladeOil', 'bookInk', 'bloodLetter'];
   const SAVE_BONUS_KEYS = ['hp', 'attack', 'def', 'vamp', 'crit', 'mp', 'bookPower'];
-  const SAVE_PLAYER_STATUS_IDS = ['frenzy', 'smoke', 'barrier', 'witch-barrier', 'invulnerable', 'crit-next', 'roulette-attack', 'gambler-luck'];
+  const SAVE_PLAYER_STATUS_IDS = ['frenzy', 'smoke', 'barrier', 'witch-barrier', 'invulnerable', 'crit-next', 'roulette-attack', 'gambler-luck', 'poison', 'bleed'];
   const SAVE_ENEMY_STATUS_IDS = ['poison', 'bleed', 'stun', 'sleep'];
 
   function requireSaveRecord(value, label) {
@@ -710,11 +761,12 @@ export const Game = (() => {
       throw new Error('La fase del enemigo guardada no es válida.');
     }
 
-    const monsterClass = MONSTER_CLASSES[monster.n] || 'Bestia';
+    const stageBoss = getStageBossByName(monster.n);
+    const monsterClass = stageBoss?.cl || MONSTER_CLASSES[monster.n] || 'Bestia';
     const savedMaximumHealth = requireSaveNumber(savedEnemy.mx, 'PV máximos del enemigo', 1, 1_000_000_000_000);
     const savedHealth = requireSaveNumber(savedEnemy.hp, 'PV del enemigo', 1, savedMaximumHealth);
     const savedAttack = requireSaveNumber(savedEnemy.attack, 'Ataque del enemigo', .1, 1_000_000_000_000);
-    const currentStats = getEnemyCombatStats(savedLevel, savedEnemy.b);
+    const currentStats = scaleStageBossStats(stageBoss, getEnemyCombatStats(savedLevel, savedEnemy.b));
     const maximumHealth = version < 4 ? currentStats.mx : savedMaximumHealth;
     return {
       n: monster.n,
@@ -722,7 +774,10 @@ export const Game = (() => {
       u: monster.u,
       b: savedEnemy.b,
       cl: monsterClass,
-      affinities: getMonsterAffinities(monster.n, monsterClass),
+      affinities: {
+        ...getMonsterAffinities(monster.n, monsterClass),
+        ...(stageBoss?.stats.affinities || {}),
+      },
       mx: maximumHealth,
       hp: version < 4
         ? Math.max(1, Math.round(savedHealth / savedMaximumHealth * maximumHealth))
@@ -1287,13 +1342,15 @@ export const Game = (() => {
   async function activateBossPhaseTwo() {
     const counterBuild = enemy?.counterBuild;
     const isFinalBoss = level === 100 && enemy?.n === 'Tarrasque';
-    if (!enemy?.b || !counterBuild || !shouldStartFinalBossSecondPhase({
-      isFinalBoss,
+    const stageBoss = getStageBossByName(enemy?.n);
+    const hasSecondPhase = isFinalBoss || Boolean(stageBoss?.phaseTwo);
+    if (!enemy?.b || !shouldStartBossSecondPhase({
+      hasSecondPhase,
       phaseTwo: enemy.phaseTwo,
       health: enemy.hp,
     })) return false;
 
-    counterBuild.phaseTwo = true;
+    if (counterBuild) counterBuild.phaseTwo = true;
     enemy.phaseTwo = true;
     enemy.hp = enemy.mx;
     enemy.statuses = [];
@@ -1309,8 +1366,11 @@ export const Game = (() => {
     await waitForDelay(1150);
     scene.classList.remove('shake', 'phase-awakening');
     enemyElement.classList.remove('phase-reforming');
-    await typeBossMessage('FASE II: El Tarrasque revela su forma verdadera. Las rondas que borraste han vuelto.');
-    if (counterBuild.echoDebtClaimed) return true;
+    const phaseMessage = stageBoss?.phaseTwo?.line
+      ? localizeStageBossText(stageBoss.phaseTwo.line, getDialogueSettings().language)
+      : 'FASE II: El Tarrasque revela su forma verdadera. Las rondas que borraste han vuelto.';
+    await typeBossMessage(phaseMessage);
+    if (!counterBuild || counterBuild.echoDebtClaimed) return true;
     counterBuild.echoDebtClaimed = true;
 
     for (const echo of counterBuild.karmaEchoes) {
@@ -1592,6 +1652,9 @@ export const Game = (() => {
     renderStatusIndicators('status-player', playerEffects);
     getElementById('status-player').setAttribute('aria-label', `Estados de ${getCharacterName()}`);
     renderStatusIndicators('status-enemy', enemyStatuses);
+    renderStatusIndicators('boss-status-enemy', enemyStatuses);
+    getElementById('status-enemy').setAttribute('aria-label', `Estados de ${enemy?.n || 'enemigo'}`);
+    getElementById('boss-status-enemy').setAttribute('aria-label', `Estados de ${enemy?.n || 'jefe'}`);
     renderCorruptionMeter();
     renderCompanion();
   }
@@ -1685,12 +1748,34 @@ export const Game = (() => {
 
   function renderInterface() {
     const isFinalBoss = level === 100 && enemy.n === 'Tarrasque';
+    const stageBoss = getStageBossByName(enemy.n);
     const finalBossHud = getElementById('final-boss-hud');
-    finalBossHud.hidden = !isFinalBoss;
-    if (isFinalBoss) {
-      getElementById('final-boss-name').textContent = enemy.phaseTwo
-        ? 'Diosa del Caos: Tarrasque'
-        : 'Tarrasque';
+    finalBossHud.hidden = !isFinalBoss && !stageBoss;
+    finalBossHud.dataset.theme = stageBoss?.theme || 'final';
+    const bossName = getElementById('final-boss-name');
+    const bossPhase = getElementById('boss-phase-label');
+    if (isFinalBoss || stageBoss) {
+      const language = getDialogueSettings().language;
+      const phaseLabels = {
+        es: ['FASE I', 'FASE II'],
+        en: ['PHASE I', 'PHASE II'],
+        ja: ['第1形態', '第2形態'],
+        zh: ['第一阶段', '第二阶段'],
+      };
+      const roundLabels = {
+        es: `RONDA ${level}`,
+        en: `ROUND ${level}`,
+        ja: `第${level}ラウンド`,
+        zh: `第${level}轮`,
+      };
+      bossName.textContent = isFinalBoss
+        ? enemy.phaseTwo ? 'Diosa del Caos: Tarrasque' : 'Tarrasque'
+        : localizeStageBossName(stageBoss, language, enemy.phaseTwo);
+      bossPhase.textContent = phaseLabels[language][enemy.phaseTwo ? 1 : 0];
+      getElementById('boss-round-label').textContent = stageBoss
+        ? `${roundLabels[language]} · ${ZONES[getZoneIndex()].z}`
+        : '';
+      finalBossHud.dataset.phase = enemy.phaseTwo ? '2' : '1';
       updateBar('final-boss-hpbar', enemy.hp / enemy.mx);
     }
     getElementById('rn').textContent = `Ronda ${level}/100`;
@@ -1827,6 +1912,18 @@ export const Game = (() => {
     return typeMessage(message, milliseconds, true, true);
   }
 
+  async function playBossAttackSprite(attack) {
+    const effect = getElementById('boss-attack-effect');
+    const image = getElementById('boss-attack-sprite');
+    image.src = attack.sprite;
+    effect.dataset.attack = attack.id;
+    effect.hidden = false;
+    playAnimation(effect, 'boss-attack');
+    await waitForDelay(680);
+    effect.hidden = true;
+    effect.classList.remove('boss-attack');
+  }
+
   function applySkillRarity(element, skill) {
     if (skill.rarity && Object.hasOwn(SKILL_RARITIES, skill.rarity)) {
       element.classList.add(`skill-rarity-${skill.rarity}`);
@@ -1930,7 +2027,8 @@ export const Game = (() => {
     const finalBoss = level === 100
       ? zone.b.find(candidate => candidate.n === 'Tarrasque')
       : null;
-    const monster = finalBoss || encounterPool[Math.floor(Math.random() * encounterPool.length)];
+    const stageBoss = getStageBossForRound(level);
+    const monster = finalBoss || stageBoss || encounterPool[Math.floor(Math.random() * encounterPool.length)];
     const { n: monsterName, e: monsterEmoji } = monster;
 
     enemy = createEnemyState(monster, isBoss);
@@ -1947,15 +2045,19 @@ export const Game = (() => {
   }
 
   function createEnemyState(monster, isBoss) {
-    const combatStats = getEnemyCombatStats(level, isBoss);
-    const monsterClass = MONSTER_CLASSES[monster.n] || 'Bestia';
+    const stageBoss = getStageBossByName(monster.n);
+    const combatStats = scaleStageBossStats(stageBoss, getEnemyCombatStats(level, isBoss));
+    const monsterClass = stageBoss?.cl || MONSTER_CLASSES[monster.n] || 'Bestia';
     return {
       n: monster.n,
       e: monster.e,
       u: monster.u,
       b: isBoss,
       cl: monsterClass,
-      affinities: getMonsterAffinities(monster.n, monsterClass),
+      affinities: {
+        ...getMonsterAffinities(monster.n, monsterClass),
+        ...(stageBoss?.stats.affinities || {}),
+      },
       mx: combatStats.mx,
       hp: combatStats.mx,
       attack: combatStats.attack,
@@ -1969,11 +2071,14 @@ export const Game = (() => {
 
   function renderEnemy() {
     const { n: monsterName, e: monsterEmoji, b: isBoss } = enemy;
+    const stageBoss = getStageBossByName(monsterName);
     const enemyImage = getElementById('eimg');
     const isFinalBoss = level === 100 && monsterName === 'Tarrasque';
     const imageSource = isFinalBoss
       ? `./sprites/monsters/tarrasque-phase-${enemy.phaseTwo ? 2 : 1}.png`
-      : MONSTER_SPRITES[monsterName] || (enemy.u ? MONSTER_SPRITE_BASE_URL + enemy.u : '');
+      : getStageBossSprite(stageBoss, enemy.phaseTwo)
+        || MONSTER_SPRITES[monsterName]
+        || (enemy.u ? MONSTER_SPRITE_BASE_URL + enemy.u : '');
     const enemyEmoji = getElementById('eemo');
     enemyEmoji.textContent = '';
     enemyImage.style.display = '';
@@ -1988,8 +2093,17 @@ export const Game = (() => {
     const enemyElement = getElementById('en');
     enemyElement.classList.toggle('boss', isBoss);
     enemyElement.classList.toggle('final-boss', isFinalBoss);
-    enemyElement.classList.toggle('phase-two', isFinalBoss && enemy.phaseTwo);
-    document.querySelector('.scene').classList.toggle('has-final-boss', isFinalBoss);
+    enemyElement.classList.toggle('stage-boss', Boolean(stageBoss));
+    enemyElement.classList.toggle('phase-two', Boolean(enemy.phaseTwo && (isFinalBoss || stageBoss?.phaseTwo)));
+    enemyElement.dataset.bossId = stageBoss?.id || '';
+    const scene = document.querySelector('.scene');
+    scene.classList.toggle('has-final-boss', isFinalBoss);
+    scene.classList.toggle('has-stage-boss', Boolean(stageBoss));
+    scene.classList.toggle('boss-theme-sacristan', stageBoss?.id === 'sacristan');
+    scene.classList.toggle('boss-theme-oraculo', stageBoss?.id === 'oraculo');
+    scene.classList.toggle('boss-theme-frost', stageBoss?.theme === 'frost');
+    scene.classList.toggle('boss-theme-ember', stageBoss?.theme === 'ember');
+    scene.classList.toggle('boss-theme-vigil', stageBoss?.theme === 'vigil');
     getElementById('c').classList.toggle('has-final-boss', isFinalBoss);
     const secondEnemyElement = getElementById('en2');
     const secondEnemyImage = getElementById('eimg2');
@@ -2114,6 +2228,27 @@ export const Game = (() => {
     };
   }
 
+  function applyBossAttackEffect(attack, damageResult) {
+    if (!attack || damageResult.recipient !== 'player' || damageResult.damage <= 0) return '';
+    const messages = [];
+    if (attack.manaDrain) {
+      const drainedMana = Math.min(mp, attack.manaDrain);
+      mp -= drainedMana;
+      if (drainedMana) messages.push(`pierdes ${drainedMana} MP`);
+    }
+    if (attack.status) {
+      addStatusEffect(playerStatuses, {
+        ...attack.status,
+        sourceSkill: enemy.n,
+        damageTypes: [],
+        attackType: 'mag',
+        deferFirstTick: true,
+      });
+      messages.push(`sufres ${attack.status.label.toLowerCase()}`);
+    }
+    return messages.length ? `El ataque te alcanza: ${messages.join(' y ')}.` : '';
+  }
+
   function getIncomingDamageMessage(result) {
     if (result.recipient === 'invulnerable') return `${getCharacterName()} no recibe daño gracias al Bastión del Señor.`;
     const witchBarrierMessage = result.witchBarrierAbsorbed
@@ -2153,7 +2288,7 @@ export const Game = (() => {
     { tickDurations = true, render = true } = {},
   ) {
     for (const effect of [...statuses]) {
-      if (effect.damage && effect.turns > 0) {
+      if (shouldTickStatusDamage(effect)) {
         const damageResult = applyDamage(effect.damage, effect);
         const damageDealt = typeof damageResult === 'number' ? damageResult : damageResult.damage;
         if (render) renderInterface();
@@ -3468,11 +3603,20 @@ export const Game = (() => {
     }
 
     const enemyIsStunned = stun || findStatusEffect(enemy.statuses, 'stun');
+    const enemyIsAsleep = findStatusEffect(enemy.statuses, 'sleep');
+    const stageBoss = getStageBossByName(enemy.n);
+    const bossAttack = !enemyIsStunned && !enemyIsAsleep
+      ? getStageBossAttack(stageBoss, bossTurnCount, enemy.phaseTwo)
+      : null;
+    if (bossAttack) {
+      await typeBossMessage(localizeStageBossText(bossAttack.line, getDialogueSettings().language), 500);
+      await playBossAttackSprite(bossAttack);
+    }
     if (enemyIsStunned) {
       stun = 0;
       removeStatusEffect(enemy.statuses, 'stun');
       await typeMessage(`${enemy.n} está aturdido y no puede actuar.`);
-    } else if (findStatusEffect(enemy.statuses, 'sleep')) {
+    } else if (enemyIsAsleep) {
       await typeMessage(`${enemy.n} está dormido y no puede actuar.`);
     } else if (enemy.b && enemy.counterBuild?.mirrorSkills.length && bossTurnCount % 2 === 1) {
       const counterBuild = enemy.counterBuild;
@@ -3487,12 +3631,16 @@ export const Game = (() => {
         `¡${skill.corruptedName} (${skill.type || counterBuild.mirrorElement || 'Vacío'})! Drena ${mirrorAttack.manaBurn} MP y te hiere por ${result.damage || 0} PV.`,
       );
     } else if (currentCharacter === 'vanitas' || currentCharacter === 'jeanne' || currentCharacter === 'varek') {
-      await typeMessage(`${enemy.n} se lanza contra ${getCharacterName()}.`);
-      const incomingDamage = calculateIncomingDamage(1);
+      if (!bossAttack) await typeMessage(`${enemy.n} se lanza contra ${getCharacterName()}.`);
+      const incomingDamage = Math.max(1, Math.round(
+        calculateIncomingDamage(1) * (bossAttack?.damageMultiplier || 1),
+      ));
       const damageResult = applyIncomingDamage(incomingDamage);
+      const bossEffectMessage = applyBossAttackEffect(bossAttack, damageResult);
       playAnimation(getElementById('kw'), 'shake');
       setCombatMessage(`${frenzyTurns ? 'Frenesí: ' : ''}${getIncomingDamageMessage(damageResult)}`);
       renderInterface();
+      if (bossEffectMessage) await typeBossMessage(bossEffectMessage, 350);
       if (damageResult.recipient === 'companion') {
         await typeMessage(getIncomingDamageMessage(damageResult));
       }
@@ -3507,10 +3655,11 @@ export const Game = (() => {
         }
       }
     } else {
-      const requiredParries = parriesRequired(level, enemy.b);
+      const requiredParries = bossAttack?.parries ?? parriesRequired(level, enemy.b);
       const parryWindowMs = Math.max(560, 900 - level * 3);
       lastParrySector = -1;
-      await typeMessage(`¡${enemy.n} se prepara!\nPulsa, toca o usa ${getKeyLabel(getDialogueSettings().keys.parry)} para hacer parry.`, 200);
+      await typeMessage(`${bossAttack ? `¡${enemy.n} prepara su golpe!` : `¡${enemy.n} se prepara!`}\nPulsa, toca o usa ${getKeyLabel(getDialogueSettings().keys.parry)} para hacer parry.`, 200);
+      let bossAttackEffectApplied = false;
 
       for (let parryIndex = 0; parryIndex < requiredParries; parryIndex++) {
         parryHandler = null; // Descarta entradas atrasadas del parry anterior.
@@ -3519,8 +3668,11 @@ export const Game = (() => {
         await waitForDelay(250);
 
         const outcome = await parryHit(parryWindowMs);
-        const incomingDamage = calculateIncomingDamage(requiredParries);
+        const incomingDamage = Math.max(1, Math.round(
+          calculateIncomingDamage(requiredParries) * (bossAttack?.damageMultiplier || 1),
+        ));
         let companionDamageMessage = null;
+        let bossEffectMessage = '';
 
         if (outcome === 'perfect') {
           const reflectedDamage = Math.round(incomingDamage * .1);
@@ -3538,6 +3690,10 @@ export const Game = (() => {
             skill: 'Parry exitoso',
           }).damage;
           const damageResult = applyIncomingDamage(Math.ceil(incomingDamage / 2));
+          if (!bossAttackEffectApplied && damageResult.recipient === 'player' && damageResult.damage > 0) {
+            bossEffectMessage = applyBossAttackEffect(bossAttack, damageResult);
+            bossAttackEffectApplied = true;
+          }
           if (damageResult.recipient === 'companion') {
             companionDamageMessage = getIncomingDamageMessage(damageResult);
           }
@@ -3550,6 +3706,10 @@ export const Game = (() => {
           ));
         } else {
           const damageResult = applyIncomingDamage(incomingDamage);
+          if (!bossAttackEffectApplied && damageResult.recipient === 'player' && damageResult.damage > 0) {
+            bossEffectMessage = applyBossAttackEffect(bossAttack, damageResult);
+            bossAttackEffectApplied = true;
+          }
           if (damageResult.recipient === 'companion') {
             companionDamageMessage = getIncomingDamageMessage(damageResult);
           }
@@ -3558,6 +3718,7 @@ export const Game = (() => {
         }
 
         renderInterface();
+        if (bossEffectMessage) await typeBossMessage(bossEffectMessage, 350);
         if (companionDamageMessage) await typeMessage(companionDamageMessage);
         await waitForDelay(220);
         if (enemy.hp <= 0) {
@@ -3641,8 +3802,9 @@ export const Game = (() => {
   async function win() {
     lockCombatControls();
     const isFinalBoss = level === 100 && enemy.n === 'Tarrasque';
-    if (shouldStartFinalBossSecondPhase({
-      isFinalBoss,
+    const stageBoss = getStageBossByName(enemy.n);
+    if (shouldStartBossSecondPhase({
+      hasSecondPhase: isFinalBoss || Boolean(stageBoss?.phaseTwo),
       phaseTwo: enemy.phaseTwo,
       health: enemy.hp,
     })) {
@@ -3753,6 +3915,10 @@ export const Game = (() => {
       ? `¡Ronda ${level}! Un jefe bloquea el paso: ${enemy.n}.`
       : `¡Ronda ${level}! Aparece ${enemy.n}.`;
     await typeMessage(encounterMessage);
+    const nextStageBoss = getStageBossByName(enemy.n);
+    if (nextStageBoss) {
+      await typeBossMessage(localizeStageBossText(nextStageBoss.intro, getDialogueSettings().language), 900);
+    }
     if (hasBossCounterEffects(enemy.counterBuild)) {
       await typeBossMessage(describeBossCounterBuild(enemy.counterBuild), 900);
     }
