@@ -1,0 +1,968 @@
+:root {
+  --forge-soot: #14100d;
+  --forge-iron: #241d18;
+  --forge-stone: #33281f;
+  --forge-stone-light: #4b3b2c;
+  --forge-copper: #c0803f;
+  --forge-copper-dark: #74461f;
+  --forge-ember: #e8692a;
+  --forge-bone: #eadfc4;
+  --forge-ash: #a99f8b;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 50% 20%, rgba(120, 71, 34, .18), transparent 55%),
+    #100c09;
+  color: var(--forge-bone);
+}
+
+button,
+input,
+select {
+  border-radius: 0;
+}
+
+button {
+  border-color: var(--forge-copper-dark);
+  background: linear-gradient(180deg, #423126, #261c15);
+  box-shadow:
+    0 0 0 2px var(--forge-soot),
+    inset 2px 2px 0 rgba(255, 255, 255, .09),
+    inset -2px -2px 0 rgba(0, 0, 0, .4);
+  color: var(--forge-bone);
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--forge-copper);
+  background: linear-gradient(180deg, #5a402a, #342319);
+  box-shadow:
+    0 0 0 2px var(--forge-soot),
+    inset 2px 2px 0 rgba(255, 255, 255, .12),
+    inset -2px -2px 0 rgba(0, 0, 0, .4);
+  transform: translateY(1px);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px dashed #f0ad5d;
+  outline-offset: 3px;
+}
+
+button:disabled {
+  border-color: #514638;
+  background: #28221b;
+  box-shadow: 0 0 0 2px var(--forge-soot);
+  color: #817766;
+  opacity: 1;
+}
+
+.title-screen {
+  background: #100c09;
+}
+
+.title-shade {
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(25, 16, 10, .45), rgba(7, 5, 4, .82)),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 5px);
+}
+
+.game-logo {
+  filter: drop-shadow(0 1rem 1.8rem rgba(0, 0, 0, .8)) sepia(.12);
+}
+
+.primary-action,
+.back-action {
+  border-color: var(--forge-copper);
+  background: linear-gradient(180deg, #604126, #342116);
+  box-shadow:
+    0 0 0 3px var(--forge-soot),
+    inset 0 3px rgba(255, 226, 180, .17),
+    inset 0 -4px rgba(0, 0, 0, .4),
+    0 4px #080604;
+  color: var(--forge-bone);
+}
+
+.inventory-secondary {
+  border-color: var(--forge-copper-dark);
+  background: linear-gradient(180deg, #493321, #2b1d12);
+  box-shadow:
+    0 0 0 2px var(--forge-soot),
+    inset 2px 2px 0 rgba(255, 255, 255, .08),
+    inset -2px -2px 0 rgba(0, 0, 0, .4);
+  color: var(--forge-bone);
+}
+
+.inventory-secondary:hover:not(:disabled) {
+  border-color: var(--forge-copper);
+  background: linear-gradient(180deg, #5a402a, #342319);
+  color: var(--forge-bone);
+}
+
+.primary-action:hover,
+.primary-action:focus-visible,
+.back-action:hover {
+  border-color: #f0ad5d;
+  background: linear-gradient(180deg, #80512b, #4a2d18);
+  box-shadow:
+    0 0 0 3px var(--forge-soot),
+    inset 0 3px rgba(255, 226, 180, .2),
+    inset 0 -3px rgba(0, 0, 0, .4),
+    0 2px #080604;
+}
+
+.screen-kicker,
+.class-number {
+  color: #e2a95c;
+}
+
+.difficulty-heading h1,
+.difficulty-heading h2 {
+  color: var(--forge-bone);
+  text-shadow: 2px 3px 0 var(--forge-soot);
+}
+
+.class-option,
+#title-screen .class-option--solaris,
+#title-screen .class-option--vanitas,
+#title-screen .class-option--jeanne,
+#title-screen .class-option--varek {
+  border: 3px solid var(--forge-copper-dark);
+  background:
+    radial-gradient(rgba(0, 0, 0, .16) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    linear-gradient(145deg, #34281e, #1d1712);
+  box-shadow:
+    0 0 0 3px var(--forge-soot),
+    0 0 0 6px var(--forge-copper-dark),
+    0 8px 0 6px rgba(0, 0, 0, .45);
+}
+
+#title-screen .class-option:hover {
+  border-color: #e0a35e;
+  background:
+    radial-gradient(rgba(0, 0, 0, .16) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    linear-gradient(145deg, #493421, #25180f);
+  box-shadow:
+    0 0 0 3px var(--forge-soot),
+    0 0 0 6px var(--forge-copper),
+    0 10px 0 6px rgba(0, 0, 0, .45);
+  transform: translateY(-2px);
+}
+
+#title-screen .class-option h2,
+#title-screen .class-option .class-role,
+#title-screen .class-option .class-stats,
+#title-screen .class-option .class-cta {
+  color: var(--forge-bone);
+}
+
+#title-screen .class-option .class-description {
+  color: #c7b99f;
+}
+
+.lan-panel {
+  border-color: var(--forge-copper-dark);
+  background:
+    radial-gradient(rgba(0, 0, 0, .18) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    rgba(25, 18, 13, .98);
+  box-shadow:
+    0 0 0 3px var(--forge-soot),
+    0 0 0 6px var(--forge-copper-dark),
+    0 1rem 3rem rgba(0, 0, 0, .65);
+}
+
+.lan-card,
+.lan-room {
+  border-color: #695035;
+  background:
+    radial-gradient(rgba(0, 0, 0, .2) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    rgba(12, 9, 7, .65);
+  box-shadow: inset 0 0 0 2px var(--forge-soot);
+}
+
+.lan-card h2,
+.lan-room h2,
+.lan-chat h3,
+.lan-game-chat h2 {
+  color: #e2a95c;
+}
+
+.lan-card label,
+.lan-hint,
+.save-feedback {
+  color: #c8b99f;
+}
+
+.lan-card input,
+.lan-card select,
+.lan-chat-input-row input {
+  border-color: #705235;
+  background: #17110d;
+  color: var(--forge-bone);
+  box-shadow: inset 0 0 0 2px var(--forge-soot);
+}
+
+.lan-chat-log,
+.lan-game-chat {
+  border-color: var(--forge-copper-dark);
+  background: #100c09;
+}
+
+.lan-chat {
+  border-color: var(--forge-copper-dark);
+}
+
+.lan-game-chat-toggle {
+  border-color: var(--forge-copper-dark);
+  background: linear-gradient(180deg, #604126, #342116);
+  color: var(--forge-bone);
+}
+
+.box,
+#info,
+#dsc,
+#dmg {
+  border-color: var(--forge-copper-dark);
+  background:
+    radial-gradient(rgba(0, 0, 0, .18) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    #211912;
+  box-shadow:
+    0 0 0 2px var(--forge-soot),
+    inset 0 0 0 2px rgba(0, 0, 0, .45),
+    inset 0 0 0 4px rgba(192, 128, 63, .22);
+}
+
+#rb,
+#ie {
+  border-color: var(--forge-copper-dark);
+  background-color: rgba(26, 19, 13, .94);
+}
+
+#ps {
+  gap: .55rem;
+}
+
+#ps > .nv {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--forge-bone);
+  font-size: .75rem;
+  text-shadow: 2px 2px 0 var(--forge-soot);
+}
+
+.player-gauges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+
+#ps .shooter-ammo-meter {
+  display: grid;
+  gap: .35rem;
+  padding: .35rem .45rem;
+  border: 1px solid var(--forge-copper-dark, #6e452b);
+  background:
+    radial-gradient(rgba(0, 0, 0, .18) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    rgba(21, 17, 15, .94);
+}
+
+#ps .shooter-ammo-meter[hidden] {
+  display: none;
+}
+
+.shooter-ammo-heading {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  color: var(--forge-bone, #eadfc4);
+  font: 400 clamp(7px, .7vw, 9px)/1.3 var(--pixel, "Press Start 2P", "Courier New", monospace);
+}
+
+.shooter-ammo-heading > output {
+  color: #d3d5d7;
+}
+
+.shooter-ammo-heading .shooter-aim-value {
+  margin-left: auto;
+  color: var(--forge-ash, #a99f8b);
+  white-space: nowrap;
+}
+
+.shooter-aim-value output {
+  color: #f0c77b;
+}
+
+.shooter-ammo-chambers {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: .28rem;
+}
+
+.shooter-ammo-chamber {
+  height: 13px;
+  border: 1px solid #77736e;
+  border-radius: 2px 2px 4px 4px;
+  background:
+    linear-gradient(90deg, transparent 0 18%, rgba(255, 255, 255, .13) 19% 25%, transparent 26%),
+    linear-gradient(180deg, #393a3b, #1d1e20 72%, #71624d 73% 100%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .45), 0 1px 1px #000;
+}
+
+.shooter-ammo-chamber.is-loaded {
+  border-color: #b6b8ba;
+  background:
+    linear-gradient(90deg, transparent 0 18%, rgba(255, 255, 255, .35) 19% 25%, transparent 26%),
+    linear-gradient(180deg, #c0c2c3, #767a7d 72%, #c39a55 73% 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), 0 0 4px rgba(198, 180, 143, .25);
+}
+
+#ps .gauge {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: .32rem .42rem;
+  --fill: 0%;
+}
+
+#ps .gauge-label,
+#ps .gauge output {
+  font: 400 clamp(8px, .75vw, 10px)/1 var(--pixel, "Press Start 2P", "Courier New", monospace);
+}
+
+#ps .gauge-label {
+  color: var(--forge-ash, #a99f8b);
+}
+
+#ps .gauge output {
+  overflow: hidden;
+  color: var(--forge-bone, #eadfc4);
+  text-align: right;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+#ps .gauge-track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 14px;
+  background: #0d0907;
+  box-shadow: 0 0 0 2px var(--forge-soot, #14100d);
+  overflow: hidden;
+}
+
+#ps .gauge-track i {
+  display: block;
+  width: var(--fill);
+  height: 100%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .28) 0 3px, transparent 3px), var(--bar, #c8432e);
+  transition: width .5s, background .3s;
+}
+
+#ps .gauge-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 8px, var(--forge-soot, #14100d) 8px 10px);
+}
+
+#ps .gauge--hp { --bar: #c8432e; }
+#ps .gauge--mp { --bar: #3f86d6; }
+#ps .gauge--barrier { --bar: #58d6c2; }
+#ps .gauge--corruption { --bar: #bb55a4; }
+
+#ps .corruption-meter.is-frenzied .gauge-track {
+  box-shadow: 0 0 1rem rgba(255, 86, 211, .65);
+}
+
+#ps .corruption-meter.is-frenzied .gauge-track i {
+  background: #ff65d7;
+}
+
+#zn,
+#dmg {
+  color: #e2a95c;
+}
+
+.enemy-target {
+  border-color: var(--forge-copper-dark);
+  background: rgba(20, 15, 11, .94);
+  color: var(--forge-bone);
+}
+
+.enemy-target.is-active {
+  border-color: var(--forge-ember);
+  box-shadow: 0 0 0 2px var(--forge-soot), inset 0 0 0 2px rgba(232, 105, 42, .24);
+}
+
+.bar {
+  border-color: #21170f;
+  background-color: #100c09;
+}
+
+.bar i {
+  box-shadow: inset 0 2px rgba(255, 255, 255, .19), inset 0 -2px rgba(0, 0, 0, .27);
+}
+
+.ui {
+  border-color: var(--forge-copper-dark);
+  background:
+    radial-gradient(rgba(255, 255, 255, .025) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    #19130e;
+  box-shadow: inset 0 3px rgba(255, 255, 255, .05);
+}
+
+#grid::before,
+#info::before {
+  border-color: var(--forge-copper-dark);
+  background:
+    linear-gradient(180deg, #493321, #2b1d12);
+  box-shadow: inset 0 2px rgba(255, 255, 255, .08), inset 0 -3px rgba(0, 0, 0, .4);
+  color: var(--forge-bone);
+  text-shadow: 1px 2px var(--forge-soot);
+}
+
+#c #grid button {
+  border-color: #695035;
+  border-left-color: var(--skill-rarity-color, var(--forge-copper));
+  background:
+    radial-gradient(rgba(0, 0, 0, .16) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    linear-gradient(180deg, #34271c, #211811);
+  box-shadow:
+    0 0 0 2px var(--forge-soot),
+    inset 2px 2px 0 rgba(255, 255, 255, .07),
+    inset -2px -2px 0 rgba(0, 0, 0, .4);
+}
+
+#c #grid button:hover:not(:disabled) {
+  border-color: var(--forge-copper);
+  background:
+    radial-gradient(rgba(0, 0, 0, .16) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    linear-gradient(180deg, #493521, #302016);
+}
+
+#c #grid button:disabled {
+  opacity: .48;
+}
+
+#c #grid button small {
+  color: #c6b79c;
+}
+
+#dsc {
+  background:
+    radial-gradient(rgba(255, 255, 255, .025) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    #100c09;
+  color: var(--forge-bone);
+}
+
+#bagb,
+#return-menu {
+  border-color: var(--forge-copper-dark);
+  background: linear-gradient(180deg, #493321, #2b1d12);
+  color: var(--forge-bone);
+}
+
+#log {
+  border-color: var(--forge-copper);
+  background:
+    radial-gradient(rgba(0, 0, 0, .17) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    rgba(20, 14, 10, .97);
+  box-shadow:
+    0 0 0 3px var(--forge-soot),
+    0 0 0 6px var(--forge-copper-dark),
+    0 10px 30px rgba(0, 0, 0, .55);
+  color: var(--forge-bone);
+}
+
+#log::before {
+  color: #e2a95c;
+}
+
+#game-menu-modal .frame--menu {
+  width: min(100%, 36rem);
+  max-height: min(88vh, 48rem);
+  max-height: min(88dvh, 48rem);
+  overflow: auto;
+  border: 0;
+  padding: 0 14px 14px;
+  background:
+    radial-gradient(rgba(0, 0, 0, .22) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    var(--forge-stone);
+  box-shadow:
+    0 0 0 3px var(--forge-soot),
+    0 0 0 6px var(--forge-copper-dark),
+    0 0 0 9px var(--forge-soot),
+    12px 14px 0 9px rgba(0, 0, 0, .45);
+}
+
+#game-menu-modal .frame-head {
+  margin: 0 -14px 12px;
+  border-bottom: 3px solid var(--forge-copper-dark);
+  padding: 10px 14px;
+  background: var(--forge-iron);
+  box-shadow: inset 0 3px rgba(255, 255, 255, .05);
+}
+
+#game-menu-modal .frame-head h2 {
+  color: var(--forge-bone);
+  font: 400 12px/1.4 "Press Start 2P", "Courier New", monospace;
+}
+
+#game-menu-modal .game-menu-copy {
+  padding: 8px 10px;
+  color: var(--forge-bone);
+}
+
+#game-menu-modal .game-menu-actions {
+  padding: 8px 10px;
+}
+
+#game-menu-modal .game-menu-actions button {
+  min-height: 3rem;
+  text-align: center;
+}
+
+#game-menu-modal .save-feedback {
+  padding: 4px 10px;
+}
+
+@media (max-width: 640px) {
+  #grid {
+    grid-template-columns: 1fr;
+  }
+
+  #log {
+    max-width: min(88%, 30rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  .class-option {
+    transition: none;
+  }
+}
+
+.character-select-layout {
+  display: grid;
+  gap: 1rem;
+  max-width: 62rem;
+  margin: 0 auto;
+}
+
+.class-options {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: .65rem;
+}
+
+.class-options.is-carousel {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: 18rem 5rem;
+  gap: .6rem;
+  perspective: 900px;
+}
+
+#title-screen .class-options.is-carousel .class-option[data-character] {
+  position: absolute;
+  top: 9rem;
+  left: 50%;
+  z-index: var(--carousel-z, 1);
+  width: min(46vw, 12rem);
+  height: 17rem;
+  min-height: 17rem;
+  transform:
+    translate(-50%, -50%)
+    translate3d(var(--carousel-x, 0px), var(--carousel-y, 0px), 0)
+    rotateY(var(--carousel-rotation, 0deg))
+    scale(var(--carousel-scale, .6));
+  opacity: var(--carousel-opacity, .3);
+  filter: brightness(var(--carousel-opacity, .3));
+  transition: transform 480ms cubic-bezier(.2, .8, .2, 1), opacity 380ms ease, filter 380ms ease;
+  cursor: pointer;
+  will-change: transform, opacity;
+}
+
+#title-screen .class-options.is-carousel .class-icon-frame {
+  position: absolute;
+  inset: .5rem;
+  display: flex;
+  width: auto;
+  height: auto;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 2px solid var(--forge-copper-dark);
+  background: var(--forge-soot);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .45);
+}
+
+#title-screen .class-options.is-carousel .class-icon-frame .class-portrait {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: cover;
+  object-position: center;
+  image-rendering: auto;
+  filter: none;
+  transform: none;
+}
+
+#title-screen .class-options.is-carousel .class-option[data-character].is-selected {
+  border-color: #f0ad5d;
+  box-shadow:
+    0 0 0 3px var(--forge-soot),
+    0 0 0 5px var(--forge-ember),
+    0 0 22px rgba(232, 105, 42, .42);
+}
+
+.class-options.is-carousel .class-option--development {
+  grid-row: 2;
+  min-height: 4.5rem;
+  flex-direction: row;
+  align-items: center;
+  gap: .5rem;
+  padding: .35rem .6rem;
+}
+
+.class-options.is-carousel .class-option--development .class-lock {
+  width: 2rem;
+  height: 2rem;
+  font-size: 12px;
+}
+
+.class-option {
+  position: relative;
+  min-height: 9.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  padding: .65rem .35rem;
+  border-width: 2px;
+  text-align: center;
+}
+
+.class-option .class-number {
+  align-self: stretch;
+  color: var(--forge-ash);
+  font: 400 7px/1.5 "Press Start 2P", "Courier New", monospace;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.class-option .class-portrait {
+  width: 3.4rem;
+  height: 3.4rem;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .6));
+}
+
+.class-option h2 {
+  margin: .2rem 0 0;
+  color: var(--forge-bone);
+  font: 400 8px/1.5 "Press Start 2P", "Courier New", monospace;
+}
+
+.class-option .class-role {
+  margin: 0;
+  color: var(--forge-ash);
+  font: 400 6px/1.5 "Press Start 2P", "Courier New", monospace;
+  text-transform: uppercase;
+}
+
+#title-screen .class-option.is-selected {
+  z-index: 1;
+  border-color: #f0ad5d;
+  box-shadow:
+    0 0 0 3px var(--forge-soot),
+    0 0 0 5px var(--forge-ember),
+    0 0 22px rgba(232, 105, 42, .42);
+}
+
+.class-option--development {
+  border-color: #514638;
+  background:
+    radial-gradient(rgba(0, 0, 0, .2) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    #1b1713;
+  color: #777064;
+  opacity: .7;
+}
+
+.class-option--development .class-lock {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border: 2px dashed #66523b;
+  color: #8e7654;
+  font: 400 18px/1 "Press Start 2P", "Courier New", monospace;
+}
+
+.character-details {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr) auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  border: 2px solid var(--forge-copper-dark);
+  padding: 1rem 1.2rem;
+  background:
+    radial-gradient(rgba(0, 0, 0, .18) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    var(--forge-iron);
+  box-shadow: inset 0 0 0 2px var(--forge-soot);
+}
+
+.character-detail-sprite-frame {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: 10rem;
+  height: 14rem;
+  place-items: center;
+  justify-self: center;
+  align-self: center;
+  overflow: hidden;
+  border: 2px solid var(--forge-copper-dark);
+  padding: .5rem;
+  background: var(--forge-soot);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .45);
+}
+
+.character-detail-sprite-frame img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .7));
+}
+
+.character-detail-copy {
+  min-width: 0;
+}
+
+.character-details .screen-kicker {
+  margin: 0 0 .45rem;
+}
+
+.character-details h2 {
+  margin: 0;
+  color: var(--forge-bone);
+  font: 400 13px/1.5 "Press Start 2P", "Courier New", monospace;
+}
+
+.character-details p:not(.screen-kicker) {
+  margin: .55rem 0 0;
+  color: #d3c4a8;
+}
+
+.character-details .class-stats {
+  color: #e2a95c !important;
+  font-weight: 700;
+}
+
+.character-details .primary-action {
+  min-width: 13rem;
+  min-height: 3.25rem;
+}
+
+.lan-field-label {
+  margin: .2rem 0 0;
+  color: #d3b86f;
+  font-weight: 700;
+}
+
+.lan-character-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .45rem;
+}
+
+.lan-character-option {
+  display: grid;
+  min-width: 0;
+  min-height: 5rem;
+  grid-template-columns: 2.8rem minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  gap: .5rem;
+  border: 2px solid var(--forge-copper-dark);
+  padding: .45rem;
+  text-align: left;
+}
+
+.lan-character-option img {
+  width: 2.6rem;
+  height: 2.6rem;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.lan-character-option span {
+  font: 400 7px/1.6 "Press Start 2P", "Courier New", monospace;
+}
+
+.lan-character-option small {
+  grid-column: 2;
+  color: var(--forge-ash);
+  font-size: .75rem;
+}
+
+.lan-character-option.is-selected {
+  border-color: #f0ad5d;
+  box-shadow: inset 0 0 0 2px var(--forge-copper-dark), 0 0 10px rgba(232, 105, 42, .35);
+}
+
+.lan-character-option:disabled {
+  filter: grayscale(1);
+}
+
+#settings-modal .frame--settings {
+  display: grid;
+  width: min(100%, 34rem);
+  max-height: min(90vh, 52rem);
+  gap: .8rem;
+  overflow: auto;
+  border: 0;
+  padding: 0 14px 14px;
+  background:
+    radial-gradient(rgba(0, 0, 0, .22) 1px, transparent 1.5px) 0 0 / 6px 6px,
+    var(--forge-stone);
+  box-shadow:
+    0 0 0 3px var(--forge-soot),
+    0 0 0 6px var(--forge-copper-dark),
+    0 0 0 9px var(--forge-soot),
+    12px 14px 0 9px rgba(0, 0, 0, .45);
+}
+
+#settings-modal .frame-head {
+  margin: 0 -14px;
+  border-bottom: 3px solid var(--forge-copper-dark);
+  padding: 10px 14px;
+  background: var(--forge-iron);
+}
+
+#settings-modal .frame-head h2 {
+  color: var(--forge-bone);
+  font: 400 12px/1.4 "Press Start 2P", "Courier New", monospace;
+}
+
+.settings-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 11rem);
+  align-items: center;
+  gap: .65rem;
+  padding: .4rem;
+}
+
+.settings-fields label,
+.key-bindings legend {
+  color: var(--forge-bone);
+  font-weight: 700;
+}
+
+.settings-fields select {
+  min-height: 2.5rem;
+  border: 2px solid var(--forge-copper-dark);
+  padding: .4rem;
+  color: var(--forge-bone);
+  background: var(--forge-iron);
+  font: inherit;
+}
+
+.key-bindings {
+  display: grid;
+  gap: .35rem;
+  border: 2px solid var(--forge-copper-dark);
+  padding: .7rem;
+}
+
+.key-bindings legend {
+  padding: 0 .3rem;
+}
+
+.key-binding-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  color: var(--forge-ash);
+}
+
+.key-binding-row button {
+  min-width: 4.5rem;
+  min-height: 2.2rem;
+  font: 700 .9rem var(--font-ui);
+}
+
+#settings-feedback {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .class-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .class-options .class-option {
+    min-height: 9.5rem;
+  }
+
+  .character-details {
+    grid-template-columns: 8rem minmax(0, 1fr);
+    align-items: start;
+    gap: .85rem;
+  }
+
+  .character-detail-sprite-frame {
+    width: 8rem;
+    height: 11rem;
+  }
+
+  .character-details .primary-action {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .class-option {
+    min-height: 8.5rem;
+  }
+
+  .class-option .class-portrait {
+    width: 2.8rem;
+    height: 2.8rem;
+  }
+
+  .class-option h2 {
+    font-size: 7px;
+  }
+
+  .character-details {
+    grid-template-columns: 6.25rem minmax(0, 1fr);
+    gap: .65rem;
+  }
+
+  .character-detail-sprite-frame {
+    width: 6.25rem;
+    height: 9rem;
+  }
+
+  .settings-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #title-screen .class-options.is-carousel .class-option[data-character] {
+    transition: none;
+  }
+}

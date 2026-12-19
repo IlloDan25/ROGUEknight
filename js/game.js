@@ -15,6 +15,9 @@ import {
   VAREK_SKILLS,
   VAREK_SKILL_LINES,
   VAREK_STARTER_SKILLS,
+  SHOOTER_SKILLS,
+  SHOOTER_SKILL_LINES,
+  SHOOTER_STARTER_SKILLS,
   SKILL_RARITIES,
 } from './data/skills.js';
 import {
@@ -25,20 +28,39 @@ import {
   getCriticalParadoxHealing,
   getInitialRouteState,
   getKarmaEchoDamage,
+  hasParryMechanic,
   getMirrorAttackStats,
   getParryMessage,
+  applyPartyDeckCardEffect,
+  applyPartyRewardEffect,
+  getShooterAimBonusPercent as getShooterAimBonusForLevel,
   getStolenBuffPower,
   getVarekStarterDamageMultiplier,
   isSabotagedAction,
   passesStatusChance,
   SCROLL_REWARD_WEIGHT,
-  shouldStartFinalBossSecondPhase,
+  shouldStartBossSecondPhase,
   shouldSpawnDoubleEncounter,
   shouldMimicHealing,
+  shouldTickStatusDamage,
+  restorePartyMemberAfterBoss,
   tickStatusDuration,
   tickStatusDurations,
 } from './data/combat-rules.js';
+import {
+  getStageBossAttack,
+  getStageBossByName,
+  getStageBossForRound,
+  getStageBossSprite,
+  localizeStageBossName,
+  localizeStageBossText,
+  restoreStageBossAttackSet,
+  scaleStageBossStats,
+  selectStageBossAttackSet,
+  TARRASQUE_BOSS,
+} from './data/stage-bosses.js';
 import { restoreSaveStatuses } from './data/save-rules.js';
+import { getDialogueSettings, translateDialogue } from './dialogue-settings.js';
 import {
   MONSTER_CLASSES,
   MONSTER_LOOT_TABLE,
@@ -50,6 +72,17 @@ import {
   getMonsterAffinities,
 } from './data/monsters.js';
 import { RunTracker } from './run-tracker.js';
+import {
+  getCategoryLabel,
+  getItemIconURL,
+  hideTip,
+  initInventoryUI,
+  setInventoryTab,
+  setTip,
+  ITEM_GRADES,
+  RARITY_COLORS,
+  RARITY_LABELS,
+} from './inventory-ui.js';
 
 // El módulo mantiene privado el estado mutable de cada partida.
 export const Game = (() => {
@@ -95,20 +128,37 @@ export const Game = (() => {
     vanitas: ['enchantment/tukimas_dance', 'translocation/dispersal', 'poison/poison_arrow', 'necromancy/pain'],
     jeanne: ['earth/stone_arrow', 'conjuration/magic_dart', 'ice/throw_frost', 'fire/throw_flame'],
   };
-  const COMBAT_EFFECT_BASE_URL = './sprites/effects/';
+  const COMBAT_EFFECT_BASE_URL = './sprites/fx/';
   const createCombatEffectFrames = (prefix, frameCount) =>
-    Array.from({ length: frameCount }, (_, frameIndex) => `${prefix}${frameIndex}`);
-  const COMBAT_EFFECT_FRAMES = {
-    Contundente: createCombatEffectFrames('stone_arrow', 8),
-    Sagrado: createCombatEffectFrames('orb_glow', 2),
-    Arcano: createCombatEffectFrames('zap', 4),
-    Rúnico: createCombatEffectFrames('searing_ray', 6),
-    Sangre: createCombatEffectFrames('drain', 3),
-    Fuego: createCombatEffectFrames('flame', 3),
-    Hielo: createCombatEffectFrames('icicle', 8),
-    Veneno: createCombatEffectFrames('poison_arrow', 8),
-    Vacío: createCombatEffectFrames('disjunct', 4),
+    Array.from({ length: frameCount }, (_, frameIndex) => `${prefix}_${frameIndex}`);
+  const COMBAT_EFFECT_SPRITES = {
+    Corte: { prefix: 'slash', tiered: true, frameCount: 9, frameMs: 52, glow: ['#b9c9e0', '#7fd0ff', '#ffd84a', '#ff7a3a'] },
+    Contundente: { prefix: 'blunt', frameCount: 9, frameMs: 62, glow: '#f0b050' },
+    Sagrado: { prefix: 'holy', frameCount: 10, frameMs: 66, glow: '#ffd85a' },
+    Arcano: { prefix: 'arcane', frameCount: 10, frameMs: 62, glow: '#a070ff' },
+    Rúnico: { prefix: 'rune', frameCount: 10, frameMs: 66, glow: '#40e0e8' },
+    Sangre: { prefix: 'blood', frameCount: 9, frameMs: 64, glow: '#e02a3c' },
+    Fuego: { prefix: 'fire', frameCount: 10, frameMs: 66, glow: '#ff8a1e' },
+    Hielo: { prefix: 'ice', frameCount: 10, frameMs: 64, glow: '#6fc8ff' },
+    Veneno: { prefix: 'poison', frameCount: 10, frameMs: 68, glow: '#6ad23a' },
+    Vacío: { prefix: 'void', frameCount: 10, frameMs: 66, glow: '#b040f0' },
+    meteor: { prefix: 'meteor', frameCount: 12, frameMs: 58, glow: '#ff8a1e' },
+    support: { prefix: 'heal', frameCount: 10, frameMs: 68, glow: '#5fe08a' },
   };
+  const COMBAT_EFFECT_TIER_SCALES = [1, 1.08, 1.16, 1.26];
+  const preloadedCombatEffectImages = [];
+  Object.values(COMBAT_EFFECT_SPRITES).forEach(definition => {
+    const prefixes = definition.tiered
+      ? [0, 1, 2, 3].map(tier => `${definition.prefix}${tier}`)
+      : [definition.prefix];
+    prefixes.forEach(prefix => {
+      createCombatEffectFrames(prefix, definition.frameCount).forEach(frame => {
+        const image = new Image();
+        image.src = `${COMBAT_EFFECT_BASE_URL}${frame}.png`;
+        preloadedCombatEffectImages.push(image);
+      });
+    });
+  });
   const EFFECT_TIER_COLORS = ['#dfe8f5', '#7fd0ff', '#ffd84a', '#ff7a3a'];
 
   function createCinematicMarkup(skill) {
@@ -208,7 +258,7 @@ export const Game = (() => {
   }
 
   function createEffectMarkup(skill) {
-    if (skill.cinematic) return createCinematicMarkup(skill);
+    if (skill.cinematic) return { k: 'cinematic', svg: createCinematicMarkup(skill) };
 
     const tier = skill.tier ?? Math.min(3, Math.floor(skill.p / 28));
     const color = EFFECT_TIER_COLORS[tier];
@@ -293,36 +343,60 @@ export const Game = (() => {
     };
   }
 
+  function getCombatEffectSprite(skill, effectType) {
+    let spriteKey = skill.dt;
+    if (effectType === 'sup') spriteKey = 'support';
+    else if (skill.meteor) spriteKey = 'meteor';
+    else if (skill.book) spriteKey = 'Arcano';
+
+    const definition = COMBAT_EFFECT_SPRITES[spriteKey];
+    if (!definition) return null;
+
+    const rawTier = skill.tier ?? Math.floor((skill.p || 0) / 28);
+    const tier = Math.min(3, Math.max(0, rawTier));
+    return {
+      frames: createCombatEffectFrames(
+        definition.tiered ? `${definition.prefix}${tier}` : definition.prefix,
+        definition.frameCount,
+      ),
+      frameMs: definition.frameMs,
+      glow: definition.tiered ? definition.glow[tier] : definition.glow,
+      scale: definition.tiered ? 1 : COMBAT_EFFECT_TIER_SCALES[tier],
+    };
+  }
+
   function playCombatEffect(skill) {
     const { k: effectType, svg } = createEffectMarkup(skill);
     const effectElement = getElementById(effectType === 'sup' ? 'fk' : 'fx');
     effectElement.classList.toggle('meteor-impact', Boolean(skill.meteor));
-    const frames = skill.meteor
-      ? COMBAT_EFFECT_FRAMES.Fuego
-      : skill.book ? COMBAT_EFFECT_FRAMES.Arcano : COMBAT_EFFECT_FRAMES[skill.dt];
+    effectElement.classList.remove('fxon', 'fxspr');
+    const sprite = skill.cinematic ? null : getCombatEffectSprite(skill, effectType);
 
-    if (frames) {
+    if (sprite) {
       const frameRun = Number(effectElement.dataset.frameRun || 0) + 1;
       effectElement.dataset.frameRun = String(frameRun);
       const frameImage = document.createElement('img');
-      frameImage.className = `combat-effect-sprite${skill.meteor ? ' meteor-impact-sprite' : ''}`;
+      frameImage.className = `combat-effect-sprite combat-effect-pixel${skill.meteor ? ' meteor-impact-sprite' : ''}`;
       frameImage.alt = '';
       effectElement.replaceChildren(frameImage);
+      effectElement.style.setProperty('--fx-glow', sprite.glow);
+      effectElement.style.setProperty('--fx-scale', sprite.scale);
+      effectElement.style.setProperty('--fx-total', `${sprite.frames.length * sprite.frameMs}ms`);
 
       let frameIndex = 0;
       const showNextFrame = () => {
         if (effectElement.dataset.frameRun !== String(frameRun)) return;
 
-        frameImage.src = `${COMBAT_EFFECT_BASE_URL}${frames[frameIndex]}.png`;
+        frameImage.src = `${COMBAT_EFFECT_BASE_URL}${sprite.frames[frameIndex]}.png`;
         frameIndex++;
-        if (frameIndex < frames.length) setTimeout(showNextFrame, 70);
+        if (frameIndex < sprite.frames.length) setTimeout(showNextFrame, sprite.frameMs);
       };
       showNextFrame();
+      playAnimation(effectElement, 'fxspr');
     } else {
       effectElement.innerHTML = svg;
+      playAnimation(effectElement, 'fxon');
     }
-
-    playAnimation(effectElement, 'fxon');
   }
 
   function createSkillIconMarkup(skill) {
@@ -339,10 +413,14 @@ export const Game = (() => {
   let saveAvailable = false;
   let inventorySkillSlot = 0;
   let inventoryLoadoutChanged = false;
+  let inventorySelectedItem = null;
+  let inventoryItemIndex = new Map();
+  let inventoryUiInitialized = false;
   function getCharacterName() {
     return currentCharacter === 'vanitas' ? 'Vanitas'
       : currentCharacter === 'jeanne' ? 'Jeanne'
-        : currentCharacter === 'varek' ? 'Varek' : 'Solaris';
+        : currentCharacter === 'varek' ? 'Varek'
+          : currentCharacter === 'shooter' ? 'Durzum' : 'Solaris';
   }
 
   function getSkillTier() {
@@ -357,6 +435,7 @@ export const Game = (() => {
     if (currentCharacter === 'vanitas') return VANITAS_SKILL_LINES;
     if (currentCharacter === 'jeanne') return JEANNE_SKILL_LINES;
     if (currentCharacter === 'varek') return VAREK_SKILL_LINES;
+    if (currentCharacter === 'shooter') return SHOOTER_SKILL_LINES;
     return SOLARIS_SKILL_LINES;
   }
 
@@ -364,6 +443,7 @@ export const Game = (() => {
     if (currentCharacter === 'vanitas') return VANITAS_STARTER_SKILLS;
     if (currentCharacter === 'jeanne') return JEANNE_STARTER_SKILLS;
     if (currentCharacter === 'varek') return VAREK_STARTER_SKILLS;
+    if (currentCharacter === 'shooter') return SHOOTER_STARTER_SKILLS;
     return SOLARIS_STARTER_SKILLS;
   }
 
@@ -385,6 +465,7 @@ export const Game = (() => {
     if (currentCharacter === 'vanitas') return VANITAS_SKILLS;
     if (currentCharacter === 'jeanne') return JEANNE_SKILLS;
     if (currentCharacter === 'varek') return VAREK_SKILLS.filter(skill => !skill.route || skill.route === varekPath);
+    if (currentCharacter === 'shooter') return SHOOTER_SKILLS;
     if (currentCharacter === 'solaris') return SOLARIS_SKILLS.filter(skill => !skill.route || skill.route === solarisPath);
     return SOLARIS_SKILLS;
   }
@@ -392,7 +473,8 @@ export const Game = (() => {
     const starterSkills = currentCharacter === 'vanitas'
       ? VANITAS_STARTER_SKILLS
       : currentCharacter === 'jeanne' ? JEANNE_STARTER_SKILLS
-        : currentCharacter === 'varek' ? VAREK_STARTER_SKILLS : SOLARIS_STARTER_SKILLS;
+        : currentCharacter === 'varek' ? VAREK_STARTER_SKILLS
+          : currentCharacter === 'shooter' ? SHOOTER_STARTER_SKILLS : SOLARIS_STARTER_SKILLS;
     return starterSkills.map(skill => ({ ...skill }));
   };
   let activeSkills = createStarterSkills();
@@ -495,17 +577,43 @@ export const Game = (() => {
 
   // Las recompensas aplican sus cambios al estado al terminar un combate.
   const REWARDS = [
-    { name: 'Poción', description: 'Cura 35% de vida.', apply: () => bag.pot++ },
-    { name: 'Superpoción', description: 'Cura 70% de vida.', apply: () => bag.sup++ },
-    { name: 'Éter', description: 'Recupera 10 MP.', apply: () => bag.eter++ },
+    {
+      name: 'Poción',
+      description: 'Cura 35% de vida (10% más para el Tirador).',
+      apply: () => bag.pot++,
+      partyEffect: { type: 'item', key: 'pot' },
+    },
+    {
+      name: 'Superpoción',
+      description: 'Cura 70% de vida (10% más para el Tirador).',
+      apply: () => bag.sup++,
+      partyEffect: { type: 'item', key: 'sup' },
+    },
+    {
+      name: 'Éter',
+      description: 'Recupera 10 MP.',
+      apply: () => bag.eter++,
+      partyEffect: { type: 'item', key: 'eter' },
+    },
     {
       name: 'Pergamino Mágico',
       description: 'Contiene una habilidad aleatoria de tu personaje.',
       weight: SCROLL_REWARD_WEIGHT,
       apply: () => bag.scrolls++,
+      partyEffect: { type: 'item', key: 'scrolls' },
     },
-    { name: 'Espada afilada', description: '+5 de ataque.', apply: () => bonuses.attack += 5 },
-    { name: 'Armadura', description: '+6 de defensa.', apply: () => bonuses.def += 6 },
+    {
+      name: 'Espada afilada',
+      description: '+5 de ataque.',
+      apply: () => bonuses.attack += 5,
+      partyEffect: { type: 'bonus', key: 'attack', amount: 5 },
+    },
+    {
+      name: 'Armadura',
+      description: '+6 de defensa.',
+      apply: () => bonuses.def += 6,
+      partyEffect: { type: 'bonus', key: 'def', amount: 6 },
+    },
     {
       name: 'Corazón de acero',
       description: '+25 de vida máx.',
@@ -513,8 +621,14 @@ export const Game = (() => {
         bonuses.hp += 25;
         hp += 25;
       },
+      partyEffect: { type: 'bonus', key: 'hp', amount: 25, hp: 25 },
     },
-    { name: 'Pluma de fénix', description: 'Revives una vez al caer.', apply: () => bag.fen++ },
+    {
+      name: 'Pluma de fénix',
+      description: 'Revives una vez al caer.',
+      apply: () => bag.fen++,
+      partyEffect: { type: 'item', key: 'fen' },
+    },
     {
       name: 'Bomba de humo',
       description: 'Una salida limpia cuando la cosa se tuerce.',
@@ -527,7 +641,12 @@ export const Game = (() => {
       character: 'vanitas',
       apply: () => bag.trap++,
     },
-    { name: 'Aceite de afilar', description: 'Mejora el arma desde la mochila.', apply: () => bag.bladeOil++ },
+    {
+      name: 'Aceite de afilar',
+      description: 'Mejora el arma desde la mochila.',
+      apply: () => bag.bladeOil++,
+      partyEffect: { type: 'item', key: 'bladeOil' },
+    },
     {
       name: 'Tinta viva',
       description: 'Refuerza el Libro desde la mochila.',
@@ -539,6 +658,12 @@ export const Game = (() => {
       description: 'Aumenta un 3% la probabilidad de crítico de Varek.',
       character: 'varek',
       apply: () => bag.bloodLetter++,
+    },
+    {
+      name: 'Balas de munición',
+      description: 'Recarga el tambor del Tirador hasta seis balas.',
+      character: 'shooter',
+      apply: () => bag.ammoBox++,
     },
   ];
 
@@ -575,17 +700,25 @@ export const Game = (() => {
       category: 'upgrade',
       character: 'varek',
     },
+    {
+      id: 'ammoBox',
+      name: 'Balas de munición',
+      description: 'Recarga el tambor hasta seis balas. Usarla consume el turno.',
+      category: 'consumable',
+      character: 'shooter',
+    },
     { id: 'scrolls', name: 'Pergamino', description: 'Aprende una habilidad de tu personaje.', category: 'consumable' },
     { id: 'fen', name: 'Pluma de fénix', description: 'Te devuelve una vez al combate si caes.', category: 'passive' },
   ];
 
   const isAvailableToCurrentCharacter = item =>
     !item.character || item.character === currentCharacter;
-  const canReceiveInventoryItem = itemId => INVENTORY_ITEMS.some(item =>
-    item.id === itemId && isAvailableToCurrentCharacter(item),
+  const isInventoryItemAvailableToCharacter = (itemId, character) => INVENTORY_ITEMS.some(item =>
+    item.id === itemId && (!item.character || item.character === character),
   );
+  const canReceiveInventoryItem = itemId => isInventoryItemAvailableToCharacter(itemId, currentCharacter);
 
-  let level, hp, mp, bag, bonuses, enemy, additionalEnemy, stun;
+  let level, hp, mp, bag, bonuses, enemy, additionalEnemy, stun, shooterAmmo;
   let additionalEnemyActedThisTurn = false;
   let bossTurnCount = 0;
   let playerStatuses = [];
@@ -608,6 +741,10 @@ export const Game = (() => {
   let parryAnimationToken = 0;
   let unlockedSkills = [];
   let lastParrySector = -1;
+  let party = null;
+  let partyInputEnabled = true;
+  let partyStateListener = null;
+  let partyActionListener = null;
   try {
     best = Number(localStorage.getItem('kr')) || 0;
   } catch {}
@@ -619,10 +756,11 @@ export const Game = (() => {
   };
 
   const SAVE_DATA_FORMAT = 'rogueknight-save';
-  const SAVE_DATA_VERSION = 5;
-  const SAVE_BAG_KEYS = ['pot', 'sup', 'eter', 'fen', 'scrolls', 'smoke', 'trap', 'bladeOil', 'bookInk', 'bloodLetter'];
+  const SAVE_DATA_VERSION = 6;
+  const PARTY_WORLD_STATE_KEYS = ['level', 'enemy', 'additionalEnemy', 'stun', 'bossTurnCount', 'best', 'runTracker'];
+  const SAVE_BAG_KEYS = ['pot', 'sup', 'eter', 'fen', 'scrolls', 'smoke', 'trap', 'bladeOil', 'bookInk', 'bloodLetter', 'ammoBox'];
   const SAVE_BONUS_KEYS = ['hp', 'attack', 'def', 'vamp', 'crit', 'mp', 'bookPower'];
-  const SAVE_PLAYER_STATUS_IDS = ['frenzy', 'smoke', 'barrier', 'witch-barrier', 'invulnerable', 'crit-next', 'roulette-attack', 'gambler-luck'];
+  const SAVE_PLAYER_STATUS_IDS = ['frenzy', 'smoke', 'barrier', 'witch-barrier', 'invulnerable', 'crit-next', 'roulette-attack', 'gambler-luck', 'poison', 'bleed'];
   const SAVE_ENEMY_STATUS_IDS = ['poison', 'bleed', 'stun', 'sleep'];
 
   function requireSaveRecord(value, label) {
@@ -652,6 +790,9 @@ export const Game = (() => {
     }
     if (characterId === 'varek') {
       return { lines: VAREK_SKILL_LINES, starters: VAREK_STARTER_SKILLS, skills: [...VAREK_STARTER_SKILLS, ...VAREK_SKILLS] };
+    }
+    if (characterId === 'shooter') {
+      return { lines: SHOOTER_SKILL_LINES, starters: SHOOTER_STARTER_SKILLS, skills: [...SHOOTER_STARTER_SKILLS, ...SHOOTER_SKILLS] };
     }
     return { lines: SOLARIS_SKILL_LINES, starters: SOLARIS_STARTER_SKILLS, skills: SOLARIS_SKILLS };
   }
@@ -691,11 +832,20 @@ export const Game = (() => {
       throw new Error('La fase del enemigo guardada no es válida.');
     }
 
-    const monsterClass = MONSTER_CLASSES[monster.n] || 'Bestia';
+    const stageBoss = getStageBossByName(monster.n);
+    const bossDefinition = stageBoss
+      || (savedLevel === 100 && monster.n === 'Tarrasque' ? TARRASQUE_BOSS : null);
+    if (!bossDefinition && savedEnemy.bossAttackSet != null) {
+      throw new Error('El conjunto de ataques guardado no pertenece a este enemigo.');
+    }
+    const bossAttackSet = bossDefinition
+      ? restoreStageBossAttackSet(bossDefinition, savedEnemy.bossAttackSet)
+      : null;
+    const monsterClass = stageBoss?.cl || MONSTER_CLASSES[monster.n] || 'Bestia';
     const savedMaximumHealth = requireSaveNumber(savedEnemy.mx, 'PV máximos del enemigo', 1, 1_000_000_000_000);
     const savedHealth = requireSaveNumber(savedEnemy.hp, 'PV del enemigo', 1, savedMaximumHealth);
     const savedAttack = requireSaveNumber(savedEnemy.attack, 'Ataque del enemigo', .1, 1_000_000_000_000);
-    const currentStats = getEnemyCombatStats(savedLevel, savedEnemy.b);
+    const currentStats = scaleStageBossStats(stageBoss, getEnemyCombatStats(savedLevel, savedEnemy.b));
     const maximumHealth = version < 4 ? currentStats.mx : savedMaximumHealth;
     return {
       n: monster.n,
@@ -703,7 +853,10 @@ export const Game = (() => {
       u: monster.u,
       b: savedEnemy.b,
       cl: monsterClass,
-      affinities: getMonsterAffinities(monster.n, monsterClass),
+      affinities: {
+        ...getMonsterAffinities(monster.n, monsterClass),
+        ...(stageBoss?.stats.affinities || {}),
+      },
       mx: maximumHealth,
       hp: version < 4
         ? Math.max(1, Math.round(savedHealth / savedMaximumHealth * maximumHealth))
@@ -713,24 +866,18 @@ export const Game = (() => {
       damageEvents: requireSaveNumber(savedEnemy.damageEvents ?? 0, 'Golpes recibidos', 0, 1_000_000, true),
       overkillDamage: requireSaveNumber(savedEnemy.overkillDamage ?? 0, 'Daño excedente del enemigo', 0, 1_000_000_000_000),
       phaseTwo: savedEnemy.phaseTwo === true,
+      ...(bossAttackSet ? { bossAttackSet } : {}),
       defeatRecorded: false,
     };
   }
 
-  function getSaveData() {
-    if (!saveAvailable || !level || !enemy) {
-      throw new Error('Espera a que el combate esté listo antes de guardar.');
-    }
-
-    return {
-      format: SAVE_DATA_FORMAT,
-      version: SAVE_DATA_VERSION,
-      savedAt: new Date().toISOString(),
-      state: JSON.parse(JSON.stringify({
+  function getCurrentSaveState() {
+    return JSON.parse(JSON.stringify({
         currentCharacter,
         level,
         hp,
         mp,
+        ammo: shooterAmmo,
         bag,
         bonuses,
         enemy,
@@ -756,19 +903,248 @@ export const Game = (() => {
         lastParrySector,
         bossTurnCount,
         runTracker: RunTracker.snapshot(),
-      })),
+      }));
+  }
+
+  function createSaveData(state = getCurrentSaveState()) {
+    return {
+      format: SAVE_DATA_FORMAT,
+      version: SAVE_DATA_VERSION,
+      savedAt: new Date().toISOString(),
+      state,
     };
+  }
+
+  function getSaveData() {
+    if (!saveAvailable || !level || !enemy) {
+      throw new Error('Espera a que el combate esté listo antes de guardar.');
+    }
+
+    return createSaveData();
+  }
+
+  function createPartySnapshot() {
+    if (!party) throw new Error('No hay una partida cooperativa activa.');
+    return JSON.parse(JSON.stringify({
+      version: 1,
+      players: party.players,
+      activeIndex: party.activeIndex,
+      finished: party.finished,
+      world: party.world,
+      members: party.members,
+    }));
+  }
+
+  function setPartyStateListener(listener) {
+    partyStateListener = typeof listener === 'function' ? listener : null;
+  }
+
+  function setPartyActionListener(listener) {
+    partyActionListener = typeof listener === 'function' ? listener : null;
+  }
+
+  function playPartyAction(action) {
+    if (!party || action?.kind !== 'skill') return;
+    const skill = activeSkills.find(candidate => candidate.n === action.name);
+    playAnimation(getElementById('kw'), 'lunge');
+    if (skill) playCombatEffect(skill);
+  }
+
+  function setPartyInputEnabled(enabled) {
+    partyInputEnabled = Boolean(enabled) && !party?.finished;
+    getElementById('bagb').disabled = !partyInputEnabled || !saveAvailable;
+    for (const button of getElementById('grid').querySelectorAll('button')) {
+      button.disabled = button.dataset.actionDisabled === 'true' || !partyInputEnabled;
+    }
+    getElementById('enemy-target-secondary').disabled = !partyInputEnabled;
+  }
+
+  function mergePartyState(memberState, worldState) {
+    return { ...memberState, ...worldState };
+  }
+
+  async function startParty(players) {
+    if (!Array.isArray(players) || players.length < 2 || players.length > 4) {
+      throw new Error('La partida cooperativa necesita entre 2 y 4 jugadores.');
+    }
+    const playerIds = new Set();
+    const characters = new Set();
+    for (const player of players) {
+      if (!player?.id || playerIds.has(player.id)
+        || !['solaris', 'jeanne', 'vanitas', 'varek', 'shooter'].includes(player.character)
+        || characters.has(player.character)) {
+        throw new Error('La lista de jugadores o personajes no es válida.');
+      }
+      playerIds.add(player.id);
+      characters.add(player.character);
+    }
+
+    party = null;
+    const saves = [];
+    for (const player of players) {
+      await start(player.character);
+      saves.push(getCurrentSaveState());
+    }
+
+    const firstState = saves[0];
+    const world = Object.fromEntries(PARTY_WORLD_STATE_KEYS.map(key => [key, firstState[key]]));
+    const members = Object.fromEntries(players.map((player, index) => {
+      const state = { ...saves[index] };
+      for (const key of PARTY_WORLD_STATE_KEYS) delete state[key];
+      return [player.id, state];
+    }));
+    party = {
+      players: players.map(({ id, name, character }) => ({ id, name, character })),
+      activeIndex: 0,
+      finished: false,
+      world,
+      members,
+    };
+    loadSaveData(createSaveData(mergePartyState(members[players[0].id], world)));
+    setPartyInputEnabled(true);
+    return createPartySnapshot();
+  }
+
+  function loadPartySnapshot(snapshot) {
+    if (!snapshot || snapshot.version !== 1 || !Array.isArray(snapshot.players)
+      || snapshot.players.length < 2 || snapshot.players.length > 4
+      || !Number.isInteger(snapshot.activeIndex) || snapshot.activeIndex < 0
+      || snapshot.activeIndex >= snapshot.players.length
+      || (snapshot.finished !== undefined && typeof snapshot.finished !== 'boolean')
+      || !snapshot.world || typeof snapshot.world !== 'object'
+      || !snapshot.members || typeof snapshot.members !== 'object') {
+      throw new Error('El estado de la partida cooperativa no es válido.');
+    }
+
+    const memberIds = new Set();
+    const characters = new Set();
+    for (const player of snapshot.players) {
+      if (!player?.id || memberIds.has(player.id)
+        || !['solaris', 'jeanne', 'vanitas', 'varek', 'shooter'].includes(player.character)
+        || characters.has(player.character)
+        || !snapshot.members[player.id] || typeof snapshot.members[player.id] !== 'object') {
+        throw new Error('La lista de jugadores cooperativos no es válida.');
+      }
+      memberIds.add(player.id);
+      characters.add(player.character);
+    }
+
+    const activePlayer = snapshot.players[snapshot.activeIndex];
+    const nextParty = {
+      players: snapshot.players.map(({ id, name, character }) => ({ id, name, character })),
+      activeIndex: snapshot.activeIndex,
+      finished: snapshot.finished === true,
+      world: JSON.parse(JSON.stringify(snapshot.world)),
+      members: JSON.parse(JSON.stringify(snapshot.members)),
+    };
+    const previousParty = party;
+    party = nextParty;
+    try {
+      loadSaveData(createSaveData(mergePartyState(
+        nextParty.members[activePlayer.id],
+        nextParty.world,
+      )));
+      setPartyInputEnabled(partyInputEnabled);
+      if (nextParty.finished) showPartyVictory();
+    } catch (error) {
+      party = previousParty;
+      throw error;
+    }
+    return createPartySnapshot();
+  }
+
+  async function advancePartyTurn() {
+    if (!party) {
+      showCombatActions();
+      return;
+    }
+
+    const completedPlayer = party.players[party.activeIndex];
+    const currentState = getCurrentSaveState();
+    party.members[completedPlayer.id] = { ...currentState };
+    for (const key of PARTY_WORLD_STATE_KEYS) delete party.members[completedPlayer.id][key];
+    party.world = Object.fromEntries(PARTY_WORLD_STATE_KEYS.map(key => [key, currentState[key]]));
+    party.activeIndex = (party.activeIndex + 1) % party.players.length;
+
+    const nextPlayer = party.players[party.activeIndex];
+    loadSaveData(createSaveData(mergePartyState(party.members[nextPlayer.id], party.world)));
+    setPartyInputEnabled(partyInputEnabled);
+    if (party.finished) showPartyVictory();
+    await partyStateListener?.(createPartySnapshot(), completedPlayer.id);
+  }
+
+  function forEachOtherPartyMemberState(callback) {
+    if (!party) return;
+    const activePlayerId = party.players[party.activeIndex].id;
+    for (const player of party.players) {
+      if (player.id === activePlayerId) continue;
+      const memberState = party.members[player.id];
+      if (!memberState) throw new Error(`Falta el estado de ${player.name} en la partida cooperativa.`);
+      callback(memberState, player);
+    }
+  }
+
+  function getPartyMemberMaxHealth(memberState, character, memberLevel = level) {
+    const baseStats = CHARACTER_BASE_STATS[character];
+    if (!baseStats) throw new Error('El personaje de un compañero no es válido.');
+    return baseStats.hp + 4 * (memberLevel - 1) + (memberState.bonuses.hp || 0);
+  }
+
+  function recoverOtherPartyMembersAfterBoss(memberLevel = level) {
+    forEachOtherPartyMemberState((memberState, player) => {
+      const baseStats = CHARACTER_BASE_STATS[player.character];
+      restorePartyMemberAfterBoss(
+        memberState,
+        getPartyMemberMaxHealth(memberState, player.character, memberLevel),
+        baseStats.mp + (memberState.bonuses.mp || 0),
+      );
+    });
+  }
+
+  function shareVarekCardEffect(effect) {
+    forEachOtherPartyMemberState((memberState, player) => {
+      applyPartyDeckCardEffect(memberState, {
+        ...effect,
+        maxHealth: effect.type === 'heal'
+          ? getPartyMemberMaxHealth(memberState, player.character)
+          : effect.maxHealth,
+      });
+    });
+  }
+
+  function applyRewardToOtherPartyMembers(reward) {
+    if (!reward.partyEffect) throw new Error(`La recompensa ${reward.name} no se puede compartir.`);
+    forEachOtherPartyMemberState(memberState => applyPartyRewardEffect(memberState, reward.partyEffect));
+  }
+
+  function applyBossLootToOtherPartyMembers(itemId) {
+    forEachOtherPartyMemberState(memberState => {
+      memberState.bag[itemId] = (memberState.bag[itemId] || 0) + 1;
+    });
+  }
+
+  function givePartyBossScroll() {
+    bag.scrolls = (bag.scrolls || 0) + 1;
+    forEachOtherPartyMemberState(memberState => {
+      memberState.bag.scrolls = (memberState.bag.scrolls || 0) + 1;
+    });
+  }
+
+  function showPartyVictory() {
+    setCombatMessage('¡El equipo ha derrotado al Tarrasque!\nPartida cooperativa completada.');
+    renderActionMenu([]);
+    setPartyInputEnabled(false);
   }
 
   function loadSaveData(saveData) {
     requireSaveRecord(saveData, 'El archivo');
-    if (saveData.format !== SAVE_DATA_FORMAT || ![1, 2, 3, 4, SAVE_DATA_VERSION].includes(saveData.version)) {
+    if (saveData.format !== SAVE_DATA_FORMAT || ![1, 2, 3, 4, 5, SAVE_DATA_VERSION].includes(saveData.version)) {
       throw new Error('El archivo no es una partida compatible de RogueKnight.');
     }
 
     const savedState = requireSaveRecord(saveData.state, 'La partida');
     const characterId = savedState.currentCharacter;
-    if (!['solaris', 'vanitas', 'jeanne', 'varek'].includes(characterId)) {
+    if (!['solaris', 'vanitas', 'jeanne', 'varek', 'shooter'].includes(characterId)) {
       throw new Error('El personaje guardado no existe.');
     }
 
@@ -790,8 +1166,18 @@ export const Game = (() => {
     const savedBag = requireSaveRecord(savedState.bag, 'La mochila');
     const restoredBag = Object.fromEntries(SAVE_BAG_KEYS.map(key => [
       key,
-      requireSaveNumber(savedBag[key] ?? (key === 'bloodLetter' ? 0 : undefined), 'Un objeto de la mochila', 0, 100000, true),
+      requireSaveNumber(savedBag[key] ?? (key === 'bloodLetter' || key === 'ammoBox' ? 0 : undefined), 'Un objeto de la mochila', 0, 100000, true),
     ]));
+    const restoredAmmo = requireSaveNumber(
+      savedState.ammo ?? (characterId === 'shooter' ? 6 : 0),
+      'Balas del tambor',
+      0,
+      6,
+      true,
+    );
+    if (characterId !== 'shooter' && (restoredAmmo > 0 || restoredBag.ammoBox > 0)) {
+      throw new Error('La munición guardada no pertenece a este personaje.');
+    }
 
     const restoredEnemy = restoreSavedEnemy(savedState.enemy, savedLevel, saveData.version, 'El enemigo');
     const restoredAdditionalEnemy = savedState.additionalEnemy == null
@@ -917,6 +1303,7 @@ export const Game = (() => {
     level = savedLevel;
     hp = restoredHealth;
     mp = restoredMana;
+    shooterAmmo = restoredAmmo;
     bag = restoredBag;
     bonuses = restoredBonuses;
     enemy = restoredEnemy;
@@ -955,15 +1342,18 @@ export const Game = (() => {
     playerImage.src = activeForm?.sprite || (currentCharacter === 'vanitas'
       ? './sprites/bard.png'
       : currentCharacter === 'jeanne' ? './sprites/witch.png'
-        : currentCharacter === 'varek' ? './sprites/gambler.png' : './sprites/knight.png');
+        : currentCharacter === 'varek' ? './sprites/gambler.png'
+          : currentCharacter === 'shooter' ? './sprites/shooterback.png' : './sprites/knight.png');
     playerImage.alt = activeForm
       ? `Vanitas, ${activeForm.name}`
       : currentCharacter === 'vanitas' ? 'Vanitas, bardo'
         : currentCharacter === 'jeanne' ? 'Jeanne, bruja'
-          : currentCharacter === 'varek' ? 'Varek, Gambler' : 'Solaris, caballero';
+          : currentCharacter === 'varek' ? 'Varek, Gambler'
+            : currentCharacter === 'shooter' ? 'Durzum, tirador' : 'Solaris, caballero';
     getElementById('kw').classList.toggle('vanitas-player', currentCharacter === 'vanitas');
     getElementById('kw').classList.toggle('witch-player', currentCharacter === 'jeanne');
     getElementById('kw').classList.toggle('gambler-player', currentCharacter === 'varek');
+    getElementById('kw').classList.toggle('shooter-player', currentCharacter === 'shooter');
     getElementById('kw').classList.remove('faint');
     getElementById('en').classList.remove('faint');
 
@@ -983,6 +1373,7 @@ export const Game = (() => {
     jeanne: { hp: 30, mp: 70, physicalAttack: 5, magicAttack: 30, defense: 5, crit: 8 },
     vanitas: { hp: 60, mp: 36, physicalAttack: 15, magicAttack: 15, defense: 8, crit: 16 },
     varek: { hp: 75, mp: 25, physicalAttack: 22, magicAttack: 8, defense: 20, crit: 10 },
+    shooter: { hp: 65, mp: 30, physicalAttack: 23, magicAttack: 13, defense: 15, crit: 6 },
   };
 
   function getCharacterBaseStats() {
@@ -995,6 +1386,21 @@ export const Game = (() => {
 
   function getMaxMana() {
     return getCharacterBaseStats().mp + bonuses.mp;
+  }
+
+  function getItemHealingRate(itemId) {
+    const baseHealing = itemId === 'pot' ? .35 : .7;
+    const blessingBonus = currentCharacter === 'vanitas' && vanitasPath === 'blessing'
+      ? vanitasPathRank * .1
+      : 0;
+    const shooterBonus = currentCharacter === 'shooter' ? 1.1 : 1;
+    return Math.min(1, (baseHealing + blessingBonus) * shooterBonus);
+  }
+
+  function getInventoryItemDescription(item) {
+    return currentCharacter === 'shooter' && (item.id === 'pot' || item.id === 'sup')
+      ? `${item.description} El Tirador recibe un 10% más de curación.`
+      : item.description;
   }
 
   function getPhysicalAttack() {
@@ -1027,6 +1433,20 @@ export const Game = (() => {
 
   function getCriticalChancePercent() {
     return getCharacterBaseStats().crit + bonuses.crit;
+  }
+
+  function getShooterAimBonusPercent() {
+    return currentCharacter === 'shooter' ? getShooterAimBonusForLevel(level) : 0;
+  }
+
+  function getShotDamageMultiplier(skill) {
+    return currentCharacter === 'shooter' && skill.isShot
+      ? 1 + getShooterAimBonusPercent() / 100
+      : 1;
+  }
+
+  function getSkillCriticalChancePercent(skill) {
+    return getCriticalChancePercent() + (skill.isShot ? getShooterAimBonusPercent() : 0);
   }
 
   function getJeanneManaRegen() {
@@ -1127,20 +1547,21 @@ export const Game = (() => {
   async function activateBossPhaseTwo() {
     const counterBuild = enemy?.counterBuild;
     const isFinalBoss = level === 100 && enemy?.n === 'Tarrasque';
-    if (!enemy?.b || !counterBuild || !shouldStartFinalBossSecondPhase({
-      isFinalBoss,
+    const stageBoss = getStageBossByName(enemy?.n);
+    const hasSecondPhase = isFinalBoss || Boolean(stageBoss?.phaseTwo);
+    if (!enemy?.b || !shouldStartBossSecondPhase({
+      hasSecondPhase,
       phaseTwo: enemy.phaseTwo,
       health: enemy.hp,
     })) return false;
 
-    counterBuild.phaseTwo = true;
+    if (counterBuild) counterBuild.phaseTwo = true;
     enemy.phaseTwo = true;
     enemy.hp = enemy.mx;
     enemy.statuses = [];
     stun = 0;
     const scene = document.querySelector('.scene');
-    scene.classList.remove('shake', 'phase-awakening');
-    playAnimation(scene, 'shake');
+    scene.classList.remove('phase-awakening');
     playAnimation(scene, 'phase-awakening');
     renderEnemy();
     renderInterface();
@@ -1149,8 +1570,11 @@ export const Game = (() => {
     await waitForDelay(1150);
     scene.classList.remove('shake', 'phase-awakening');
     enemyElement.classList.remove('phase-reforming');
-    await typeBossMessage('FASE II: El Tarrasque revela su forma verdadera. Las rondas que borraste han vuelto.');
-    if (counterBuild.echoDebtClaimed) return true;
+    const phaseMessage = stageBoss?.phaseTwo?.line
+      ? localizeStageBossText(stageBoss.phaseTwo.line, getDialogueSettings().language)
+      : 'FASE II: El Tarrasque revela su forma verdadera. Las rondas que borraste han vuelto.';
+    await typeBossMessage(phaseMessage);
+    if (!counterBuild || counterBuild.echoDebtClaimed) return true;
     counterBuild.echoDebtClaimed = true;
 
     for (const echo of counterBuild.karmaEchoes) {
@@ -1432,6 +1856,9 @@ export const Game = (() => {
     renderStatusIndicators('status-player', playerEffects);
     getElementById('status-player').setAttribute('aria-label', `Estados de ${getCharacterName()}`);
     renderStatusIndicators('status-enemy', enemyStatuses);
+    renderStatusIndicators('boss-status-enemy', enemyStatuses);
+    getElementById('status-enemy').setAttribute('aria-label', `Estados de ${enemy?.n || 'enemigo'}`);
+    getElementById('boss-status-enemy').setAttribute('aria-label', `Estados de ${enemy?.n || 'jefe'}`);
     renderCorruptionMeter();
     renderCompanion();
   }
@@ -1518,6 +1945,7 @@ export const Game = (() => {
     const fill = getElementById(id);
     const percentage = getBarPercentage(fraction);
     fill.style.width = percentage + '%';
+    fill.classList.toggle('is-empty', percentage === 0);
     fill.parentElement.setAttribute('aria-valuenow', percentage);
     fill.parentElement.setAttribute('aria-valuetext', percentage + '%');
     if (color) fill.style.background = fraction > .5 ? 'var(--ok)' : fraction > .2 ? 'var(--mid)' : 'var(--bad)';
@@ -1525,12 +1953,34 @@ export const Game = (() => {
 
   function renderInterface() {
     const isFinalBoss = level === 100 && enemy.n === 'Tarrasque';
+    const stageBoss = getStageBossByName(enemy.n);
     const finalBossHud = getElementById('final-boss-hud');
-    finalBossHud.hidden = !isFinalBoss;
-    if (isFinalBoss) {
-      getElementById('final-boss-name').textContent = enemy.phaseTwo
-        ? 'Diosa del Caos: Tarrasque'
-        : 'Tarrasque';
+    finalBossHud.hidden = !isFinalBoss && !stageBoss;
+    finalBossHud.dataset.theme = stageBoss?.theme || 'final';
+    const bossName = getElementById('final-boss-name');
+    const bossPhase = getElementById('boss-phase-label');
+    if (isFinalBoss || stageBoss) {
+      const language = getDialogueSettings().language;
+      const phaseLabels = {
+        es: ['FASE I', 'FASE II'],
+        en: ['PHASE I', 'PHASE II'],
+        ja: ['第1形態', '第2形態'],
+        zh: ['第一阶段', '第二阶段'],
+      };
+      const roundLabels = {
+        es: `RONDA ${level}`,
+        en: `ROUND ${level}`,
+        ja: `第${level}ラウンド`,
+        zh: `第${level}轮`,
+      };
+      bossName.textContent = isFinalBoss
+        ? enemy.phaseTwo ? 'Diosa del Caos: Tarrasque' : 'Tarrasque'
+        : localizeStageBossName(stageBoss, language, enemy.phaseTwo);
+      bossPhase.textContent = phaseLabels[language][enemy.phaseTwo ? 1 : 0];
+      getElementById('boss-round-label').textContent = stageBoss
+        ? `${roundLabels[language]} · ${ZONES[getZoneIndex()].z}`
+        : '';
+      finalBossHud.dataset.phase = enemy.phaseTwo ? '2' : '1';
       updateBar('final-boss-hpbar', enemy.hp / enemy.mx);
     }
     getElementById('rn').textContent = `Ronda ${level}/100`;
@@ -1554,9 +2004,26 @@ export const Game = (() => {
     secondaryTarget.setAttribute('aria-label', additionalEnemy
       ? `Cambiar objetivo a ${additionalEnemy.n}`
       : 'Sin segundo enemigo');
-    getElementById('pl').textContent = `${getCharacterName()} · Nv ${level}`;
+    const activePartyPlayer = party?.players[party.activeIndex];
+    getElementById('pl').textContent = `${getCharacterName()}${activePartyPlayer ? ` · ${activePartyPlayer.name}` : ''} · Nv ${level}`;
     updateBar('pbar', hp / getMaxHealth(), 1);
     getElementById('php').textContent = `${Math.max(0, hp)}/${getMaxHealth()}`;
+    const shooterAmmoMeter = getElementById('shooter-ammo-meter');
+    shooterAmmoMeter.hidden = currentCharacter !== 'shooter';
+    if (currentCharacter === 'shooter') {
+      const ammoValue = Math.max(0, Math.min(6, shooterAmmo));
+      getElementById('shooter-ammo-value').textContent = `${ammoValue}/6`;
+      getElementById('shooter-aim-value').textContent = `+${getShooterAimBonusPercent()}%`;
+      const ammoChambers = getElementById('shooter-ammo-chambers');
+      ammoChambers.setAttribute('aria-valuenow', String(ammoValue));
+      ammoChambers.setAttribute('aria-valuetext', `${ammoValue} de 6 balas`);
+      ammoChambers.replaceChildren(...Array.from({ length: 6 }, (_, index) => {
+        const chamber = document.createElement('span');
+        chamber.className = `shooter-ammo-chamber${index < ammoValue ? ' is-loaded' : ''}`;
+        chamber.setAttribute('aria-hidden', 'true');
+        return chamber;
+      }));
+    }
     const witchBarrier = findStatusEffect(playerStatuses, 'witch-barrier');
     const witchBarrierMeter = getElementById('witch-barrier-meter');
     witchBarrierMeter.hidden = !witchBarrier;
@@ -1583,11 +2050,26 @@ export const Game = (() => {
     return shield;
   }
 
-  async function typeMessage(message, milliseconds = 700, corrupted = false, finalBossSpeaker = false) {
+  async function typeMessage(message, milliseconds = 700, corrupted = false, finalBossSpeaker = false, options = {}) {
     const messageOutput = getElementById('log');
     const game = getElementById('c');
     const dialogueShade = getElementById('dialogue-shade');
     const speaker = getElementById('dialogue-speaker');
+    const text = translateDialogue(String(message));
+    const settings = getDialogueSettings();
+    const speed = options.fast
+      ? { characterDelay: 0, readingMultiplier: 0 }
+      : settings.speedProfile;
+    let fastForward = false;
+    const onDialogueKey = event => {
+      if (event.code !== settings.keys.dialogue || event.repeat
+        || event.target instanceof HTMLInputElement
+        || event.target instanceof HTMLTextAreaElement
+        || event.target instanceof HTMLSelectElement) return;
+      event.preventDefault();
+      fastForward = true;
+      messageOutput.textContent = text;
+    };
     const showFinalBossSpeaker = finalBossSpeaker && level === 100 && enemy?.n === 'Tarrasque';
     game.classList.add('has-dialogue');
     dialogueShade.hidden = false;
@@ -1596,22 +2078,46 @@ export const Game = (() => {
     if (showFinalBossSpeaker) {
       const phase = enemy.phaseTwo ? 2 : 1;
       speaker.src = `./sprites/dialogue/final-boss-phase-${phase}.png`;
-      speaker.alt = phase === 2 ? 'Diosa del Caos: Tarrasque' : 'Tarrasque';
-      messageOutput.dataset.speaker = phase === 2 ? 'DIOSA DEL CAOS · FASE II' : 'TARRASQUE · FASE I';
+      const speakerNames = {
+        es: phase === 2 ? 'Diosa del Caos: Tarrasque' : 'Tarrasque',
+        en: phase === 2 ? 'Chaos Goddess: Tarrasque' : 'Tarrasque',
+        ja: phase === 2 ? '混沌の女神：タラスク' : 'タラスク',
+        zh: phase === 2 ? '混沌女神：塔拉斯克' : '塔拉斯克',
+      };
+      const speakerLabels = {
+        es: phase === 2 ? 'DIOSA DEL CAOS · FASE II' : 'TARRASQUE · FASE I',
+        en: phase === 2 ? 'CHAOS GODDESS · PHASE II' : 'TARRASQUE · PHASE I',
+        ja: phase === 2 ? '混沌の女神 · 第2形態' : 'タラスク · 第1形態',
+        zh: phase === 2 ? '混沌女神 · 第二阶段' : '塔拉斯克 · 第一阶段',
+      };
+      speaker.alt = speakerNames[settings.language];
+      messageOutput.dataset.speaker = speakerLabels[settings.language];
     } else {
-      messageOutput.dataset.speaker = 'DIÁLOGO';
+      messageOutput.dataset.speaker = {
+        es: 'DIÁLOGO',
+        en: 'DIALOGUE',
+        ja: '会話',
+        zh: '对话',
+      }[settings.language];
     }
     messageOutput.classList.toggle('is-corrupted', corrupted);
     messageOutput.textContent = '';
+    document.addEventListener('keydown', onDialogueKey);
     try {
-      for (const character of message) {
+      for (const character of text) {
+        if (fastForward) break;
         messageOutput.textContent += character;
-        await waitForDelay(12);
+        if (speed.characterDelay) await waitForDelay(speed.characterDelay);
       }
-      const wordCount = message.trim().split(/\s+/).length;
-      const readingDelay = Math.max(1400, Math.min(4200, wordCount * 220));
-      await waitForDelay(Math.max(milliseconds, readingDelay));
+      const wordCount = text.trim().split(/\s+/).length;
+      if (!fastForward && !options.fast) {
+        const readingDelay = Math.max(1400, Math.min(4200, wordCount * 220));
+        await waitForDelay(Math.max(milliseconds, readingDelay) * speed.readingMultiplier);
+      } else if (!fastForward && options.fast) {
+        await waitForDelay(Math.min(360, Math.max(160, wordCount * 18)));
+      }
     } finally {
+      document.removeEventListener('keydown', onDialogueKey);
       game.classList.remove('has-dialogue');
       game.classList.remove('final-boss-speaking');
       dialogueShade.hidden = true;
@@ -1619,14 +2125,55 @@ export const Game = (() => {
     }
   }
 
+  function typeFastMessage(message, milliseconds = 700, corrupted = false) {
+    return typeMessage(message, milliseconds, corrupted, false, { fast: true });
+  }
+
   async function typeBossMessage(message, milliseconds = 700) {
     return typeMessage(message, milliseconds, true, true);
+  }
+
+  async function playBossAttackSprite(attack) {
+    const effect = getElementById('boss-attack-effect');
+    const image = getElementById('boss-attack-sprite');
+    image.src = attack.sprite;
+    effect.dataset.attack = attack.id;
+    effect.hidden = false;
+    playAnimation(effect, 'boss-attack');
+    await waitForDelay(680);
+    effect.hidden = true;
+    effect.classList.remove('boss-attack');
   }
 
   function applySkillRarity(element, skill) {
     if (skill.rarity && Object.hasOwn(SKILL_RARITIES, skill.rarity)) {
       element.classList.add(`skill-rarity-${skill.rarity}`);
     }
+  }
+
+  function getKeyLabel(code) {
+    const language = getDialogueSettings().language;
+    if (code === 'Space') return {
+      es: 'Espacio',
+      en: 'Space',
+      ja: 'スペース',
+      zh: '空格',
+    }[language];
+    if (code === 'Enter') return {
+      es: 'Intro',
+      en: 'Enter',
+      ja: 'エンター',
+      zh: '回车',
+    }[language];
+    if (code.startsWith('Key')) return code.slice(3).toUpperCase();
+    if (code.startsWith('Digit')) return code.slice(5);
+    if (code.startsWith('Arrow')) return {
+      ArrowUp: '↑',
+      ArrowDown: '↓',
+      ArrowLeft: '←',
+      ArrowRight: '→',
+    }[code] || code;
+    return code;
   }
 
   function renderActionMenu(items, menuVariant = '') {
@@ -1655,7 +2202,8 @@ export const Game = (() => {
       button.type = 'button';
       button.innerHTML = `${label}${subtitle ? `<small>${subtitle}</small>` : ''}`;
       const sabotaged = isCounterBuildActionJammed(sabotageKind, sabotageId);
-      button.disabled = Boolean(isDisabled) && !sabotaged;
+      button.dataset.actionDisabled = String(Boolean(isDisabled) && !sabotaged);
+      button.disabled = button.dataset.actionDisabled === 'true' || !partyInputEnabled;
       if (sabotaged) {
         button.classList.add('is-sabotaged');
         button.setAttribute('aria-label', `${button.textContent}. Infectado: límpialo para gastar un turno.`);
@@ -1700,7 +2248,8 @@ export const Game = (() => {
     const finalBoss = level === 100
       ? zone.b.find(candidate => candidate.n === 'Tarrasque')
       : null;
-    const monster = finalBoss || encounterPool[Math.floor(Math.random() * encounterPool.length)];
+    const stageBoss = getStageBossForRound(level);
+    const monster = finalBoss || stageBoss || encounterPool[Math.floor(Math.random() * encounterPool.length)];
     const { n: monsterName, e: monsterEmoji } = monster;
 
     enemy = createEnemyState(monster, isBoss);
@@ -1717,15 +2266,21 @@ export const Game = (() => {
   }
 
   function createEnemyState(monster, isBoss) {
-    const combatStats = getEnemyCombatStats(level, isBoss);
-    const monsterClass = MONSTER_CLASSES[monster.n] || 'Bestia';
+    const stageBoss = getStageBossByName(monster.n);
+    const bossDefinition = stageBoss
+      || (level === 100 && monster.n === 'Tarrasque' ? TARRASQUE_BOSS : null);
+    const combatStats = scaleStageBossStats(stageBoss, getEnemyCombatStats(level, isBoss));
+    const monsterClass = stageBoss?.cl || MONSTER_CLASSES[monster.n] || 'Bestia';
     return {
       n: monster.n,
       e: monster.e,
       u: monster.u,
       b: isBoss,
       cl: monsterClass,
-      affinities: getMonsterAffinities(monster.n, monsterClass),
+      affinities: {
+        ...getMonsterAffinities(monster.n, monsterClass),
+        ...(stageBoss?.stats.affinities || {}),
+      },
       mx: combatStats.mx,
       hp: combatStats.mx,
       attack: combatStats.attack,
@@ -1733,17 +2288,21 @@ export const Game = (() => {
       damageEvents: 0,
       overkillDamage: 0,
       phaseTwo: false,
+      ...(isBoss && bossDefinition ? { bossAttackSet: selectStageBossAttackSet(bossDefinition) } : {}),
       defeatRecorded: false,
     };
   }
 
   function renderEnemy() {
     const { n: monsterName, e: monsterEmoji, b: isBoss } = enemy;
+    const stageBoss = getStageBossByName(monsterName);
     const enemyImage = getElementById('eimg');
     const isFinalBoss = level === 100 && monsterName === 'Tarrasque';
     const imageSource = isFinalBoss
-      ? `./sprites/monsters/tarrasque-phase-${enemy.phaseTwo ? 2 : 1}.png`
-      : MONSTER_SPRITES[monsterName] || (enemy.u ? MONSTER_SPRITE_BASE_URL + enemy.u : '');
+      ? `./sprites/monsters/bosses/BossRound100Phase${enemy.phaseTwo ? 2 : 1}.png`
+      : getStageBossSprite(stageBoss, enemy.phaseTwo)
+        || MONSTER_SPRITES[monsterName]
+        || (enemy.u ? MONSTER_SPRITE_BASE_URL + enemy.u : '');
     const enemyEmoji = getElementById('eemo');
     enemyEmoji.textContent = '';
     enemyImage.style.display = '';
@@ -1758,8 +2317,17 @@ export const Game = (() => {
     const enemyElement = getElementById('en');
     enemyElement.classList.toggle('boss', isBoss);
     enemyElement.classList.toggle('final-boss', isFinalBoss);
-    enemyElement.classList.toggle('phase-two', isFinalBoss && enemy.phaseTwo);
-    document.querySelector('.scene').classList.toggle('has-final-boss', isFinalBoss);
+    enemyElement.classList.toggle('stage-boss', Boolean(stageBoss));
+    enemyElement.classList.toggle('phase-two', Boolean(enemy.phaseTwo && (isFinalBoss || stageBoss?.phaseTwo)));
+    enemyElement.dataset.bossId = stageBoss?.id || '';
+    const scene = document.querySelector('.scene');
+    scene.classList.toggle('has-final-boss', isFinalBoss);
+    scene.classList.toggle('has-stage-boss', Boolean(stageBoss));
+    scene.classList.toggle('boss-theme-sacristan', stageBoss?.id === 'sacristan');
+    scene.classList.toggle('boss-theme-oraculo', stageBoss?.id === 'oraculo');
+    scene.classList.toggle('boss-theme-frost', stageBoss?.theme === 'frost');
+    scene.classList.toggle('boss-theme-ember', stageBoss?.theme === 'ember');
+    scene.classList.toggle('boss-theme-vigil', stageBoss?.theme === 'vigil');
     getElementById('c').classList.toggle('has-final-boss', isFinalBoss);
     const secondEnemyElement = getElementById('en2');
     const secondEnemyImage = getElementById('eimg2');
@@ -1884,6 +2452,27 @@ export const Game = (() => {
     };
   }
 
+  function applyBossAttackEffect(attack, damageResult) {
+    if (!attack || damageResult.recipient !== 'player' || damageResult.damage <= 0) return '';
+    const messages = [];
+    if (attack.manaDrain) {
+      const drainedMana = Math.min(mp, attack.manaDrain);
+      mp -= drainedMana;
+      if (drainedMana) messages.push(`pierdes ${drainedMana} MP`);
+    }
+    if (attack.status) {
+      addStatusEffect(playerStatuses, {
+        ...attack.status,
+        sourceSkill: enemy.n,
+        damageTypes: [],
+        attackType: 'mag',
+        deferFirstTick: true,
+      });
+      messages.push(`sufres ${attack.status.label.toLowerCase()}`);
+    }
+    return messages.length ? `El ataque te alcanza: ${messages.join(' y ')}.` : '';
+  }
+
   function getIncomingDamageMessage(result) {
     if (result.recipient === 'invulnerable') return `${getCharacterName()} no recibe daño gracias al Bastión del Señor.`;
     const witchBarrierMessage = result.witchBarrierAbsorbed
@@ -1923,7 +2512,7 @@ export const Game = (() => {
     { tickDurations = true, render = true } = {},
   ) {
     for (const effect of [...statuses]) {
-      if (effect.damage && effect.turns > 0) {
+      if (shouldTickStatusDamage(effect)) {
         const damageResult = applyDamage(effect.damage, effect);
         const damageDealt = typeof damageResult === 'number' ? damageResult : damageResult.damage;
         if (render) renderInterface();
@@ -1985,6 +2574,7 @@ export const Game = (() => {
 
     const skillActions = activeSkills.map(skill => {
       const manaCost = skill.allManaCost ? mp : skill.book && frenzyTurns > 0 ? 0 : skill.c;
+      const ammoCost = skill.ammoCost || 0;
       const rewriteBlocked = skill.rewrite && (companion || enemy.b || additionalEnemy);
       const isSupportSkill = Boolean(
         skill.baraja || skill.barrier || skill.heal || skill.critNext || skill.luckNext
@@ -1994,11 +2584,12 @@ export const Game = (() => {
         t: `<span class="ic">${createSkillIconMarkup(skill)}</span>${skill.n}`,
         s: rewriteBlocked
           ? `${skill.dt} · ${companion ? 'Aliado activo' : enemy.b ? 'Jefe inmune' : 'Combate doble'}`
-          : `${skill.dt} · MP ${manaCost}`,
+          : `${skill.isShot ? 'Disparo · ' : ''}${skill.dt} · ${ammoCost ? `Balas ${ammoCost} · ` : ''}MP ${manaCost}`,
         rarity: skill.rarity,
         sabotageKind: 'skill',
         sabotageId: skill.n,
-        d: mp < manaCost || (skill.allManaCost && mp === 0) || rewriteBlocked,
+        d: mp < manaCost || (skill.allManaCost && mp === 0)
+          || (ammoCost > 0 && shooterAmmo < ammoCost) || rewriteBlocked,
         f: () => castSkill(skill),
         h: () => {
           if (isSupportSkill) {
@@ -2007,7 +2598,8 @@ export const Game = (() => {
           }
           const multiplier = getSkillAffinityMultiplier(skill);
           const skillAttackPower = getSkillAttackPower(skill);
-          const baseDamage = skill.directMultiplier ? skill.directMultiplier * getPhysicalAttack() : skill.p * skillAttackPower / 10;
+          const baseDamage = (skill.directMultiplier ? skill.directMultiplier * getPhysicalAttack() : skill.p * skillAttackPower / 10)
+            * getShotDamageMultiplier(skill);
           const progressionMultiplier = getSkillProgressionMultiplier(skill);
           const minimumDamage = Math.max(1, Math.round(baseDamage * progressionMultiplier * .85 * multiplier));
           const maximumDamage = Math.max(1, Math.round(baseDamage * progressionMultiplier * 1.15 * multiplier));
@@ -2026,6 +2618,11 @@ export const Game = (() => {
   getElementById('bagb').onclick = openInventoryModal;
 
   function openInventoryModal() {
+    if (!inventoryUiInitialized) {
+      initInventoryUI(getElementById('inventory-modal'));
+      inventoryUiInitialized = true;
+    }
+    setInventoryTab('items');
     renderInventory();
     const modal = getElementById('inventory-modal');
     modal.hidden = false;
@@ -2068,12 +2665,15 @@ export const Game = (() => {
     portrait.src = currentCharacter === 'vanitas'
       ? './sprites/bardicon.jpeg'
       : currentCharacter === 'jeanne' ? './sprites/witchicon.jpeg'
-        : currentCharacter === 'varek' ? './sprites/gamblericon.jpeg' : './sprites/knighticon.jpeg';
+        : currentCharacter === 'varek' ? './sprites/gamblericon.jpeg'
+          : currentCharacter === 'shooter' ? './sprites/shootericon.jpg' : './sprites/knighticon.jpeg';
     portrait.alt = `${getCharacterName()}, retrato de inventario`;
     getElementById('inventory-portrait').replaceChildren(portrait);
     getElementById('inventory-character').textContent = getCharacterName();
     getElementById('inventory-hp').textContent = `${Math.max(0, hp)}/${getMaxHealth()}`;
     getElementById('inventory-mp').textContent = `${mp}/${getMaxMana()}`;
+    setInventoryGauge('inventory-hp', hp, getMaxHealth());
+    setInventoryGauge('inventory-mp', mp, getMaxMana());
     getElementById('inventory-physical-attack').textContent = String(getPhysicalAttack());
     getElementById('inventory-magic-attack').textContent = String(getMagicAttack());
     getElementById('inventory-defense').textContent = String(getDefense());
@@ -2081,12 +2681,14 @@ export const Game = (() => {
     getElementById('inventory-extra-label').textContent = currentCharacter === 'solaris'
       ? 'Nº de parries'
       : currentCharacter === 'jeanne' ? 'Regen. de maná'
-        : currentCharacter === 'varek' ? 'Daño de sangrado' : 'Libro de Vanitas';
+        : currentCharacter === 'varek' ? 'Daño de sangrado'
+          : currentCharacter === 'shooter' ? 'Puntería de disparo' : 'Libro de Vanitas';
     getElementById('inventory-extra').textContent = currentCharacter === 'vanitas'
       ? `+${bonuses.bookPower}%`
       : currentCharacter === 'jeanne' ? `+${getJeanneManaRegen()} MP/t`
         : currentCharacter === 'varek' ? `${varekPath === 'baskerville' ? varekPathRank * 10 : 0}%`
-          : String(1 + Math.floor(level / 5));
+          : currentCharacter === 'shooter' ? `+${getShooterAimBonusPercent()}%`
+            : String(1 + Math.floor(level / 5));
     getElementById('inventory-path').textContent = activePath;
 
     let availableItems = INVENTORY_ITEMS.filter(isAvailableToCurrentCharacter);
@@ -2096,50 +2698,203 @@ export const Game = (() => {
       const shift = bossTurnCount % availableItems.length || 1;
       availableItems = [...availableItems.slice(shift), ...availableItems.slice(0, shift)];
     }
-    const itemCards = Array.from({ length: 12 }, (_, slotIndex) => {
+    hideTip();
+    inventoryItemIndex = new Map(availableItems.map(item => [item.id, item]));
+    if (!inventoryItemIndex.has(inventorySelectedItem)) inventorySelectedItem = null;
+
+    const itemCards = Array.from({ length: 20 }, (_, slotIndex) => {
       const item = availableItems[slotIndex];
       if (!item) {
         const emptySlot = document.createElement('div');
-        emptySlot.className = 'inventory-item inventory-item--empty';
+        emptySlot.className = 'slot slot--empty';
         emptySlot.setAttribute('aria-hidden', 'true');
         return emptySlot;
       }
 
       const count = bag[item.id] || 0;
-      const card = document.createElement('article');
-      card.className = 'inventory-item';
-      card.title = item.description;
-      card.setAttribute('aria-label', `${item.name} ×${count}: ${item.description}`);
-
-      const heading = document.createElement('strong');
-      heading.textContent = `${item.name} ×${count}`;
-      const useButton = document.createElement('button');
-      useButton.type = 'button';
-      useButton.textContent = item.category === 'passive'
-        ? 'Activa al caer'
-        : item.category === 'upgrade' ? 'Aplicar mejora' : 'Usar';
-      useButton.setAttribute('aria-label', `${useButton.textContent}: ${item.name}`);
+      const grade = ITEM_GRADES[item.id] || 'common';
       const sabotaged = isCounterBuildActionJammed('item', item.id);
-      useButton.disabled = !sabotaged && (count <= 0
-        || item.category === 'passive'
-        || (item.id === 'bookInk' && currentCharacter !== 'vanitas'));
-      if (sabotaged) {
-        useButton.classList.add('is-sabotaged');
-        useButton.setAttribute('aria-label', `${item.name}: botón infectado; límpialo para gastar un turno.`);
-      }
-      useButton.addEventListener('click', () => sabotaged
-        ? cleanSabotagedAction()
-        : useInventoryItem(item.id));
+      const selected = item.id === inventorySelectedItem;
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = `slot slot--item${count <= 0 ? ' is-spent' : ''}${selected ? ' is-selected' : ''}${sabotaged ? ' is-sabotaged' : ''}`;
+      cell.style.setProperty('--rc', RARITY_COLORS[grade]);
+      cell.dataset.itemId = item.id;
+      cell.setAttribute('aria-pressed', String(selected));
+      cell.setAttribute('aria-label', sabotaged
+        ? `${item.name}, cantidad ${count}: botón infectado; límpialo para gastar un turno.`
+        : `${item.name}, cantidad ${count}: ${getInventoryItemDescription(item)}`);
 
-      card.append(heading, useButton);
-      return card;
+      const iconUrl = getItemIconURL(item.id);
+      if (iconUrl) {
+        const icon = document.createElement('img');
+        icon.className = 'slot-icon';
+        icon.src = iconUrl;
+        icon.alt = '';
+        cell.append(icon);
+      } else {
+        const glyph = document.createElement('span');
+        glyph.className = 'slot-glyph';
+        glyph.textContent = item.name.charAt(0);
+        cell.append(glyph);
+      }
+      const badge = document.createElement('span');
+      badge.className = 'slot-count';
+      badge.textContent = String(count);
+      cell.append(badge);
+
+      setTip(cell, buildItemTip(item, count, grade, sabotaged));
+      cell.addEventListener('click', () => selectInventoryItem(item.id));
+      cell.addEventListener('dblclick', () => {
+        selectInventoryItem(item.id);
+        activateSelectedInventoryItem();
+      });
+      return cell;
     });
 
     getElementById('inventory-items').replaceChildren(...itemCards);
-    renderInventoryGrimoire();
+    renderInventorySelection();
+    renderInventorySkillTree();
   }
 
-  function renderInventoryGrimoire() {
+  function setInventoryGauge(outputId, value, max) {
+    const gauge = getElementById(outputId).closest('.gauge');
+    const percent = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
+    gauge.style.setProperty('--fill', `${percent}%`);
+  }
+
+  function getItemPreview(itemId) {
+    if (itemId === 'pot' || itemId === 'sup') {
+      const reduction = enemy?.counterBuild?.healingReduction || 0;
+      const maxHealth = getMaxHealth();
+      const current = Math.max(0, hp);
+      const amount = Math.round(maxHealth * getItemHealingRate(itemId) * (1 - reduction));
+      const restored = Math.min(Math.max(0, maxHealth - current), amount);
+      return {
+        tone: 'hp',
+        from: current,
+        to: current + restored,
+        max: maxHealth,
+        note: restored <= 0 ? 'La vida ya está al máximo.' : reduction > 0 ? 'El enemigo reduce la curación.' : '',
+      };
+    }
+    if (itemId === 'eter') {
+      const maxMana = getMaxMana();
+      const restored = Math.min(10, Math.max(0, maxMana - mp));
+      return {
+        tone: 'mp',
+        from: mp,
+        to: mp + restored,
+        max: maxMana,
+        note: restored <= 0 ? 'El maná ya está al máximo.' : '',
+      };
+    }
+    return null;
+  }
+
+  function buildItemTip(item, count, grade, sabotaged) {
+    const tip = {
+      id: `item:${item.id}`,
+      name: item.name,
+      color: RARITY_COLORS[grade],
+      grade: RARITY_LABELS[grade],
+      kind: getCategoryLabel(item.category),
+      body: getInventoryItemDescription(item),
+      lines: [['En mochila', `×${count}`]],
+      hint: sabotaged
+        ? 'Infectado: límpialo para gastar un turno.'
+        : item.category === 'passive'
+          ? 'Se activa sola cuando caes.'
+          : 'Clic: elegir · Doble clic: usar · [Z] ocultar',
+    };
+    const preview = getItemPreview(item.id);
+    if (preview) {
+      tip.secondTitle = 'Efecto en el héroe';
+      tip.effect = preview;
+      if ((item.id === 'pot' || item.id === 'sup') && enemy?.counterBuild?.mimicNextHealing) {
+        tip.effect.note = 'Cuidado: el frasco puede ser un Mimic.';
+      }
+    }
+    return tip;
+  }
+
+  function buildSkillTip(skill, hint) {
+    const rarity = skill.rarity && Object.hasOwn(RARITY_LABELS, skill.rarity) ? skill.rarity : 'common';
+    const kinds = {
+      fis: 'Habilidad física', mag: 'Habilidad mágica', blood: 'Habilidad de sangre',
+      mix: 'Habilidad mixta', sup: 'Habilidad de apoyo',
+    };
+    const table = [];
+    if (skill.p !== undefined) table.push(['Poder', String(skill.p)]);
+    if (skill.a !== undefined) table.push(['Precisión', `${skill.a}%`]);
+    if (skill.c !== undefined) table.push(['Coste', `${skill.c} MP`]);
+    if (skill.dt) table.push(['Daño', skill.dt]);
+    return {
+      id: `skill:${skill.id ?? skill.n}`,
+      name: skill.n,
+      color: RARITY_COLORS[rarity],
+      grade: RARITY_LABELS[rarity],
+      kind: skill.isShot ? 'Ataque de disparo' : kinds[skill.t] || 'Habilidad',
+      body: skill.d || '',
+      hint,
+      secondTitle: 'Rendimiento',
+      table,
+    };
+  }
+
+  function getInventoryUseState(item) {
+    const count = bag[item.id] || 0;
+    const sabotaged = isCounterBuildActionJammed('item', item.id);
+    return {
+      count,
+      sabotaged,
+      label: sabotaged ? 'Limpiar infección'
+        : item.id === 'ammoBox' ? 'Recargar'
+          : item.category === 'passive' ? 'Pasivo'
+          : item.category === 'upgrade' ? 'Aplicar mejora' : 'Usar',
+      disabled: !sabotaged && (count <= 0
+        || item.category === 'passive'
+        || (item.id === 'bookInk' && currentCharacter !== 'vanitas')
+        || (item.id === 'ammoBox' && shooterAmmo >= 6)),
+    };
+  }
+
+  function selectInventoryItem(itemId) {
+    inventorySelectedItem = itemId;
+    getElementById('inventory-items').querySelectorAll('.slot--item').forEach(cell => {
+      const selected = cell.dataset.itemId === itemId;
+      cell.classList.toggle('is-selected', selected);
+      cell.setAttribute('aria-pressed', String(selected));
+    });
+    renderInventorySelection();
+  }
+
+  function renderInventorySelection() {
+    const note = getElementById('inventory-selected');
+    const useButton = getElementById('inventory-use');
+    const item = inventoryItemIndex.get(inventorySelectedItem);
+    if (!item) {
+      note.textContent = 'Elige un objeto para ver qué hace.';
+      useButton.textContent = 'Usar';
+      useButton.disabled = true;
+      return;
+    }
+    const state = getInventoryUseState(item);
+    note.textContent = `${item.name} ×${state.count}. ${getInventoryItemDescription(item)}`;
+    useButton.textContent = state.label;
+    useButton.disabled = state.disabled;
+  }
+
+  async function activateSelectedInventoryItem() {
+    const item = inventoryItemIndex.get(inventorySelectedItem);
+    if (!item) return;
+    const state = getInventoryUseState(item);
+    if (state.disabled) return;
+    if (state.sabotaged) return cleanSabotagedAction();
+    return useInventoryItem(item.id);
+  }
+
+  function renderInventorySkillTree() {
     inventorySkillSlot = Math.max(0, Math.min(activeSkills.length - 1, inventorySkillSlot));
     const equippedSkills = document.getElementById('inventory-equipped');
     equippedSkills.replaceChildren(...activeSkills.map((skill, slotIndex) => {
@@ -2147,47 +2902,233 @@ export const Game = (() => {
       slotButton.type = 'button';
       slotButton.className = `equipped-skill${slotIndex === inventorySkillSlot ? ' is-selected' : ''}`;
       applySkillRarity(slotButton, skill);
+      const rarity = skill.rarity && Object.hasOwn(RARITY_COLORS, skill.rarity) ? skill.rarity : 'common';
+      slotButton.style.setProperty('--rc', RARITY_COLORS[rarity]);
       slotButton.setAttribute('aria-pressed', String(slotIndex === inventorySkillSlot));
       slotButton.innerHTML = `<span class="equipped-skill-slot">${slotIndex + 1}</span><span class="ic">${createSkillIconMarkup(skill)}</span><span class="equipped-skill-name"></span><small>MP ${skill.c}</small>`;
       slotButton.querySelector('.equipped-skill-name').textContent = skill.n;
+      setTip(slotButton, buildSkillTip(skill, `Espacio ${slotIndex + 1} · clic para cambiarla`));
       slotButton.addEventListener('click', () => {
         inventorySkillSlot = slotIndex;
-        renderInventoryGrimoire();
+        getElementById('inventory-grimoire-status').textContent = `Espacio ${slotIndex + 1} seleccionado. Elige una rama para cambiar la habilidad.`;
+        renderInventorySkillTree();
       });
       return slotButton;
     }));
 
-    const skillList = document.getElementById('inventory-skills');
+    const skillTree = document.getElementById('inventory-skills');
     const status = document.getElementById('inventory-grimoire-status');
-    const grimoireSkills = [...getCurrentBaseSkills(), ...unlockedSkills];
-    if (!grimoireSkills.length) {
-      const emptyMessage = document.createElement('p');
-      emptyMessage.className = 'grimoire-empty';
-      emptyMessage.textContent = 'Las habilidades aprendidas aparecerán aquí.';
-      skillList.replaceChildren(emptyMessage);
-      return;
+    if (!status.textContent) {
+      status.textContent = `Elige una habilidad para equiparla en el espacio ${inventorySkillSlot + 1}. Las ramas muestran las técnicas y sus evoluciones.`;
     }
 
-    skillList.replaceChildren(...grimoireSkills.map(skill => {
-      const skillButton = document.createElement('button');
-      skillButton.type = 'button';
-      skillButton.className = 'grimoire-skill';
-      applySkillRarity(skillButton, skill);
-      skillButton.title = skill.d;
-      skillButton.innerHTML = `<span class="ic">${createSkillIconMarkup(skill)}</span><span class="grimoire-skill-name"></span><small>MP ${skill.c}</small>`;
-      skillButton.querySelector('.grimoire-skill-name').textContent = skill.n;
-      skillButton.addEventListener('click', () => {
-        activeSkills[inventorySkillSlot] = { ...skill };
-        inventoryLoadoutChanged = true;
-        status.textContent = `${skill.n} equipado en espacio ${inventorySkillSlot + 1}.`;
-        renderInventoryGrimoire();
+    const tree = document.createElement('div');
+    tree.className = 'skill-tree';
+    const root = document.createElement('header');
+    root.className = 'skill-tree-root';
+    const rootTitle = document.createElement('strong');
+    rootTitle.textContent = `${getCharacterName()} · Nivel ${level}`;
+    const rootSubtitle = document.createElement('span');
+    rootSubtitle.textContent = 'Árbol de habilidades';
+    root.append(rootTitle, rootSubtitle);
+    tree.append(root);
+
+    const starterHeading = document.createElement('h4');
+    starterHeading.className = 'skill-tree-heading';
+    starterHeading.textContent = 'Técnicas iniciales · evolución por nivel';
+    tree.append(starterHeading);
+
+    const starterBranches = document.createElement('div');
+    starterBranches.className = 'skill-tree-branches skill-tree-branches--starter';
+    const starterLines = getStarterSkillLines();
+    const starterDefinitions = getStarterSkillDefinitions();
+    const currentTier = getSkillTier();
+    const starterTierLevel = tier => currentCharacter === 'varek'
+      ? tier === 0 ? 1 : tier * 10
+      : [1, 10, 25, 45][tier];
+
+    starterLines.forEach((line, lineIndex) => {
+      const branch = document.createElement('section');
+      branch.className = 'skill-tree-branch';
+      const branchTitle = document.createElement('h5');
+      branchTitle.textContent = `${lineIndex + 1}. ${starterDefinitions[lineIndex].n}`;
+      branch.append(branchTitle);
+
+      const path = document.createElement('ol');
+      path.className = 'skill-tree-path';
+      line.forEach((definition, tier) => {
+        const skill = {
+          ...definition,
+          line: lineIndex,
+          tier,
+          dt: starterDefinitions[lineIndex].dt,
+        };
+        const acquired = tier <= currentTier;
+        const current = tier === currentTier;
+        const equipped = activeSkills.some(active => active.line === lineIndex && active.tier === tier);
+        const nodeItem = document.createElement('li');
+        nodeItem.className = `skill-tree-item${acquired ? ' is-acquired' : ''}${current ? ' is-current' : ''}`;
+        const node = document.createElement('button');
+        node.type = 'button';
+        node.className = `skill-tree-node${equipped ? ' is-equipped' : ''}`;
+        applySkillRarity(node, skill);
+        const rarity = skill.rarity && Object.hasOwn(RARITY_COLORS, skill.rarity) ? skill.rarity : 'common';
+        node.style.setProperty('--rc', RARITY_COLORS[rarity]);
+        node.disabled = !current;
+        node.setAttribute('aria-pressed', String(equipped));
+        node.setAttribute('aria-label', `${skill.n}, rango ${tier + 1}, disponible desde el nivel ${starterTierLevel(tier)}${current ? ', disponible para equipar' : acquired ? ', evolución anterior' : ', bloqueada'}`);
+        const icon = document.createElement('span');
+        icon.className = 'ic';
+        icon.innerHTML = createSkillIconMarkup(skill);
+        const name = document.createElement('strong');
+        name.textContent = skill.n;
+        const levelLabel = document.createElement('small');
+        levelLabel.textContent = `Nv. ${starterTierLevel(tier)}`;
+        node.append(icon, name, levelLabel);
+        setTip(node, buildSkillTip(skill, current
+          ? `Clic: equipar en el espacio ${inventorySkillSlot + 1}`
+          : acquired ? 'Evolución anterior' : `Se desbloquea en el nivel ${starterTierLevel(tier)}`));
+        if (current) {
+          node.addEventListener('click', () => equipTreeSkill(skill, status));
+        }
+        nodeItem.append(node);
+        path.append(nodeItem);
       });
-      return skillButton;
-    }));
+      branch.append(path);
+      starterBranches.append(branch);
+    });
+    tree.append(starterBranches);
+
+    const learnedSkills = new Map();
+    [...unlockedSkills, ...activeSkills.filter(skill => skill.id && !skill.starter)].forEach(skill => {
+      const existing = learnedSkills.get(skill.id);
+      if (!existing || (skill.evolutionStage || 0) > (existing.evolutionStage || 0)) {
+        learnedSkills.set(skill.id, skill);
+      }
+    });
+    const learned = [...learnedSkills.values()];
+    const learnedHeading = document.createElement('h4');
+    learnedHeading.className = 'skill-tree-heading';
+    learnedHeading.textContent = 'Habilidades aprendidas';
+    tree.append(learnedHeading);
+
+    const branchLabels = {
+      fis: 'Técnicas físicas',
+      mag: 'Técnicas mágicas',
+      blood: 'Técnicas de sangre',
+      mix: 'Técnicas mixtas',
+      sup: 'Técnicas de apoyo',
+      book: 'Técnicas del Libro',
+    };
+    const routeLabels = {
+      crusader: 'Cruzado',
+      warden: 'Custodio',
+      tower: 'Torre',
+      star: 'Estrella',
+      ludopata: 'Ludópata',
+      baskerville: 'Baskerville',
+    };
+    const branches = new Map();
+    learned
+      .sort((first, second) => (first.minLevel || 1) - (second.minLevel || 1) || first.n.localeCompare(second.n, 'es'))
+      .forEach(skill => {
+        const key = skill.route ? `route:${skill.route}` : `type:${skill.t}`;
+        if (!branches.has(key)) {
+          branches.set(key, {
+            label: skill.route ? `Ruta: ${routeLabels[skill.route] || skill.route}` : branchLabels[skill.t] || 'Otras técnicas',
+            skills: [],
+          });
+        }
+        branches.get(key).skills.push(skill);
+      });
+
+    const learnedBranches = document.createElement('div');
+    learnedBranches.className = 'skill-tree-branches skill-tree-branches--learned';
+    branches.forEach(({ label, skills }) => {
+      const branch = document.createElement('section');
+      branch.className = 'skill-tree-branch';
+      const branchTitle = document.createElement('h5');
+      branchTitle.textContent = label;
+      branch.append(branchTitle);
+      const path = document.createElement('ol');
+      path.className = 'skill-tree-path';
+
+      skills.forEach(skill => {
+        const equipped = activeSkills.some(active => active.id === skill.id);
+        const nodeItem = document.createElement('li');
+        nodeItem.className = `skill-tree-item is-acquired${equipped ? ' is-equipped' : ''}`;
+        const node = document.createElement('button');
+        node.type = 'button';
+        node.className = 'skill-tree-node';
+        applySkillRarity(node, skill);
+        const rarity = skill.rarity && Object.hasOwn(RARITY_COLORS, skill.rarity) ? skill.rarity : 'common';
+        node.style.setProperty('--rc', RARITY_COLORS[rarity]);
+        node.setAttribute('aria-pressed', String(equipped));
+        node.setAttribute('aria-label', `${skill.n}, nivel ${skill.minLevel || 1}${equipped ? ', equipada' : ''}`);
+        const icon = document.createElement('span');
+        icon.className = 'ic';
+        icon.innerHTML = createSkillIconMarkup(skill);
+        const name = document.createElement('strong');
+        name.textContent = skill.n;
+        const levelLabel = document.createElement('small');
+        levelLabel.textContent = `Nv. ${skill.minLevel || 1} · MP ${skill.c}`;
+        node.append(icon, name, levelLabel);
+        setTip(node, buildSkillTip(skill, `Clic: equipar en el espacio ${inventorySkillSlot + 1} · [Z] ocultar`));
+        node.addEventListener('click', () => equipTreeSkill(skill, status));
+        nodeItem.append(node);
+
+        if (currentCharacter === 'jeanne' && skill.evolves) {
+          const baseSkill = JEANNE_SKILLS.find(candidate => candidate.id === skill.id);
+          const suffixes = JEANNE_EVOLUTION_SUFFIXES[baseSkill?.dt] || [];
+          if (baseSkill && suffixes.length) {
+            const stage = Math.min(suffixes.length, skill.evolutionStage || 0);
+            const evolutionTrack = document.createElement('ol');
+            evolutionTrack.className = 'skill-evolution-track';
+            const stages = [baseSkill.n, ...suffixes.map(suffix => `${baseSkill.n}: ${suffix}`)];
+            stages.forEach((name, stageIndex) => {
+              const stageNode = document.createElement('li');
+              stageNode.className = `skill-evolution-node${stageIndex <= stage ? ' is-acquired' : ''}${stageIndex === stage ? ' is-current' : ''}`;
+              stageNode.textContent = stageIndex === 0 ? 'Base' : `E${stageIndex}`;
+              stageNode.title = stageIndex === 0
+                ? `${name} · habilidad aprendida`
+                : `${name} · nivel ${JEANNE_EVOLUTION_LEVELS[stageIndex - 1]}`;
+              stageNode.setAttribute('aria-label', stageNode.title);
+              evolutionTrack.append(stageNode);
+            });
+            nodeItem.append(evolutionTrack);
+          }
+        }
+        path.append(nodeItem);
+      });
+
+      branch.append(path);
+      learnedBranches.append(branch);
+    });
+
+    if (!learned.length) {
+      const empty = document.createElement('p');
+      empty.className = 'skill-tree-empty';
+      empty.textContent = 'Aún no has aprendido técnicas del grimorio. Los pergaminos añadirán habilidades a estas ramas.';
+      learnedBranches.append(empty);
+    }
+    tree.append(learnedBranches);
+    hideTip();
+    skillTree.replaceChildren(tree);
+  }
+
+  function equipTreeSkill(skill, status) {
+    activeSkills[inventorySkillSlot] = { ...skill };
+    inventoryLoadoutChanged = true;
+    status.textContent = `${skill.n} equipado en espacio ${inventorySkillSlot + 1}.`;
+    renderInventorySkillTree();
   }
 
   async function useInventoryItem(itemId) {
     if (!bag[itemId] || !canReceiveInventoryItem(itemId)) return;
+    await partyActionListener?.({
+      kind: 'item',
+      name: inventoryItemIndex.get(itemId)?.name || itemId,
+    });
     if (itemId === 'scrolls') {
       closeInventoryModal();
       await openScroll();
@@ -2198,10 +3139,6 @@ export const Game = (() => {
     let itemMessage = '';
 
     if (itemId === 'pot' || itemId === 'sup') {
-      const baseHealing = itemId === 'pot' ? .35 : .7;
-      const blessingBonus = currentCharacter === 'vanitas' && vanitasPath === 'blessing'
-        ? vanitasPathRank * .1
-        : 0;
       recordPlayerRecovery(true);
       if (enemy.counterBuild?.mimicNextHealing) {
         enemy.counterBuild.mimicNextHealing = false;
@@ -2210,9 +3147,12 @@ export const Game = (() => {
         const bite = applyIncomingDamage(biteDamage, false);
         itemMessage = `¡El frasco era un Mimic! Te muerde por ${bite.damage || 0} PV.`;
       } else {
-        const healed = restoreHealth(getMaxHealth() * Math.min(1, baseHealing + blessingBonus));
+        const healed = restoreHealth(getMaxHealth() * getItemHealingRate(itemId));
         itemMessage = `Recuperas ${healed} puntos de vida.`;
       }
+    } else if (itemId === 'ammoBox') {
+      shooterAmmo = 6;
+      itemMessage = 'Recargas el tambor: 6 balas listas.';
     } else if (itemId === 'eter') {
       const restoredMana = Math.min(10, getMaxMana() - mp);
       mp += restoredMana;
@@ -2265,14 +3205,19 @@ export const Game = (() => {
         return lose();
       }
     }
+    if (itemId === 'ammoBox' && hp > 0) await enemyTurn();
   }
 
+  getElementById('inventory-use').addEventListener('click', activateSelectedInventoryItem);
   getElementById('inventory-close').addEventListener('click', closeInventoryModal);
   getElementById('inventory-modal').addEventListener('click', event => {
     if (event.target === event.currentTarget) closeInventoryModal();
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !getElementById('inventory-modal').hidden) closeInventoryModal();
+    if (!getElementById('inventory-modal').hidden
+      && (event.key === 'Escape' || event.code === getDialogueSettings().keys.inventory)) {
+      closeInventoryModal();
+    }
   });
 
   function scrollSkillPool() {
@@ -2370,7 +3315,13 @@ export const Game = (() => {
       const healing = Math.round((value * 2 + (level >= 25 ? level : 0)) * (1 + (skill.cardHealBonus || 0)));
       recordPlayerRecovery();
       const restoredHealth = restoreHealth(healing);
-      resultMessage += `restaura ${restoredHealth} PV.`;
+      if (party) {
+        const sharedHealing = Math.round(healing * (1 - (enemy.counterBuild?.healingReduction || 0)));
+        shareVarekCardEffect({ type: 'heal', amount: sharedHealing });
+        resultMessage += `restaura ${restoredHealth} PV y comparte la curación con el equipo.`;
+      } else {
+        resultMessage += `restaura ${restoredHealth} PV.`;
+      }
     } else if (suit === 3) {
       RunTracker.recordBuffTurn();
       const reduction = Math.min(100, value * 5 + (skill.cardShieldBonus || 0));
@@ -2380,9 +3331,12 @@ export const Game = (() => {
       barrier.reduction = reduction;
       barrier.label = `Escudo ${reduction}%`;
       const stolen = stealPlayerBuff(Math.max(1, Math.round(reduction / 5)));
+      if (!stolen && party) shareVarekCardEffect({ type: 'barrier', reduction });
       resultMessage += stolen
         ? `intenta un escudo, pero el Jefe lo invierte y absorbe su poder.`
-        : `prepara un escudo que reduce el próximo golpe un ${reduction}%.`;
+        : party
+          ? `prepara un escudo que reduce el próximo golpe un ${reduction}% para todo el equipo.`
+          : `prepara un escudo que reduce el próximo golpe un ${reduction}%.`;
     } else {
       const bonus = Math.floor(value / 2) + (skill.cardAttackBonus || 0);
       RunTracker.recordBuffTurn();
@@ -2392,13 +3346,16 @@ export const Game = (() => {
         id: 'roulette-attack', label: `Ataque +${bonus}`, bonus, turns: 2, deferFirstTick: true,
       });
       const stolen = stealPlayerBuff(bonus);
+      if (!stolen && party) shareVarekCardEffect({ type: 'attack', bonus });
       resultMessage += stolen
         ? `intenta aumentar su ataque, pero el Jefe le roba el poder y lo vuelve una maldición.`
-        : `aumenta el ataque físico de Varek en ${bonus} durante sus próximos 2 turnos.`;
+        : party
+          ? `aumenta el ataque físico de Varek en ${bonus} durante sus próximos 2 turnos y comparte la mejora con el equipo.`
+          : `aumenta el ataque físico de Varek en ${bonus} durante sus próximos 2 turnos.`;
     }
 
     renderInterface();
-    await typeMessage(resultMessage);
+    await typeMessage(resultMessage, 700, false, false, { fast: enemy.hp <= 0 });
     if (enemy.hp <= 0) {
       await finishPlayerTurn();
       await win();
@@ -2407,6 +3364,17 @@ export const Game = (() => {
 
   async function castSkill(skill) {
     lockCombatControls();
+    const ammoCost = skill.ammoCost || 0;
+    if (ammoCost > shooterAmmo) {
+      renderInterface();
+      showCombatActions();
+      setCombatMessage('No quedan balas suficientes: recarga el tambor desde la mochila.');
+      return;
+    }
+    if (ammoCost > 0) {
+      shooterAmmo -= ammoCost;
+      renderInterface();
+    }
     const setupSkill = Boolean(
       skill.barrier || skill.invulnerable || skill.critNext || skill.luckNext || skill.form,
     );
@@ -2418,6 +3386,7 @@ export const Game = (() => {
     const manaCost = skill.allManaCost ? mp : skill.book && frenzyTurns > 0 ? 0 : skill.c;
     mp -= manaCost;
     renderInterface();
+    await partyActionListener?.({ kind: 'skill', name: skill.n });
     const playerName = getCharacterName();
     await typeMessage(`¡${playerName} usó ${skill.n}!`, 250);
     playAnimation(getElementById('kw'), 'lunge');
@@ -2535,7 +3504,7 @@ export const Game = (() => {
     } else {
       const criticalChance = Math.min(
         1,
-        getCriticalChancePercent() / 100 + (skill.cbonus || 0) / 100 + (frenzyTurns > 0 ? .5 : 0) + nextAttackCritBonus,
+        getSkillCriticalChancePercent(skill) / 100 + (skill.cbonus || 0) / 100 + (frenzyTurns > 0 ? .5 : 0) + nextAttackCritBonus,
       );
       const isCritical = gamblerLuck ? gamblerLuck.success : Math.random() < criticalChance;
       const affinity = getSkillAffinityMultiplier(skill);
@@ -2544,12 +3513,15 @@ export const Game = (() => {
       const skillAttackPower = getSkillAttackPower(skill);
       const characterDamageMultiplier = skillAttackPower / 10;
       const progressionMultiplier = getSkillProgressionMultiplier(skill);
-      const baseDamage = skill.directMultiplier
+      const baseDamage = (skill.directMultiplier
         ? skill.directMultiplier * getPhysicalAttack()
-        : skill.p * skillAttackPower / 10;
+        : skill.p * skillAttackPower / 10) * getShotDamageMultiplier(skill);
+      const criticalMultiplier = isCritical
+        ? 1.8 * getShotDamageMultiplier(skill)
+        : 1;
       const rawDamage = Math.max(
         1,
-        Math.round(baseDamage * progressionMultiplier * (.85 + Math.random() * .3) * (isCritical ? 1.8 : 1) * affinity * classDamageMultiplier * bookDamageMultiplier),
+        Math.round(baseDamage * progressionMultiplier * (.85 + Math.random() * .3) * criticalMultiplier * affinity * classDamageMultiplier * bookDamageMultiplier),
       );
 
       const damageResult = dealEnemyDamage(rawDamage, {
@@ -2569,7 +3541,7 @@ export const Game = (() => {
       const hitMessage = damageResult.corruptedHeal
         ? `¡La paradoja invierte el crítico! ${enemy.n} recupera ${damageResult.corruptedHeal} PV.`
         : `${criticalPrefix}${enemy.n} recibió ${damage} de daño (${damageTypes} x${affinity.toFixed(2)} · ${getAffinityLabel(affinity)}).${reflectionMessage}`;
-      await typeMessage(hitMessage, 700, Boolean(damageResult.corruptedHeal));
+      await typeMessage(hitMessage, 700, Boolean(damageResult.corruptedHeal), false, { fast: enemy.hp <= 0 });
 
       if (skill.healAfterHit) {
         const healing = restoreHealth(Math.round(getMaxHealth() * skill.healAfterHit));
@@ -2890,11 +3862,23 @@ export const Game = (() => {
     }
 
     const enemyIsStunned = stun || findStatusEffect(enemy.statuses, 'stun');
+    const enemyIsAsleep = findStatusEffect(enemy.statuses, 'sleep');
+    const stageBoss = getStageBossByName(enemy.n);
+    const bossDefinition = stageBoss
+      || (level === 100 && enemy.n === 'Tarrasque' ? TARRASQUE_BOSS : null);
+    const selectedAttackIds = enemy.bossAttackSet?.[enemy.phaseTwo ? 'phaseTwo' : 'phaseOne'];
+    const bossAttack = !enemyIsStunned && !enemyIsAsleep
+      ? getStageBossAttack(bossDefinition, bossTurnCount, enemy.phaseTwo, selectedAttackIds)
+      : null;
+    if (bossAttack) {
+      await typeBossMessage(localizeStageBossText(bossAttack.line, getDialogueSettings().language), 500);
+      await playBossAttackSprite(bossAttack);
+    }
     if (enemyIsStunned) {
       stun = 0;
       removeStatusEffect(enemy.statuses, 'stun');
       await typeMessage(`${enemy.n} está aturdido y no puede actuar.`);
-    } else if (findStatusEffect(enemy.statuses, 'sleep')) {
+    } else if (enemyIsAsleep) {
       await typeMessage(`${enemy.n} está dormido y no puede actuar.`);
     } else if (enemy.b && enemy.counterBuild?.mirrorSkills.length && bossTurnCount % 2 === 1) {
       const counterBuild = enemy.counterBuild;
@@ -2908,13 +3892,17 @@ export const Game = (() => {
       await typeBossMessage(
         `¡${skill.corruptedName} (${skill.type || counterBuild.mirrorElement || 'Vacío'})! Drena ${mirrorAttack.manaBurn} MP y te hiere por ${result.damage || 0} PV.`,
       );
-    } else if (currentCharacter === 'vanitas' || currentCharacter === 'jeanne' || currentCharacter === 'varek') {
-      await typeMessage(`${enemy.n} se lanza contra ${getCharacterName()}.`);
-      const incomingDamage = calculateIncomingDamage(1);
+    } else if (!hasParryMechanic(currentCharacter)) {
+      if (!bossAttack) await typeMessage(`${enemy.n} se lanza contra ${getCharacterName()}.`);
+      const incomingDamage = Math.max(1, Math.round(
+        calculateIncomingDamage(1) * (bossAttack?.damageMultiplier || 1),
+      ));
       const damageResult = applyIncomingDamage(incomingDamage);
+      const bossEffectMessage = applyBossAttackEffect(bossAttack, damageResult);
       playAnimation(getElementById('kw'), 'shake');
       setCombatMessage(`${frenzyTurns ? 'Frenesí: ' : ''}${getIncomingDamageMessage(damageResult)}`);
       renderInterface();
+      if (bossEffectMessage) await typeBossMessage(bossEffectMessage, 350);
       if (damageResult.recipient === 'companion') {
         await typeMessage(getIncomingDamageMessage(damageResult));
       }
@@ -2929,10 +3917,11 @@ export const Game = (() => {
         }
       }
     } else {
-      const requiredParries = parriesRequired(level, enemy.b);
+      const requiredParries = bossAttack?.parries ?? parriesRequired(level, enemy.b);
       const parryWindowMs = Math.max(560, 900 - level * 3);
       lastParrySector = -1;
-      await typeMessage('¡' + enemy.n + ' se prepara!\nPulsa, toca o usa Intro/Espacio para hacer parry.', 200);
+      await typeMessage(`${bossAttack ? `¡${enemy.n} prepara su golpe!` : `¡${enemy.n} se prepara!`}\nPulsa, toca o usa ${getKeyLabel(getDialogueSettings().keys.parry)} para hacer parry.`, 200);
+      let bossAttackEffectApplied = false;
 
       for (let parryIndex = 0; parryIndex < requiredParries; parryIndex++) {
         parryHandler = null; // Descarta entradas atrasadas del parry anterior.
@@ -2941,8 +3930,11 @@ export const Game = (() => {
         await waitForDelay(250);
 
         const outcome = await parryHit(parryWindowMs);
-        const incomingDamage = calculateIncomingDamage(requiredParries);
+        const incomingDamage = Math.max(1, Math.round(
+          calculateIncomingDamage(requiredParries) * (bossAttack?.damageMultiplier || 1),
+        ));
         let companionDamageMessage = null;
+        let bossEffectMessage = '';
 
         if (outcome === 'perfect') {
           const reflectedDamage = Math.round(incomingDamage * .1);
@@ -2960,6 +3952,10 @@ export const Game = (() => {
             skill: 'Parry exitoso',
           }).damage;
           const damageResult = applyIncomingDamage(Math.ceil(incomingDamage / 2));
+          if (!bossAttackEffectApplied && damageResult.recipient === 'player' && damageResult.damage > 0) {
+            bossEffectMessage = applyBossAttackEffect(bossAttack, damageResult);
+            bossAttackEffectApplied = true;
+          }
           if (damageResult.recipient === 'companion') {
             companionDamageMessage = getIncomingDamageMessage(damageResult);
           }
@@ -2972,6 +3968,10 @@ export const Game = (() => {
           ));
         } else {
           const damageResult = applyIncomingDamage(incomingDamage);
+          if (!bossAttackEffectApplied && damageResult.recipient === 'player' && damageResult.damage > 0) {
+            bossEffectMessage = applyBossAttackEffect(bossAttack, damageResult);
+            bossAttackEffectApplied = true;
+          }
           if (damageResult.recipient === 'companion') {
             companionDamageMessage = getIncomingDamageMessage(damageResult);
           }
@@ -2980,6 +3980,7 @@ export const Game = (() => {
         }
 
         renderInterface();
+        if (bossEffectMessage) await typeBossMessage(bossEffectMessage, 350);
         if (companionDamageMessage) await typeMessage(companionDamageMessage);
         await waitForDelay(220);
         if (enemy.hp <= 0) {
@@ -3024,7 +4025,7 @@ export const Game = (() => {
     }
 
     renderInterface();
-    showCombatActions();
+    await advancePartyTurn();
   }
 
   function restoreJeanneMana() {
@@ -3039,14 +4040,41 @@ export const Game = (() => {
     if (!isBoss && Math.random() > .6) return null;
 
     const familyLoot = MONSTER_LOOT_TABLE[enemy.cl] || ['pot'];
-    const lootPool = familyLoot.filter(canReceiveInventoryItem);
+    const characters = party && isBoss
+      ? party.players.map(player => player.character)
+      : [currentCharacter];
+    const lootPool = familyLoot.filter(itemId => characters.every(character =>
+      isInventoryItemAvailableToCharacter(itemId, character),
+    ));
     const availableLoot = lootPool.length ? lootPool : ['pot'];
     const itemId = availableLoot[Math.floor(Math.random() * availableLoot.length)];
     const item = INVENTORY_ITEMS.find(inventoryItem => inventoryItem.id === itemId);
     if (!item) return null;
 
     bag[itemId] = (bag[itemId] || 0) + 1;
+    if (party && isBoss) applyBossLootToOtherPartyMembers(itemId);
     return item;
+  }
+
+  async function chooseCombatReward(shareWithParty) {
+    const rewards = chooseWeightedItems(
+      shareWithParty
+        ? REWARDS.filter(reward => !reward.character && reward.partyEffect)
+        : REWARDS.filter(isAvailableToCurrentCharacter),
+      3,
+    );
+    setCombatMessage(shareWithParty ? 'Elige una recompensa para todo el equipo.' : '¡Elige una recompensa!');
+    await new Promise(resolve => {
+      renderActionMenu(rewards.map(reward => ({
+        t: reward.name,
+        s: reward.description,
+        f: () => {
+          reward.apply();
+          if (shareWithParty) applyRewardToOtherPartyMembers(reward);
+          resolve();
+        },
+      })));
+    });
   }
 
   function recordEnemyDefeat(defeatedEnemy) {
@@ -3063,8 +4091,9 @@ export const Game = (() => {
   async function win() {
     lockCombatControls();
     const isFinalBoss = level === 100 && enemy.n === 'Tarrasque';
-    if (shouldStartFinalBossSecondPhase({
-      isFinalBoss,
+    const stageBoss = getStageBossByName(enemy.n);
+    if (shouldStartBossSecondPhase({
+      hasSecondPhase: isFinalBoss || Boolean(stageBoss?.phaseTwo),
       phaseTwo: enemy.phaseTwo,
       health: enemy.hp,
     })) {
@@ -3080,70 +4109,74 @@ export const Game = (() => {
         }
       }
       renderInterface();
-      showCombatActions();
+      await advancePartyTurn();
       return;
     }
 
     recordEnemyDefeat(enemy);
     getElementById('en').classList.add('faint');
-    await typeMessage(`¡${enemy.n} fue derrotado!`);
+    await typeFastMessage(`¡${enemy.n} fue derrotado!`);
 
     if (additionalEnemy) {
       const lootDrop = grantMonsterLoot(false);
-      if (lootDrop) await typeMessage(`${lootDrop.name}: ${lootDrop.description}`);
+      if (lootDrop) await typeFastMessage(`${lootDrop.name}: ${lootDrop.description}`);
       enemy = additionalEnemy;
       additionalEnemy = null;
       stun = findStatusEffect(enemy.statuses, 'stun') ? 1 : 0;
       renderEnemy();
       renderInterface();
-      await typeMessage(`¡${enemy.n} sigue en pie!`);
+      await typeFastMessage(`¡${enemy.n} sigue en pie!`);
       if (!additionalEnemyActedThisTurn) {
         const survived = await performAutomaticEnemyAttack(enemy);
         if (!survived) return;
       }
       renderInterface();
-      showCombatActions();
+      await advancePartyTurn();
       return;
-    }
-
-    if (enemy.b) {
-      bag.scrolls = (bag.scrolls || 0) + 1;
-      await typeMessage('¡El jefe te entrega un pergamino extra!');
-    }
-
-    if (level >= 100) {
-      best = 100;
-      saveBestScore();
-      await typeMessage('¡Has derrotado al Tarrasque!\n¡Superaste las 100 rondas!', 0);
-      return renderActionMenu([{ t: 'Nueva partida', f: () => start(currentCharacter), k: 1 }]);
     }
 
     const isBoss = enemy.b;
     const lootDrop = grantMonsterLoot(isBoss);
     if (isBoss) {
+      givePartyBossScroll();
       hp = getMaxHealth();
       mp = getMaxMana();
+      recoverOtherPartyMembersAfterBoss(level < 100 ? level + 1 : level);
       renderInterface();
     }
 
+    if (level >= 100) {
+      if (party) await chooseCombatReward(true);
+      if (isBoss) {
+        await typeMessage(
+          party ? 'Todo el equipo recupera toda la vida y el maná.' : 'Recuperas toda la vida y el maná.',
+          400,
+        );
+        await typeFastMessage(
+          party ? '¡El jefe entrega un pergamino extra a cada miembro del equipo!' : '¡El jefe te entrega un pergamino extra!',
+        );
+      }
+      if (lootDrop) await typeFastMessage(`${lootDrop.name}: ${lootDrop.description}`);
+      best = 100;
+      saveBestScore();
+      await typeMessage('¡Has derrotado al Tarrasque!\n¡Superaste las 100 rondas!', 0, false, true, { fast: true });
+      if (party) {
+        party.finished = true;
+        await advancePartyTurn();
+        return;
+      }
+      return renderActionMenu([{ t: 'Nueva partida', f: () => start(currentCharacter), k: 1 }]);
+    }
+
     const recoveryMessage = isBoss
-      ? 'Descansas junto al fuego y recuperas toda la vida y el maná.'
+      ? party
+        ? 'Todo el equipo descansa junto al fuego y recupera toda la vida y el maná.'
+        : 'Descansas junto al fuego y recuperas toda la vida y el maná.'
       : 'Te preparas para seguir avanzando.';
     await typeMessage(recoveryMessage, 400);
-    if (lootDrop) await typeMessage(`${lootDrop.name}: ${lootDrop.description}`);
+    if (lootDrop) await typeFastMessage(`${lootDrop.name}: ${lootDrop.description}`);
 
-    setCombatMessage('¡Elige una recompensa!');
-    const rewards = chooseWeightedItems(REWARDS.filter(isAvailableToCurrentCharacter), 3);
-    await new Promise(resolve => {
-      renderActionMenu(rewards.map(({ name, description, apply }) => ({
-        t: name,
-        s: description,
-        f: () => {
-          apply();
-          resolve();
-        },
-      })));
-    });
+    await chooseCombatReward(party && isBoss);
 
     lockCombatControls();
     const previousZoneIndex = getZoneIndex();
@@ -3175,12 +4208,16 @@ export const Game = (() => {
       ? `¡Ronda ${level}! Un jefe bloquea el paso: ${enemy.n}.`
       : `¡Ronda ${level}! Aparece ${enemy.n}.`;
     await typeMessage(encounterMessage);
+    const nextStageBoss = getStageBossByName(enemy.n);
+    if (nextStageBoss) {
+      await typeBossMessage(localizeStageBossText(nextStageBoss.intro, getDialogueSettings().language), 900);
+    }
     if (hasBossCounterEffects(enemy.counterBuild)) {
       await typeBossMessage(describeBossCounterBuild(enemy.counterBuild), 900);
     }
     if (witchBarrier) await typeMessage(`Jeanne alza una barrera mágica de ${witchBarrier} PV.`);
     await offerVanitasPathUpgrade();
-    showCombatActions();
+    await advancePartyTurn();
   }
 
   async function lose() {
@@ -3321,8 +4358,10 @@ export const Game = (() => {
   }
 
   function start(characterId = 'solaris') {
-    if (!['solaris', 'vanitas', 'jeanne', 'varek'].includes(characterId)) return;
+    if (!['solaris', 'vanitas', 'jeanne', 'varek', 'shooter'].includes(characterId)) return;
 
+    party = null;
+    partyInputEnabled = true;
     RunTracker.reset();
     bossTurnCount = 0;
     currentCharacter = characterId;
@@ -3338,6 +4377,7 @@ export const Game = (() => {
     };
     hp = getMaxHealth();
     mp = getMaxMana();
+    shooterAmmo = currentCharacter === 'shooter' ? 6 : 0;
     bag = {
       pot: 2,
       sup: 0,
@@ -3349,6 +4389,7 @@ export const Game = (() => {
       bladeOil: 0,
       bookInk: 0,
       bloodLetter: 0,
+      ammoBox: currentCharacter === 'shooter' ? 1 : 0,
     };
     unlockedSkills = [];
     corruption = 0;
@@ -3373,22 +4414,36 @@ export const Game = (() => {
     playerImage.src = currentCharacter === 'vanitas'
       ? './sprites/bard.png'
       : currentCharacter === 'jeanne' ? './sprites/witch.png'
-        : currentCharacter === 'varek' ? './sprites/gambler.png' : './sprites/knight.png';
+        : currentCharacter === 'varek' ? './sprites/gambler.png'
+          : currentCharacter === 'shooter' ? './sprites/shooterback.png' : './sprites/knight.png';
     playerImage.alt = currentCharacter === 'vanitas'
       ? 'Vanitas, bardo'
       : currentCharacter === 'jeanne' ? 'Jeanne, bruja'
-        : currentCharacter === 'varek' ? 'Varek, Gambler' : 'Solaris, caballero';
+        : currentCharacter === 'varek' ? 'Varek, Gambler'
+          : currentCharacter === 'shooter' ? 'Durzum, tirador' : 'Solaris, caballero';
     getElementById('kw').classList.toggle('vanitas-player', currentCharacter === 'vanitas');
     getElementById('kw').classList.toggle('witch-player', currentCharacter === 'jeanne');
     getElementById('kw').classList.toggle('gambler-player', currentCharacter === 'varek');
+    getElementById('kw').classList.toggle('shooter-player', currentCharacter === 'shooter');
 
     getElementById('kw').classList.remove('faint');
     spawnEnemy();
     updateZone();
     renderInterface();
     lockCombatControls();
-    typeMessage(`¡Comienza la aventura! ${enemy.n} bloquea el camino.`).then(showCombatActions);
+    return typeMessage(`¡Comienza la aventura! ${enemy.n} bloquea el camino.`).then(showCombatActions);
   }
 
-    return { start, getSaveData, loadSaveData };
+    return {
+      start,
+      startParty,
+      getSaveData,
+      getPartySnapshot: createPartySnapshot,
+      loadPartySnapshot,
+      loadSaveData,
+      setPartyInputEnabled,
+      setPartyStateListener,
+      setPartyActionListener,
+      playPartyAction,
+    };
 })();

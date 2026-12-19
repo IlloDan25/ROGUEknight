@@ -1,0 +1,623 @@
+const SESSION_KEY = 'rogueknight-lan-player';
+const CHARACTER_NAMES = {
+  solaris: 'Solaris',
+  jeanne: 'Jeanne',
+  vanitas: 'Vanitas',
+  varek: 'Varek',
+  shooter: 'Durzum',
+};
+const CHARACTERS = [
+  { id: 'solaris', name: 'Solaris', role: 'Caballero', image: './sprites/knight.png', sprite: './sprites/knight.png' },
+  { id: 'jeanne', name: 'Jeanne', role: 'Bruja', image: './sprites/witch.png', sprite: './sprites/witch.png' },
+  { id: 'vanitas', name: 'Vanitas', role: 'Bardo', image: './sprites/bard.png', sprite: './sprites/bard.png' },
+  { id: 'varek', name: 'Varek', role: 'Gambler', image: './sprites/gambler.png', sprite: './sprites/gambler.png' },
+  { id: 'shooter', name: 'Durzum', role: 'Tirador', image: './sprites/shooterfront.png', sprite: './sprites/shooterback.png' },
+];
+const POLL_INTERVAL_MS = 500;
+
+export function createLanMultiplayer({ Game, onGameStart }) {
+  const titleScreen = document.getElementById('title-screen');
+  const welcomePanel = document.getElementById('welcome-panel');
+  const difficultyPanel = document.getElementById('difficulty-panel');
+  const lanPanel = document.getElementById('lan-panel');
+  const gameRoot = document.getElementById('c');
+  const nameInput = document.getElementById('lan-player-name');
+  const joinPanel = document.querySelector('.lan-card[aria-labelledby="lan-join-title"]');
+  const roomCodeInput = document.getElementById('lan-room-code-input');
+  const statusOutput = document.getElementById('lan-status');
+  const roomPanel = document.getElementById('lan-room');
+  const roomCodeOutput = document.getElementById('lan-room-code');
+  const roomAddressOutput = document.getElementById('lan-room-address');
+  const playerList = document.getElementById('lan-player-list');
+  const characterPicker = document.getElementById('lan-player-character');
+  const turnStatus = document.getElementById('lan-turn-status');
+  const hostButton = document.getElementById('lan-host-button');
+  const connectButton = document.getElementById('lan-connect-button');
+  const startButton = document.getElementById('lan-start-button');
+  const leaveButton = document.getElementById('lan-leave-button');
+  const lobbyChatLog = document.getElementById('lan-chat-log');
+  const lobbyChatInput = document.getElementById('lan-chat-input');
+  const lobbyChatSend = document.getElementById('lan-chat-send');
+  const gameChat = document.getElementById('lan-game-chat');
+  const gameChatToggle = document.getElementById('lan-game-chat-toggle');
+  const gameChatBody = document.getElementById('lan-game-chat-body');
+  const gameChatLog = document.getElementById('lan-game-chat-log');
+  const gameChatInput = document.getElementById('lan-game-chat-input');
+  const gameChatSend = document.getElementById('lan-game-chat-send');
+  const partyActionToast = document.getElementById('party-action-toast');
+  const partyActionImage = document.getElementById('party-action-image');
+  const partyActionPlayer = document.getElementById('party-action-player');
+  const partyActionName = document.getElementById('party-action-name');
+
+  let credentials = null;
+  let room = null;
+  let lastRevision = -1;
+  let pollTimer = null;
+  let polling = false;
+  let started = false;
+  let selectedCharacterId = 'solaris';
+  let profileUpdating = false;
+  let profileUpdateQueued = false;
+  let pendingProfile = null;
+  let profileChangeTimer = null;
+  let actionToastTimer = null;
+  let lastActionRevision = null;
+  let pickerSignature = '';
+  let availablePlayers = [];
+
+  const report = (message, isError = false) => {
+    statusOutput.textContent = message;
+    statusOutput.classList.toggle('is-error', isError);
+  };
+
+  async function request(path, { method = 'GET', body, authenticated = false } = {}) {
+    const headers = { Accept: 'application/json' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (authenticated && credentials) {
+      headers['X-Player-Id'] = credentials.playerId;
+      headers['X-Player-Token'] = credentials.token;
+    }
+
+    let response;
+    try {
+      response = await fetch(path, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        cache: 'no-store',
+      });
+    } catch (error) {
+      throw new Error('No se pudo contactar con el servidor de partidas. Comprueba tu conexión y que el servicio online esté activo.');
+    }
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || `El anfitrión respondió con el código ${response.status}.`);
+    return result;
+  }
+
+  function renderCharacterPicker(players = room?.players || availablePlayers) {
+    const ownPlayerId = credentials?.playerId;
+    const isOtherPlayer = player => !ownPlayerId || player.id !== ownPlayerId;
+    const takenCharacter = players.find(player =>
+      isOtherPlayer(player) && player.character === selectedCharacterId);
+    if (takenCharacter && !credentials) {
+      const available = CHARACTERS.find(character =>
+        !players.some(player => player.character === character.id && isOtherPlayer(player)));
+      if (available) selectedCharacterId = available.id;
+    }
+
+    const signature = JSON.stringify({
+      selected: selectedCharacterId,
+      locked: started || room?.status === 'running',
+      players: players.map(player => [player.id, player.name, player.character, player.online]),
+    });
+    if (signature === pickerSignature) return;
+    const restoreFocus = characterPicker.contains(document.activeElement);
+    pickerSignature = signature;
+    characterPicker.replaceChildren(...CHARACTERS.map(character => {
+      const takenBy = players.find(player =>
+        isOtherPlayer(player) && player.character === character.id);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'lan-character-option';
+      button.dataset.character = character.id;
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-checked', String(selectedCharacterId === character.id));
+      button.disabled = Boolean(takenBy) || started || room?.status === 'running';
+      button.classList.toggle('is-selected', selectedCharacterId === character.id);
+      button.setAttribute('aria-label', takenBy
+        ? `${character.name}, elegido por ${takenBy.name}`
+        : `${character.name}, ${character.role}`);
+      const image = document.createElement('img');
+      image.src = character.image;
+      image.alt = '';
+      const name = document.createElement('span');
+      name.textContent = character.name;
+      const role = document.createElement('small');
+      role.textContent = takenBy ? `Con ${takenBy.name}` : character.role;
+      button.append(image, name, role);
+      button.addEventListener('click', () => {
+        selectedCharacterId = character.id;
+        if (profileChangeTimer) window.clearTimeout(profileChangeTimer);
+        profileChangeTimer = null;
+        renderCharacterPicker(room?.players || availablePlayers);
+        if (credentials && room?.status === 'lobby') updateProfile();
+      });
+      return button;
+    }));
+    if (restoreFocus) {
+      characterPicker.querySelector(`[data-character="${selectedCharacterId}"]`)?.focus();
+    }
+  }
+
+  function scheduleProfileUpdate() {
+    if (!credentials || room?.status !== 'lobby') return;
+    if (profileChangeTimer) window.clearTimeout(profileChangeTimer);
+    profileChangeTimer = window.setTimeout(updateProfile, 250);
+  }
+
+  async function updateProfile() {
+    if (!credentials || room?.status !== 'lobby') return;
+    profileChangeTimer = null;
+    const profile = {
+      name: nameInput.value.trim(),
+      character: selectedCharacterId,
+    };
+    if (profileUpdating) {
+      pendingProfile = profile;
+      profileUpdateQueued = true;
+      return;
+    }
+    if (!profile.name) {
+      report('Escribe un nombre antes de guardar tu perfil.', true);
+      return;
+    }
+
+    profileUpdating = true;
+    pendingProfile = profile;
+    try {
+      const updatedRoom = await request(
+        `/api/rooms/${encodeURIComponent(credentials.code)}/profile`,
+        { method: 'POST', authenticated: true, body: profile },
+      );
+      if (!profileUpdateQueued) pendingProfile = null;
+      renderRoom(updatedRoom);
+      if (!profileUpdateQueued) report('Perfil actualizado para todos los jugadores.');
+    } catch (error) {
+      const queuedProfile = profileUpdateQueued ? pendingProfile : null;
+      pendingProfile = queuedProfile;
+      report(error.message, true);
+      try {
+        const currentRoom = await request(`/api/rooms/${encodeURIComponent(credentials.code)}`, {
+          authenticated: true,
+        });
+        if (queuedProfile) {
+          selectedCharacterId = queuedProfile.character;
+          if (document.activeElement !== nameInput) nameInput.value = queuedProfile.name;
+        }
+        renderRoom(currentRoom);
+      } catch (refreshError) {
+        report(refreshError.message, true);
+      }
+    } finally {
+      profileUpdating = false;
+      if (profileUpdateQueued) {
+        profileUpdateQueued = false;
+        updateProfile();
+      }
+    }
+  }
+
+  function persistCredentials(value) {
+    credentials = {
+      code: value.room.code,
+      playerId: value.playerId,
+      token: value.token,
+    };
+    lastActionRevision = value.room.actionRevision ?? 0;
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(credentials));
+  }
+
+  function clearCredentials() {
+    credentials = null;
+    room = null;
+    lastRevision = -1;
+    lastActionRevision = null;
+    started = false;
+    profileUpdating = false;
+    profileUpdateQueued = false;
+    pendingProfile = null;
+    pickerSignature = '';
+    availablePlayers = [];
+    sessionStorage.removeItem(SESSION_KEY);
+    if (pollTimer) window.clearInterval(pollTimer);
+    if (profileChangeTimer) window.clearTimeout(profileChangeTimer);
+    if (actionToastTimer) window.clearTimeout(actionToastTimer);
+    pollTimer = null;
+    profileChangeTimer = null;
+    actionToastTimer = null;
+    partyActionToast.hidden = true;
+    partyActionToast.classList.remove('is-visible');
+    Game.setPartyStateListener(null);
+    Game.setPartyActionListener(null);
+    Game.setPartyInputEnabled(true);
+    roomPanel.hidden = true;
+    gameChat.hidden = true;
+    hostButton.hidden = false;
+    connectButton.hidden = false;
+    joinPanel.hidden = false;
+    renderCharacterPicker();
+  }
+
+  function showPanel() {
+    titleScreen.dataset.view = 'lan';
+    welcomePanel.hidden = true;
+    difficultyPanel.hidden = true;
+    lanPanel.hidden = false;
+    document.getElementById('lan-close-button').focus();
+  }
+
+  function showGame() {
+    started = true;
+    titleScreen.hidden = true;
+    gameRoot.hidden = false;
+    gameChat.hidden = !credentials;
+    gameChatBody.hidden = true;
+    gameChatToggle.setAttribute('aria-expanded', 'false');
+    gameChatToggle.setAttribute('aria-label', 'Abrir chat del equipo');
+    onGameStart?.();
+  }
+
+  function renderRoom(nextRoom) {
+    room = nextRoom;
+    availablePlayers = room.players;
+    roomCodeOutput.textContent = room.code;
+    roomAddressOutput.textContent = 'Comparte el código de sala con tus amigos.';
+    playerList.replaceChildren(...room.players.map((player, index) => {
+      const item = document.createElement('li');
+      const character = CHARACTER_NAMES[player.character] || player.character;
+      const hostLabel = player.id === room.hostId ? ' · anfitrión' : '';
+      const offlineLabel = player.online === false ? ' · desconectado' : '';
+      item.textContent = `${player.name} · ${character}${hostLabel}${offlineLabel}`;
+      if (!room.state?.finished && player.id === room.activePlayerId) item.textContent += ' · turno actual';
+      item.value = index + 1;
+      return item;
+    }));
+
+    const isHost = credentials?.playerId === room.hostId;
+    startButton.hidden = !isHost || room.status !== 'lobby';
+    startButton.disabled = room.players.length < 2;
+    leaveButton.hidden = false;
+    roomPanel.hidden = false;
+    if (room.status === 'running') {
+      const active = room.players.find(player => player.id === room.activePlayerId);
+      turnStatus.textContent = room.state?.finished
+        ? 'Partida completada.'
+        : active ? `Turno de ${active.name} (${CHARACTER_NAMES[active.character]}).` : 'Partida en curso.';
+    } else {
+      turnStatus.textContent = `Esperando jugadores · ${room.players.length}/4`;
+    }
+    renderChat(room.chat || []);
+
+    const self = room.players.find(player => player.id === credentials?.playerId);
+    if (self) {
+      if (document.activeElement !== nameInput && !pendingProfile) nameInput.value = self.name;
+      if (!pendingProfile) selectedCharacterId = self.character;
+    }
+    nameInput.disabled = room.status !== 'lobby';
+    hostButton.hidden = true;
+    connectButton.hidden = true;
+    joinPanel.hidden = true;
+    renderCharacterPicker(room.players);
+  }
+
+  function renderChat(messages) {
+    const renderLog = log => {
+      const previousScroll = log.scrollTop;
+      log.replaceChildren(...messages.map(message => {
+        const item = document.createElement('div');
+        item.className = 'lan-chat-message';
+        const sender = document.createElement('strong');
+        sender.textContent = `${message.name}: `;
+        item.append(sender, document.createTextNode(message.text));
+        return item;
+      }));
+      log.scrollTop = log.scrollHeight;
+      if (!messages.length) log.scrollTop = previousScroll;
+    };
+    renderLog(lobbyChatLog);
+    renderLog(gameChatLog);
+  }
+
+  function showPartyAction(action) {
+    if (!action || action.playerId === credentials?.playerId) return;
+    const character = CHARACTERS.find(item => item.id === action.character);
+    if (!character) return;
+
+    Game.playPartyAction(action);
+    partyActionImage.src = character.sprite;
+    partyActionPlayer.textContent = `${action.playerName} · ${CHARACTER_NAMES[action.character]}`;
+    partyActionName.textContent = `Usa ${action.name}`;
+    partyActionToast.hidden = false;
+    partyActionToast.classList.remove('is-visible');
+    void partyActionToast.offsetWidth;
+    partyActionToast.classList.add('is-visible');
+    if (actionToastTimer) window.clearTimeout(actionToastTimer);
+    actionToastTimer = window.setTimeout(() => {
+      partyActionToast.classList.remove('is-visible');
+      partyActionToast.hidden = true;
+      actionToastTimer = null;
+    }, 4000);
+  }
+
+  function observePartyAction(nextRoom) {
+    const revision = nextRoom.actionRevision ?? 0;
+    if (lastActionRevision === null) {
+      lastActionRevision = revision;
+      return;
+    }
+    if (revision <= lastActionRevision) return;
+    lastActionRevision = revision;
+    showPartyAction(nextRoom.action);
+  }
+
+  function updateGameFromRoom(nextRoom) {
+    if (nextRoom.status !== 'running' || !nextRoom.state) return;
+    const changed = nextRoom.revision !== lastRevision;
+    renderRoom(nextRoom);
+    if (changed) {
+      Game.loadPartySnapshot(nextRoom.state);
+      lastRevision = nextRoom.revision;
+    }
+    Game.setPartyInputEnabled(nextRoom.activePlayerId === credentials.playerId);
+    if (!started) showGame();
+  }
+
+  async function refreshRoom() {
+    if (!credentials || polling) return;
+    polling = true;
+    try {
+      const nextRoom = await request(`/api/rooms/${encodeURIComponent(credentials.code)}`, {
+        authenticated: true,
+      });
+      observePartyAction(nextRoom);
+      if (nextRoom.status === 'running') updateGameFromRoom(nextRoom);
+      else renderRoom(nextRoom);
+      if (!started) report('Conectado a la sala.');
+    } catch (error) {
+      report(error.message, true);
+    } finally {
+      polling = false;
+    }
+  }
+
+  function startPolling() {
+    if (pollTimer) window.clearInterval(pollTimer);
+    pollTimer = window.setInterval(refreshRoom, POLL_INTERVAL_MS);
+    refreshRoom();
+  }
+
+  async function handlePartyAction(action) {
+    if (!credentials || !room) return;
+    try {
+      const nextRoom = await request(`/api/rooms/${encodeURIComponent(credentials.code)}/action`, {
+        method: 'POST',
+        authenticated: true,
+        body: action,
+      });
+      lastActionRevision = nextRoom.actionRevision;
+    } catch (error) {
+      report(`No se pudo enviar la acción al resto del equipo: ${error.message}`, true);
+    }
+  }
+
+  async function handlePartyTurn(snapshot, completedPlayerId) {
+    if (!credentials || !room || room.activePlayerId !== completedPlayerId
+      || credentials.playerId !== completedPlayerId) {
+      return;
+    }
+
+    try {
+      const nextRoom = await request(`/api/rooms/${encodeURIComponent(credentials.code)}/sync`, {
+        method: 'POST',
+        authenticated: true,
+        body: { state: snapshot },
+      });
+      lastRevision = nextRoom.revision;
+      renderRoom(nextRoom);
+      Game.setPartyInputEnabled(nextRoom.activePlayerId === credentials.playerId);
+    } catch (error) {
+      report(error.message, true);
+      refreshRoom();
+    }
+  }
+
+  async function sendChat(input) {
+    const message = input.value.trim();
+    if (!message) {
+      input.focus();
+      return;
+    }
+    if (!credentials) return;
+    input.disabled = true;
+    try {
+      const nextRoom = await request(`/api/rooms/${encodeURIComponent(credentials.code)}/chat`, {
+        method: 'POST',
+        authenticated: true,
+        body: { message },
+      });
+      renderRoom(nextRoom);
+      input.value = '';
+      input.focus();
+    } catch (error) {
+      report(error.message, true);
+    } finally {
+      input.disabled = false;
+    }
+  }
+
+  async function createRoom() {
+    const name = nameInput.value.trim();
+    if (!name) {
+      report('Escribe tu nombre antes de crear la sala.', true);
+      nameInput.focus();
+      return;
+    }
+    hostButton.disabled = true;
+    try {
+      const result = await request('/api/rooms', {
+        method: 'POST',
+        body: { name, character: selectedCharacterId },
+      });
+      persistCredentials(result);
+      renderRoom(result.room);
+      report('Sala creada. Comparte el código de sala con tus amigos.');
+      Game.setPartyStateListener(handlePartyTurn);
+      Game.setPartyActionListener(handlePartyAction);
+      renderCharacterPicker();
+      startPolling();
+    } catch (error) {
+      report(`${error.message} Para jugar online, usa el despliegue público del juego; para probar localmente, inicia «python3 server.py».`, true);
+    } finally {
+      hostButton.disabled = false;
+    }
+  }
+
+  async function joinRoomByCode() {
+    const name = nameInput.value.trim();
+    if (!name) {
+      report('Escribe tu nombre antes de unirte.', true);
+      nameInput.focus();
+      return;
+    }
+    connectButton.disabled = true;
+    try {
+      const code = roomCodeInput.value.trim().toUpperCase().replace(/[\s-]/g, '');
+      if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
+        report('Introduce un código de sala válido de 6 caracteres.', true);
+        roomCodeInput.focus();
+        return;
+      }
+      const result = await request(`/api/rooms/${encodeURIComponent(code)}/join`, {
+        method: 'POST',
+        body: { name, character: selectedCharacterId },
+      });
+      persistCredentials(result);
+      renderRoom(result.room);
+      report('Te has unido a la sala.');
+      Game.setPartyStateListener(handlePartyTurn);
+      Game.setPartyActionListener(handlePartyAction);
+      startPolling();
+    } catch (error) {
+      report(error.message, true);
+    } finally {
+      connectButton.disabled = false;
+    }
+  }
+
+  async function startGame() {
+    if (!room || credentials?.playerId !== room.hostId) return;
+    startButton.disabled = true;
+    try {
+      const snapshot = await Game.startParty(room.players);
+      const startedRoom = await request(`/api/rooms/${encodeURIComponent(credentials.code)}/start`, {
+        method: 'POST',
+        authenticated: true,
+        body: { state: snapshot },
+      });
+      lastRevision = startedRoom.revision;
+      renderRoom(startedRoom);
+      Game.setPartyStateListener(handlePartyTurn);
+      Game.setPartyActionListener(handlePartyAction);
+      Game.setPartyInputEnabled(startedRoom.activePlayerId === credentials.playerId);
+      showGame();
+      report('Partida iniciada.');
+    } catch (error) {
+      report(error.message, true);
+      Game.setPartyInputEnabled(false);
+    } finally {
+      startButton.disabled = false;
+    }
+  }
+
+  async function leaveRoom() {
+    if (!credentials) return;
+    leaveButton.disabled = true;
+    try {
+      await request(`/api/rooms/${encodeURIComponent(credentials.code)}/leave`, {
+        method: 'POST',
+        authenticated: true,
+        body: {},
+      });
+    } catch (error) {
+      report(error.message, true);
+    } finally {
+      clearCredentials();
+      welcomePanel.hidden = false;
+      titleScreen.hidden = false;
+      gameRoot.hidden = true;
+      titleScreen.dataset.view = 'welcome';
+      leaveButton.disabled = false;
+    }
+  }
+
+  document.getElementById('lan-open-button').addEventListener('click', () => {
+    report('');
+    showPanel();
+  });
+  document.getElementById('lan-close-button').addEventListener('click', () => {
+    lanPanel.hidden = true;
+    welcomePanel.hidden = false;
+    titleScreen.dataset.view = 'welcome';
+    document.getElementById('lan-open-button').focus();
+  });
+  hostButton.addEventListener('click', createRoom);
+  nameInput.addEventListener('input', scheduleProfileUpdate);
+  characterPicker.addEventListener('keydown', event => {
+    if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(event.key)) return;
+    event.preventDefault();
+    const options = [...characterPicker.querySelectorAll('button:not(:disabled)')];
+    if (!options.length) return;
+    const currentIndex = options.indexOf(document.activeElement);
+    const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+    options[(currentIndex + direction + options.length) % options.length].click();
+  });
+  connectButton.addEventListener('click', joinRoomByCode);
+  roomCodeInput.addEventListener('input', () => {
+    roomCodeInput.value = roomCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  });
+  startButton.addEventListener('click', startGame);
+  leaveButton.addEventListener('click', leaveRoom);
+  lobbyChatSend.addEventListener('click', () => sendChat(lobbyChatInput));
+  lobbyChatInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') sendChat(lobbyChatInput);
+  });
+  gameChatSend.addEventListener('click', () => sendChat(gameChatInput));
+  gameChatInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') sendChat(gameChatInput);
+  });
+  gameChatToggle.addEventListener('click', () => {
+    const shouldOpen = gameChatBody.hidden;
+    gameChatBody.hidden = !shouldOpen;
+    gameChatToggle.setAttribute('aria-expanded', String(shouldOpen));
+    gameChatToggle.setAttribute('aria-label', shouldOpen ? 'Cerrar chat del equipo' : 'Abrir chat del equipo');
+  });
+  Game.setPartyStateListener(handlePartyTurn);
+  renderCharacterPicker();
+
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+    if (saved?.code && saved?.playerId && saved?.token) {
+      credentials = saved;
+      showPanel();
+      Game.setPartyStateListener(handlePartyTurn);
+      Game.setPartyActionListener(handlePartyAction);
+      report('Recuperando tu conexión…');
+      startPolling();
+    }
+  } catch {
+    sessionStorage.removeItem(SESSION_KEY);
+  }
+
+  return { showPanel };
+}

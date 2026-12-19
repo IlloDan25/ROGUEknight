@@ -7,18 +7,25 @@ import {
   getKarmaEchoDamage,
   getMirrorAttackStats,
   getInitialRouteState,
+  hasParryMechanic,
   getParryMessage,
+  getShooterAimBonusPercent,
   getStolenBuffPower,
   getVarekStarterDamageMultiplier,
+  applyPartyDeckCardEffect,
+  applyPartyRewardEffect,
   isSabotagedAction,
   passesStatusChance,
   SCROLL_REWARD_WEIGHT,
+  shouldStartBossSecondPhase,
   shouldStartFinalBossSecondPhase,
   shouldSpawnDoubleEncounter,
   shouldMimicHealing,
+  shouldTickStatusDamage,
+  restorePartyMemberAfterBoss,
   tickStatusDuration,
   tickStatusDurations,
-} from '../js/data/combat-rules.js?test-suite=v6';
+} from '../js/data/combat-rules.js?test-suite=v9';
 import { createRunTracker } from '../js/run-tracker.js?test-suite=v1';
 import { restoreSaveStatuses } from '../js/data/save-rules.js?test-suite=v1';
 import {
@@ -29,6 +36,9 @@ import {
   SOLARIS_SKILLS,
   SOLARIS_SKILL_LINES,
   SOLARIS_STARTER_SKILLS,
+  SHOOTER_SKILLS,
+  SHOOTER_SKILL_LINES,
+  SHOOTER_STARTER_SKILLS,
   VANITAS_FORMS,
   VANITAS_SKILLS,
   VANITAS_SKILL_LINES,
@@ -36,7 +46,20 @@ import {
   VAREK_SKILLS,
   VAREK_SKILL_LINES,
   VAREK_STARTER_SKILLS,
-} from '../js/data/skills.js?test-suite=v3';
+} from '../js/data/skills.js?test-suite=v4';
+import {
+  getStageBossAttack,
+  getStageBossByName,
+  getStageBossForRound,
+  getStageBossSprite,
+  localizeStageBossName,
+  localizeStageBossText,
+  restoreStageBossAttackSet,
+  scaleStageBossStats,
+  selectStageBossAttackSet,
+  STAGE_BOSSES,
+  TARRASQUE_BOSS,
+} from '../js/data/stage-bosses.js?test-suite=v2';
 
 const results = document.querySelector('#test-results');
 const tests = [];
@@ -128,9 +151,162 @@ test('the final boss only enters phase two after its first health bar is deplete
   }), false);
 });
 
+test('rounds 10 through 90 have a fixed, uniquely tuned stage boss', () => {
+  const rounds = [10, 20, 30, 40, 50, 60, 70, 80, 90];
+  const names = rounds.map(round => getStageBossForRound(round)?.n);
+  equal(names.every(Boolean), true);
+  equal(new Set(names).size, rounds.length);
+  equal(getStageBossForRound(100), null);
+  for (const round of rounds) {
+    const boss = getStageBossForRound(round);
+    equal(getStageBossByName(boss.n), boss);
+    equal(Boolean(boss.u), true);
+    equal(Boolean(boss.theme), true);
+    equal(Boolean(boss.attacks.length), true);
+    equal(boss.attacks.every(attack => Boolean(attack.sprite)), true);
+  }
+  equal(new Set(rounds.map(round => {
+    const boss = getStageBossForRound(round);
+    return `${boss.stats.health}:${boss.stats.attack}`;
+  })).size, rounds.length);
+});
+
+test('boss combat stats apply per-boss tuning without changing regular stats', () => {
+  const base = { mx: 100, attack: 20 };
+  const custodia = scaleStageBossStats(getStageBossForRound(10), base);
+  const monarca = scaleStageBossStats(getStageBossForRound(30), base);
+  equal(custodia.mx, 130);
+  near(custodia.attack, 17.6);
+  equal(monarca.mx, 148);
+  near(monarca.attack, 24.8);
+  equal(scaleStageBossStats(null, base), base);
+});
+
+test('phase bosses have unique sprites, names, and attacks', () => {
+  const phaseBosses = Object.values(STAGE_BOSSES).filter(boss => boss.phaseTwo);
+  equal(phaseBosses.map(boss => boss.id).join(','), 'sacristan,oraculo,vigilia-roja');
+  for (const boss of phaseBosses) {
+    equal(getStageBossAttack(boss, 1, false).id !== getStageBossAttack(boss, 1, true).id, true);
+    equal(Boolean(boss.phaseTwo.u), true);
+    equal(getStageBossSprite(boss, true), boss.phaseTwo.u);
+    equal(getStageBossSprite(boss, false), boss.u);
+  }
+  equal(getStageBossSprite(getStageBossForRound(70), true), getStageBossForRound(70).u);
+  equal(getStageBossAttack(getStageBossForRound(10), 1, true).id, 'root-snare');
+  equal(shouldStartBossSecondPhase({ hasSecondPhase: true, phaseTwo: false, health: 0 }), true);
+  equal(shouldStartBossSecondPhase({ hasSecondPhase: false, phaseTwo: false, health: 0 }), false);
+  equal(shouldStartBossSecondPhase({ hasSecondPhase: true, phaseTwo: true, health: 0 }), false);
+});
+
+test('every custom boss has twelve attacks and each encounter selects four', () => {
+  for (const boss of [...Object.values(STAGE_BOSSES), TARRASQUE_BOSS]) {
+    const totalAttacks = boss.attacks.length + (boss.phaseTwo?.attacks.length || 0);
+    equal(totalAttacks, 12);
+
+    const selected = selectStageBossAttackSet(boss, () => .5);
+    equal(selected.phaseOne.length + selected.phaseTwo.length, 4);
+    equal(new Set([...selected.phaseOne, ...selected.phaseTwo]).size, 4);
+    equal(
+      selected.phaseOne.every(id => boss.attacks.some(attack => attack.id === id)),
+      true,
+    );
+    if (boss.phaseTwo) {
+      equal(
+        selected.phaseTwo.every(id => boss.phaseTwo.attacks.some(attack => attack.id === id)),
+        true,
+      );
+    }
+
+    const restored = restoreStageBossAttackSet(boss, selected);
+    equal(JSON.stringify(restored), JSON.stringify(selected));
+    equal(getStageBossAttack(boss, 1, false, selected.phaseOne).id, selected.phaseOne[0]);
+    if (boss.phaseTwo) {
+      equal(getStageBossAttack(boss, 1, true, selected.phaseTwo).id, selected.phaseTwo[0]);
+    }
+  }
+});
+
+test('stage boss names and combat dialogue follow the selected language', () => {
+  const custodia = getStageBossForRound(10);
+  const sacristan = getStageBossForRound(20);
+  equal(localizeStageBossName(custodia, 'en'), 'Custodian of Blind Sap');
+  equal(localizeStageBossName(sacristan, 'ja', true), '井戸の聖具係 — 三つの嘆きの鐘');
+  equal(localizeStageBossText(custodia.intro, 'es'), custodia.intro);
+  equal(localizeStageBossText(custodia.intro, 'en').startsWith('The Custodian'), true);
+  equal(localizeStageBossText(getStageBossAttack(sacristan, 1).line, 'zh').startsWith('沉钟'), true);
+  for (const boss of Object.values(STAGE_BOSSES)) {
+    const lines = [
+      boss.intro,
+      ...boss.attacks.map(attack => attack.line),
+      ...(boss.phaseTwo ? [boss.phaseTwo.line, ...boss.phaseTwo.attacks.map(attack => attack.line)] : []),
+    ];
+    equal(lines.every(line => localizeStageBossText(line, 'en') !== line), true);
+  }
+});
+
 test('Varek starter damage has a bounded high-level multiplier', () => {
   near(getVarekStarterDamageMultiplier(10), 1);
   near(getVarekStarterDamageMultiplier(100), 1.689478959, .000001);
+});
+
+test('Tirador aim grows by two points at each ten-level tier', () => {
+  equal(getShooterAimBonusPercent(1), 2);
+  equal(getShooterAimBonusPercent(10), 2);
+  equal(getShooterAimBonusPercent(11), 4);
+  equal(getShooterAimBonusPercent(91), 20);
+  equal(getShooterAimBonusPercent(100), 20);
+  equal(getShooterAimBonusPercent(0), 0);
+});
+
+test('only Solaris uses the parry mechanic', () => {
+  for (const character of ['solaris', 'jeanne', 'vanitas', 'varek', 'shooter']) {
+    equal(hasParryMechanic(character), character === 'solaris');
+  }
+});
+
+test('Varek shares the healing, shield, and attack buff cards with party members', () => {
+  const member = { hp: 50, playerStatuses: [] };
+  applyPartyDeckCardEffect(member, { type: 'heal', amount: 20, maxHealth: 60 });
+  equal(member.hp, 60);
+  applyPartyDeckCardEffect(member, { type: 'barrier', reduction: 35 });
+  equal(member.playerStatuses[0].id, 'barrier');
+  equal(member.playerStatuses[0].reduction, 35);
+  applyPartyDeckCardEffect(member, { type: 'attack', bonus: 5 });
+  const attackBuff = member.playerStatuses.find(status => status.id === 'roulette-attack');
+  equal(attackBuff.bonus, 5);
+  equal(attackBuff.turns, 2);
+  equal(attackBuff.deferFirstTick, true);
+});
+
+test('party boss rewards and recovery update each member save state', () => {
+  const member = {
+    hp: 40,
+    mp: 4,
+    bag: { pot: 0 },
+    bonuses: { hp: 0 },
+  };
+  applyPartyRewardEffect(member, { type: 'item', key: 'pot' });
+  applyPartyRewardEffect(member, { type: 'bonus', key: 'hp', amount: 25, hp: 25 });
+  equal(member.bag.pot, 1);
+  equal(member.bonuses.hp, 25);
+  equal(member.hp, 65);
+  restorePartyMemberAfterBoss(member, 125, 40);
+  equal(member.hp, 125);
+  equal(member.mp, 40);
+});
+
+test('Tirador skills reserve ammo for shots and preserve a free physical fallback', () => {
+  equal(SHOOTER_STARTER_SKILLS.length, 4);
+  equal(SHOOTER_SKILL_LINES.length, 4);
+  equal(SHOOTER_SKILL_LINES.every(line => line.length === 4), true);
+  equal(SHOOTER_STARTER_SKILLS[0].isShot, true);
+  equal(SHOOTER_STARTER_SKILLS[0].ammoCost, 1);
+  equal(SHOOTER_STARTER_SKILLS[1].isShot, undefined);
+  equal(SHOOTER_STARTER_SKILLS[1].ammoCost, undefined);
+  equal(SHOOTER_STARTER_SKILLS[2].t, 'mix');
+  equal(SHOOTER_STARTER_SKILLS[2].c, 4);
+  equal(SHOOTER_SKILLS.length, 196);
+  equal(SHOOTER_SKILLS.every(skill => !skill.isShot || skill.ammoCost === 1), true);
 });
 
 test('new runs clear every character route', () => {
@@ -150,6 +326,7 @@ test('each character has exactly 200 skills across its complete tree', () => {
   equal(JEANNE_SKILLS.length + JEANNE_STARTER_SKILLS.length, 200);
   equal(VANITAS_SKILLS.length + vanitasFormSkills + VANITAS_STARTER_SKILLS.length, 200);
   equal(VAREK_SKILLS.length + VAREK_STARTER_SKILLS.length, 200);
+  equal(SHOOTER_SKILLS.length + SHOOTER_STARTER_SKILLS.length, 200);
 });
 
 test('skill names stay unique within every character tree', () => {
@@ -163,6 +340,7 @@ test('skill names stay unique within every character tree', () => {
     ['Jeanne', [...JEANNE_SKILLS, ...JEANNE_STARTER_SKILLS]],
     ['Vanitas', vanitasSkills],
     ['Varek', [...VAREK_SKILLS, ...VAREK_STARTER_SKILLS]],
+    ['Tirador', [...SHOOTER_SKILLS, ...SHOOTER_STARTER_SKILLS]],
   ];
   for (const [character, skills] of trees) {
     if (new Set(skills.map(skill => skill.n)).size !== skills.length) {
@@ -177,6 +355,7 @@ test('every skill has a hidden color rarity and rarity-scaled scroll weight', ()
     ...JEANNE_SKILLS,
     ...VANITAS_SKILLS,
     ...VAREK_SKILLS,
+    ...SHOOTER_SKILLS,
     ...SOLARIS_STARTER_SKILLS,
     ...SOLARIS_SKILL_LINES.flat(),
     ...JEANNE_STARTER_SKILLS,
@@ -185,6 +364,8 @@ test('every skill has a hidden color rarity and rarity-scaled scroll weight', ()
     ...VANITAS_SKILL_LINES.flat(),
     ...VAREK_STARTER_SKILLS,
     ...VAREK_SKILL_LINES.flat(),
+    ...SHOOTER_STARTER_SKILLS,
+    ...SHOOTER_SKILL_LINES.flat(),
     ...Object.values(VANITAS_FORMS).flatMap(form => form.skills),
   ];
   const rarityNames = Object.keys(SKILL_RARITIES);
@@ -255,6 +436,12 @@ test('ordinary timed statuses decrement and expire normally', () => {
   const sleep = { id: 'sleep', turns: 1 };
   equal(tickStatusDuration(sleep), true);
   equal(sleep.turns, 0);
+});
+
+test('damage-over-time effects wait until the turn after they are applied', () => {
+  equal(shouldTickStatusDamage({ id: 'poison', turns: 2, damage: 4, deferFirstTick: true }), false);
+  equal(shouldTickStatusDamage({ id: 'poison', turns: 2, damage: 4, deferFirstTick: false }), true);
+  equal(shouldTickStatusDamage({ id: 'poison', turns: 0, damage: 4 }), false);
 });
 
 test('frenzy duration remains controlled by its dedicated timer', () => {
