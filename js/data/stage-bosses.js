@@ -1,4 +1,4 @@
-const attackSprite = name => `./sprites/boss-attacks/${name}.svg`;
+const attackSprite = name => `./sprites/boss-attacks/${name}.png`;
 
 export const STAGE_BOSSES = {
   10: {
@@ -368,6 +368,171 @@ export const STAGE_BOSSES = {
   },
 };
 
+const BOSS_ATTACK_SUBJECTS = {
+  custodia: { es: 'La Custodia', en: 'The Custodian' },
+  sacristan: { es: 'El Sacristán', en: 'The Sacristan' },
+  monarca: { es: 'El Monarca', en: 'The Monarch' },
+  viuda: { es: 'La Viuda', en: 'The Widow' },
+  escriba: { es: 'El Escriba', en: 'The Scribe' },
+  oraculo: { es: 'El Oráculo', en: 'The Oracle' },
+  farolero: { es: 'El Farolero', en: 'The Lamplighter' },
+  'reina-brasa': { es: 'La Reina', en: 'The Queen' },
+  'vigilia-roja': { es: 'El Caballero', en: 'The Knight' },
+  tarrasque: { es: 'El Tarrasque', en: 'The Tarrasque' },
+};
+
+const BOSS_ATTACK_TEMPLATES = [
+  {
+    id: 'splinter-rain',
+    name: 'Lluvia de esquirlas',
+    es: 'desata una lluvia de fragmentos afilados.',
+    en: 'unleashes a rain of razor-sharp shards.',
+    damageMultiplier: .72,
+    parries: 3,
+    status: { id: 'bleed', label: 'Heridas leves', turns: 2, damage: 3 },
+  },
+  {
+    id: 'sapping-pulse',
+    name: 'Pulso agotador',
+    es: 'libera una onda que drena tu energía.',
+    en: 'releases a wave that drains your energy.',
+    damageMultiplier: 1.08,
+    parries: 1,
+    manaDrain: 4,
+  },
+  {
+    id: 'sweeping-arc',
+    name: 'Arco devastador',
+    es: 'barre el campo con un arco imposible de ignorar.',
+    en: 'sweeps the battlefield with an impossible-to-ignore arc.',
+    damageMultiplier: .88,
+    parries: 4,
+  },
+  {
+    id: 'venomous-volley',
+    name: 'Salva tóxica',
+    es: 'dispara una salva que deja una herida envenenada.',
+    en: 'fires a volley that leaves a poisoned wound.',
+    damageMultiplier: 1.18,
+    parries: 2,
+    status: { id: 'poison', label: 'Veneno', turns: 2, damage: 4 },
+  },
+  {
+    id: 'crushing-impact',
+    name: 'Impacto aplastante',
+    es: 'descarga un golpe que hace temblar el escenario.',
+    en: 'unleashes a blow that shakes the battlefield.',
+    damageMultiplier: 1.42,
+    parries: 1,
+  },
+  {
+    id: 'draining-mist',
+    name: 'Bruma devoradora',
+    es: 'extiende una bruma que roba maná y fuerza.',
+    en: 'spreads a mist that steals mana and strength.',
+    damageMultiplier: .8,
+    parries: 2,
+    manaDrain: 6,
+  },
+  {
+    id: 'rending-barrage',
+    name: 'Descarga desgarradora',
+    es: 'encadena varios impactos y abre cortes profundos.',
+    en: 'chains several hits together and opens deep wounds.',
+    damageMultiplier: 1.12,
+    parries: 3,
+    status: { id: 'bleed', label: 'Sangrado', turns: 3, damage: 5 },
+  },
+  {
+    id: 'soul-flare',
+    name: 'Llamarada del alma',
+    es: 'concentra su poder en una explosión brutal.',
+    en: 'focuses its power into a brutal explosion.',
+    damageMultiplier: 1.68,
+    parries: 1,
+    manaDrain: 5,
+  },
+  {
+    id: 'execution-strike',
+    name: 'Golpe de ejecución',
+    es: 'apunta a tu punto débil con precisión letal.',
+    en: 'targets your weak point with lethal precision.',
+    damageMultiplier: 1.92,
+    parries: 2,
+    status: { id: 'bleed', label: 'Herida profunda', turns: 3, damage: 7 },
+  },
+  {
+    id: 'world-breaker',
+    name: 'Ruptura del mundo',
+    es: 'desata una fuerza desmedida que arrasa todo a su paso.',
+    en: 'unleashes overwhelming force that devastates everything in its path.',
+    damageMultiplier: 2.2,
+    parries: 4,
+    manaDrain: 8,
+    status: { id: 'poison', label: 'Agonía', turns: 3, damage: 8 },
+  },
+];
+
+function createSupplementalAttacks(boss, phaseTwo, templateIndexes) {
+  const subject = BOSS_ATTACK_SUBJECTS[boss.id];
+  const phasePrefix = phaseTwo ? 'phase-two-' : '';
+  return templateIndexes.map(templateIndex => {
+    const template = BOSS_ATTACK_TEMPLATES[templateIndex];
+    const id = `${boss.id}-${phasePrefix}${template.id}`;
+    return {
+      id,
+      name: template.name,
+      sprite: attackSprite(id),
+      line: {
+        es: `${subject.es} ${template.es}`,
+        en: `${subject.en} ${template.en}`,
+      },
+      damageMultiplier: template.damageMultiplier,
+      parries: template.parries,
+      ...(template.manaDrain ? { manaDrain: template.manaDrain } : {}),
+      ...(template.status ? { status: { ...template.status } } : {}),
+    };
+  });
+}
+
+function expandBossAttackPool(boss, attacks, phaseTwo, targetSize, templateIndexes) {
+  return [
+    ...attacks.map(attack => ({ ...attack, sprite: attackSprite(attack.id) })),
+    ...createSupplementalAttacks(boss, phaseTwo, templateIndexes),
+  ].slice(0, targetSize);
+}
+
+for (const boss of Object.values(STAGE_BOSSES)) {
+  if (boss.phaseTwo) {
+    boss.attacks = expandBossAttackPool(boss, boss.attacks, false, 6, [0, 1, 2, 4]);
+    boss.phaseTwo.attacks = expandBossAttackPool(boss, boss.phaseTwo.attacks, true, 6, [5, 6, 8, 9]);
+  } else {
+    boss.attacks = expandBossAttackPool(
+      boss,
+      boss.attacks,
+      false,
+      12,
+      BOSS_ATTACK_TEMPLATES.map((_, index) => index),
+    );
+  }
+}
+
+export const TARRASQUE_BOSS = {
+  id: 'tarrasque',
+  attacks: createSupplementalAttacks(
+    { id: 'tarrasque' },
+    false,
+    [0, 1, 2, 3, 4, 5],
+  ),
+  phaseTwo: {
+    attacks: createSupplementalAttacks(
+      { id: 'tarrasque' },
+      true,
+      [4, 5, 6, 7, 8, 9],
+    ),
+  },
+};
+
 const STAGE_BOSSES_BY_NAME = Object.fromEntries(
   Object.values(STAGE_BOSSES).map(boss => [boss.n, boss]),
 );
@@ -448,10 +613,50 @@ export function getStageBossByName(name) {
   return STAGE_BOSSES_BY_NAME[name] || null;
 }
 
-export function getStageBossAttack(boss, turn, phaseTwo = false) {
-  const attacks = phaseTwo && boss?.phaseTwo ? boss.phaseTwo.attacks : boss?.attacks;
+export function getStageBossAttack(boss, turn, phaseTwo = false, selectedAttackIds = null) {
+  const attackPool = phaseTwo && boss?.phaseTwo ? boss.phaseTwo.attacks : boss?.attacks;
+  const attacks = selectedAttackIds
+    ? selectedAttackIds.map(id => attackPool?.find(attack => attack.id === id)).filter(Boolean)
+    : attackPool;
   if (!attacks?.length) return null;
   return attacks[(Math.max(1, turn) - 1) % attacks.length];
+}
+
+export function selectStageBossAttackSet(boss, random = Math.random) {
+  if (!boss?.attacks?.length) return null;
+  const select = (attacks, count) => {
+    const indexes = attacks.map((_, index) => index);
+    for (let index = indexes.length - 1; index > 0; index--) {
+      const randomIndex = Math.min(index, Math.floor(random() * (index + 1)));
+      [indexes[index], indexes[randomIndex]] = [indexes[randomIndex], indexes[index]];
+    }
+    return indexes.slice(0, count).map(index => attacks[index].id);
+  };
+  const hasSecondPhase = Boolean(boss.phaseTwo?.attacks?.length);
+  return {
+    phaseOne: select(boss.attacks, hasSecondPhase ? 2 : 4),
+    phaseTwo: hasSecondPhase ? select(boss.phaseTwo.attacks, 2) : [],
+  };
+}
+
+export function restoreStageBossAttackSet(boss, attackSet) {
+  if (!boss?.attacks?.length) return null;
+  if (!attackSet) return selectStageBossAttackSet(boss);
+  const hasSecondPhase = Boolean(boss.phaseTwo?.attacks?.length);
+  const validate = (ids, attacks, expectedLength) => {
+    if (!Array.isArray(ids) || ids.length !== expectedLength || new Set(ids).size !== ids.length) {
+      throw new Error('El conjunto de ataques del jefe no es válido.');
+    }
+    const availableIds = new Set(attacks.map(attack => attack.id));
+    if (ids.some(id => typeof id !== 'string' || !availableIds.has(id))) {
+      throw new Error('El conjunto de ataques del jefe no coincide con sus movimientos.');
+    }
+    return [...ids];
+  };
+  return {
+    phaseOne: validate(attackSet.phaseOne, boss.attacks, hasSecondPhase ? 2 : 4),
+    phaseTwo: hasSecondPhase ? validate(attackSet.phaseTwo, boss.phaseTwo.attacks, 2) : [],
+  };
 }
 
 export function getStageBossSprite(boss, phaseTwo = false) {
@@ -650,5 +855,6 @@ const STAGE_BOSS_DIALOGUE_TRANSLATIONS = {
 };
 
 export function localizeStageBossText(message, language = 'es') {
+  if (message && typeof message === 'object') return message[language] || message.es || '';
   return STAGE_BOSS_DIALOGUE_TRANSLATIONS[message]?.[language] || message;
 }

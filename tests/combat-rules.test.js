@@ -54,8 +54,11 @@ import {
   getStageBossSprite,
   localizeStageBossName,
   localizeStageBossText,
+  restoreStageBossAttackSet,
   scaleStageBossStats,
+  selectStageBossAttackSet,
   STAGE_BOSSES,
+  TARRASQUE_BOSS,
 } from '../js/data/stage-bosses.js?test-suite=v2';
 
 const results = document.querySelector('#test-results');
@@ -193,6 +196,34 @@ test('phase bosses have unique sprites, names, and attacks', () => {
   equal(shouldStartBossSecondPhase({ hasSecondPhase: true, phaseTwo: false, health: 0 }), true);
   equal(shouldStartBossSecondPhase({ hasSecondPhase: false, phaseTwo: false, health: 0 }), false);
   equal(shouldStartBossSecondPhase({ hasSecondPhase: true, phaseTwo: true, health: 0 }), false);
+});
+
+test('every custom boss has twelve attacks and each encounter selects four', () => {
+  for (const boss of [...Object.values(STAGE_BOSSES), TARRASQUE_BOSS]) {
+    const totalAttacks = boss.attacks.length + (boss.phaseTwo?.attacks.length || 0);
+    equal(totalAttacks, 12);
+
+    const selected = selectStageBossAttackSet(boss, () => .5);
+    equal(selected.phaseOne.length + selected.phaseTwo.length, 4);
+    equal(new Set([...selected.phaseOne, ...selected.phaseTwo]).size, 4);
+    equal(
+      selected.phaseOne.every(id => boss.attacks.some(attack => attack.id === id)),
+      true,
+    );
+    if (boss.phaseTwo) {
+      equal(
+        selected.phaseTwo.every(id => boss.phaseTwo.attacks.some(attack => attack.id === id)),
+        true,
+      );
+    }
+
+    const restored = restoreStageBossAttackSet(boss, selected);
+    equal(JSON.stringify(restored), JSON.stringify(selected));
+    equal(getStageBossAttack(boss, 1, false, selected.phaseOne).id, selected.phaseOne[0]);
+    if (boss.phaseTwo) {
+      equal(getStageBossAttack(boss, 1, true, selected.phaseTwo).id, selected.phaseTwo[0]);
+    }
+  }
 });
 
 test('stage boss names and combat dialogue follow the selected language', () => {

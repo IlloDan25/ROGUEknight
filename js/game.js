@@ -54,7 +54,10 @@ import {
   getStageBossSprite,
   localizeStageBossName,
   localizeStageBossText,
+  restoreStageBossAttackSet,
   scaleStageBossStats,
+  selectStageBossAttackSet,
+  TARRASQUE_BOSS,
 } from './data/stage-bosses.js';
 import { restoreSaveStatuses } from './data/save-rules.js';
 import { getDialogueSettings, translateDialogue } from './dialogue-settings.js';
@@ -830,6 +833,14 @@ export const Game = (() => {
     }
 
     const stageBoss = getStageBossByName(monster.n);
+    const bossDefinition = stageBoss
+      || (savedLevel === 100 && monster.n === 'Tarrasque' ? TARRASQUE_BOSS : null);
+    if (!bossDefinition && savedEnemy.bossAttackSet != null) {
+      throw new Error('El conjunto de ataques guardado no pertenece a este enemigo.');
+    }
+    const bossAttackSet = bossDefinition
+      ? restoreStageBossAttackSet(bossDefinition, savedEnemy.bossAttackSet)
+      : null;
     const monsterClass = stageBoss?.cl || MONSTER_CLASSES[monster.n] || 'Bestia';
     const savedMaximumHealth = requireSaveNumber(savedEnemy.mx, 'PV máximos del enemigo', 1, 1_000_000_000_000);
     const savedHealth = requireSaveNumber(savedEnemy.hp, 'PV del enemigo', 1, savedMaximumHealth);
@@ -855,6 +866,7 @@ export const Game = (() => {
       damageEvents: requireSaveNumber(savedEnemy.damageEvents ?? 0, 'Golpes recibidos', 0, 1_000_000, true),
       overkillDamage: requireSaveNumber(savedEnemy.overkillDamage ?? 0, 'Daño excedente del enemigo', 0, 1_000_000_000_000),
       phaseTwo: savedEnemy.phaseTwo === true,
+      ...(bossAttackSet ? { bossAttackSet } : {}),
       defeatRecorded: false,
     };
   }
@@ -2255,6 +2267,8 @@ export const Game = (() => {
 
   function createEnemyState(monster, isBoss) {
     const stageBoss = getStageBossByName(monster.n);
+    const bossDefinition = stageBoss
+      || (level === 100 && monster.n === 'Tarrasque' ? TARRASQUE_BOSS : null);
     const combatStats = scaleStageBossStats(stageBoss, getEnemyCombatStats(level, isBoss));
     const monsterClass = stageBoss?.cl || MONSTER_CLASSES[monster.n] || 'Bestia';
     return {
@@ -2274,6 +2288,7 @@ export const Game = (() => {
       damageEvents: 0,
       overkillDamage: 0,
       phaseTwo: false,
+      ...(isBoss && bossDefinition ? { bossAttackSet: selectStageBossAttackSet(bossDefinition) } : {}),
       defeatRecorded: false,
     };
   }
@@ -3849,8 +3864,11 @@ export const Game = (() => {
     const enemyIsStunned = stun || findStatusEffect(enemy.statuses, 'stun');
     const enemyIsAsleep = findStatusEffect(enemy.statuses, 'sleep');
     const stageBoss = getStageBossByName(enemy.n);
+    const bossDefinition = stageBoss
+      || (level === 100 && enemy.n === 'Tarrasque' ? TARRASQUE_BOSS : null);
+    const selectedAttackIds = enemy.bossAttackSet?.[enemy.phaseTwo ? 'phaseTwo' : 'phaseOne'];
     const bossAttack = !enemyIsStunned && !enemyIsAsleep
-      ? getStageBossAttack(stageBoss, bossTurnCount, enemy.phaseTwo)
+      ? getStageBossAttack(bossDefinition, bossTurnCount, enemy.phaseTwo, selectedAttackIds)
       : null;
     if (bossAttack) {
       await typeBossMessage(localizeStageBossText(bossAttack.line, getDialogueSettings().language), 500);
