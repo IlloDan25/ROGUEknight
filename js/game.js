@@ -2946,6 +2946,40 @@ export const Game = (() => {
     const starterTierLevel = tier => currentCharacter === 'varek'
       ? tier === 0 ? 1 : tier * 10
       : [1, 10, 25, 45][tier];
+    const starterSkillTotal = starterLines.reduce((total, line) => total + line.length, 0);
+    const unlockedStarterSkills = starterLines.reduce(
+      (total, line) => total + Math.min(line.length, Math.max(0, currentTier + 1)),
+      0,
+    );
+    const nextTier = currentTier + 1;
+    const maxTierCount = Math.max(0, ...starterLines.map(line => line.length));
+
+    const progress = document.createElement('section');
+    progress.className = 'skill-tree-progress';
+    progress.setAttribute('aria-label', 'Progreso de técnicas iniciales');
+    const progressCopy = document.createElement('div');
+    progressCopy.className = 'skill-tree-progress-copy';
+    const progressTitle = document.createElement('strong');
+    progressTitle.textContent = 'Progreso de técnicas';
+    const progressSummary = document.createElement('span');
+    progressSummary.textContent = nextTier < maxTierCount
+      ? `${unlockedStarterSkills}/${starterSkillTotal} hitos · Próximo nivel ${starterTierLevel(nextTier)}`
+      : `${unlockedStarterSkills}/${starterSkillTotal} hitos · Todas las técnicas iniciales desbloqueadas`;
+    progressCopy.append(progressTitle, progressSummary);
+    const progressTrack = document.createElement('div');
+    progressTrack.className = 'skill-tree-progress-track';
+    progressTrack.setAttribute('role', 'progressbar');
+    progressTrack.setAttribute('aria-label', 'Hitos de técnicas iniciales desbloqueados');
+    progressTrack.setAttribute('aria-valuemin', '0');
+    progressTrack.setAttribute('aria-valuemax', String(starterSkillTotal));
+    progressTrack.setAttribute('aria-valuenow', String(unlockedStarterSkills));
+    const progressFill = document.createElement('span');
+    progressFill.style.setProperty('--progress', `${starterSkillTotal
+      ? (unlockedStarterSkills / starterSkillTotal) * 100
+      : 0}%`);
+    progressTrack.append(progressFill);
+    progress.append(progressCopy, progressTrack);
+    tree.append(progress);
 
     starterLines.forEach((line, lineIndex) => {
       const branch = document.createElement('section');
