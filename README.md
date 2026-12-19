@@ -2,6 +2,10 @@
 
 **ROGUEknight** es un juego de rol por turnos inspirado en los roguelike medievales y en el combate por habilidades. Se juega desde el navegador, conserva partidas localmente o mediante archivos `.sav` y ofrece partidas cooperativas con salas por código.
 
+## Jugar online
+
+[Abrir ROGUEknight online](https://rogueknight-online.onrender.com)
+
 ## Características
 
 - Cuatro personajes jugables:
