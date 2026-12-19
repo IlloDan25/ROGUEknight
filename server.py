@@ -2,6 +2,7 @@
 import argparse
 import json
 import mimetypes
+import os
 import secrets
 import threading
 import time
@@ -314,7 +315,7 @@ ROOMS = RoomStore()
 
 
 class RequestHandler(BaseHTTPRequestHandler):
-    server_version = "RogueKnightLAN/1.0"
+    server_version = "RogueKnight/1.0"
 
     def log_message(self, _format, *_args):
         return
@@ -444,12 +445,17 @@ class RequestHandler(BaseHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Anfitrión LAN local de RogueKnight")
+    parser = argparse.ArgumentParser(description="Servidor de partidas de RogueKnight")
     parser.add_argument("--host", default="0.0.0.0", help="Dirección de escucha (predeterminado: 0.0.0.0)")
-    parser.add_argument("--port", type=int, default=8000, help="Puerto HTTP (predeterminado: 8000)")
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=int(os.environ.get("PORT", "8000")),
+        help="Puerto HTTP (predeterminado: PORT o 8000)",
+    )
     args = parser.parse_args()
     server = ThreadingHTTPServer((args.host, args.port), RequestHandler)
-    print(f"RogueKnight LAN disponible en http://{args.host}:{args.port}")
+    print(f"RogueKnight disponible en http://{args.host}:{args.port}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

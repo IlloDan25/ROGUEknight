@@ -87,7 +87,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
         cache: 'no-store',
       });
     } catch (error) {
-      throw new Error('No se pudo contactar con el servidor del juego. Comprueba que todos abristeis la misma dirección.');
+      throw new Error('No se pudo contactar con el servidor de partidas. Comprueba tu conexión y que el servicio online esté activo.');
     }
 
     const result = await response.json().catch(() => ({}));
@@ -477,7 +477,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       renderCharacterPicker();
       startPolling();
     } catch (error) {
-      report(`${error.message} Para alojar, ejecuta «python3 server.py» (Windows: «py server.py») y abre esta página desde ese equipo.`, true);
+      report(`${error.message} Para jugar online, usa el despliegue público del juego; para probar localmente, inicia «python3 server.py».`, true);
     } finally {
       hostButton.disabled = false;
     }
