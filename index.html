@@ -20,12 +20,14 @@
 
   <section id="welcome-panel" class="welcome-panel" aria-labelledby="welcome-title">
     <img id="welcome-title" class="game-logo" src="./title.png" alt="RogueKnight">
-    <button id="difficulty-open" class="primary-action" type="button">
-      Seleccionar Dificultad
-    </button>
-    <button id="lan-open-button" class="back-action" type="button">Jugar con amigos · código</button>
-    <button id="import-save-button" class="back-action" type="button">Importar partida</button>
-    <button id="settings-open-button" class="back-action" type="button">Configuración</button>
+    <div class="welcome-actions">
+      <button id="difficulty-open" class="primary-action" type="button">
+        Seleccionar Dificultad
+      </button>
+      <button id="lan-open-button" class="back-action" type="button">Jugar con amigos · código</button>
+      <button id="import-save-button" class="back-action" type="button">Importar partida</button>
+      <button id="settings-open-button" class="back-action" type="button">Configuración</button>
+    </div>
     <input id="save-file-input" type="file" accept=".sav,application/json" hidden>
     <p id="import-save-status" class="save-feedback" role="status" aria-live="polite"></p>
   </section>

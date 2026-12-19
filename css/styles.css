@@ -1510,7 +1510,7 @@ button small {
   min-height: 100svh;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: clamp(1.25rem, 5vw, 4rem);
+  padding: clamp(.75rem, 3vh, 2rem) clamp(1.25rem, 5vw, 4rem);
   color: #f7f0e5;
   background: #11121b;
   isolation: isolate;
@@ -1556,18 +1556,40 @@ button small {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1.4rem;
-  padding: clamp(1rem, 5vw, 4rem) 0;
+  gap: clamp(.5rem, 1.2vh, .85rem);
+  padding: clamp(.35rem, 1vh, .65rem) 0;
   animation: title-arrive .7s ease-out both;
 }
 
 .game-logo {
   display: block;
-  width: min(100%, 70rem);
-  max-height: 52vh;
+  width: min(100%, 64rem);
+  max-height: min(43vh, 31rem);
   object-fit: contain;
   object-position: center;
   filter: drop-shadow(0 1rem 1.8rem rgba(0, 0, 0, .55));
+}
+
+.welcome-actions {
+  display: grid;
+  width: min(100%, 22rem);
+  gap: .45rem;
+  padding: .75rem;
+  border: 2px solid #aa8e59;
+  background: rgba(15, 12, 10, .82);
+  box-shadow: inset 0 0 0 2px rgba(255, 240, 207, .08), 0 .75rem 2rem rgba(0, 0, 0, .4);
+}
+
+.welcome-actions .primary-action,
+.welcome-actions .back-action {
+  width: 100%;
+  min-height: 3.1rem;
+  padding: .65rem 1rem;
+  font-size: 1rem;
+}
+
+.welcome-panel > #import-save-status:empty {
+  display: none;
 }
 
 .primary-action,
@@ -1899,12 +1921,12 @@ button small {
 
   .welcome-panel {
     max-height: 100%;
-    gap: clamp(.5rem, 1.5vh, 1.4rem);
-    padding-block: clamp(.5rem, 2vh, 1.5rem);
+    gap: clamp(.35rem, 1vh, .75rem);
+    padding-block: clamp(.25rem, 1vh, .65rem);
   }
 
   .game-logo {
-    max-height: min(52vh, 36rem);
+    max-height: min(43vh, 31rem);
   }
 
   .difficulty-panel {
@@ -2580,6 +2602,10 @@ button small {
     gap: 1rem;
   }
 
+  .welcome-actions {
+    width: min(100%, 22rem);
+  }
+
   .game-logo {
     max-height: 44vh;
   }
@@ -2647,6 +2673,28 @@ button small {
   .player-effects {
     left: 36%;
     max-width: 30%;
+  }
+}
+
+@media (max-height: 520px) and (min-width: 641px) {
+  .welcome-panel {
+    gap: .35rem;
+    padding-block: .25rem;
+  }
+
+  .game-logo {
+    max-height: 36vh;
+  }
+
+  .welcome-actions {
+    gap: .25rem;
+    padding: .5rem;
+  }
+
+  .welcome-actions .primary-action,
+  .welcome-actions .back-action {
+    min-height: 2.6rem;
+    padding-block: .45rem;
   }
 }
 
