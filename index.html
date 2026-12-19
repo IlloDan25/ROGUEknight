@@ -23,7 +23,7 @@
     <button id="difficulty-open" class="primary-action" type="button">
       Seleccionar Dificultad
     </button>
-    <button id="lan-open-button" class="back-action" type="button">Jugar en LAN con amigos</button>
+    <button id="lan-open-button" class="back-action" type="button">Jugar con amigos · código</button>
     <button id="import-save-button" class="back-action" type="button">Importar partida</button>
     <button id="settings-open-button" class="back-action" type="button">Configuración</button>
     <input id="save-file-input" type="file" accept=".sav,application/json" hidden>
@@ -34,7 +34,7 @@
     <header class="difficulty-heading">
       <div>
         <p class="screen-kicker">Cooperativo · 2–4 jugadores</p>
-        <h1 id="lan-title">Partida en red local</h1>
+        <h1 id="lan-title">Partida cooperativa</h1>
       </div>
       <button id="lan-close-button" class="back-action" type="button">Volver</button>
     </header>
@@ -45,21 +45,19 @@
         <input id="lan-player-name" maxlength="24" autocomplete="nickname" value="Jugador">
         <p id="lan-character-label" class="lan-field-label">Elige tu personaje</p>
         <div id="lan-player-character" class="lan-character-grid" role="radiogroup" aria-labelledby="lan-character-label"></div>
-        <button id="lan-host-button" class="primary-action" type="button">Crear partida en este equipo</button>
+        <button id="lan-host-button" class="primary-action" type="button">Crear sala y compartir código</button>
       </section>
       <section class="lan-card" aria-labelledby="lan-join-title">
-        <h2 id="lan-join-title">Unirse a un amigo</h2>
-        <label for="lan-host-address">IP del anfitrión</label>
-        <input id="lan-host-address" autocomplete="off" placeholder="192.168.1.10" inputmode="url">
-        <label for="lan-host-port">Puerto</label>
-        <input id="lan-host-port" type="number" min="1" max="65535" value="8000" inputmode="numeric">
-        <button id="lan-connect-button" class="inventory-secondary" type="button">Conectar con el anfitrión</button>
-        <p class="lan-hint">Abre RogueKnight desde la IP y el puerto del anfitrión. En Android puedes conectarte desde el navegador.</p>
+        <h2 id="lan-join-title">Unirse con código</h2>
+        <label for="lan-room-code-input">Código de sala</label>
+        <input id="lan-room-code-input" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123" aria-describedby="lan-code-hint">
+        <button id="lan-connect-button" class="inventory-secondary" type="button">Unirse a la sala</button>
+        <p id="lan-code-hint" class="lan-hint">Introduce el código que comparte el anfitrión. Todos deben abrir esta misma dirección del juego.</p>
       </section>
     </div>
     <section id="lan-room" class="lan-room" aria-label="Sala de juego" hidden>
       <h2>Sala <span id="lan-room-code"></span></h2>
-      <p id="lan-room-address" class="lan-hint"></p>
+      <p id="lan-room-address" class="lan-hint">Comparte el código con tus amigos.</p>
       <ol id="lan-player-list" class="lan-player-list"></ol>
       <p id="lan-turn-status" class="save-feedback" role="status" aria-live="polite"></p>
       <button id="lan-start-button" class="primary-action" type="button" hidden>Empezar partida</button>
@@ -210,6 +208,13 @@
 
     <div class="sh" aria-hidden="true"></div>
     <div id="kw"><img class="spr" id="kimg" alt="Caballero con armadura" src="./sprites/knight.png"><i id="tg"></i><i id="rg"></i></div>
+    <div id="party-action-toast" class="party-action-toast" role="status" aria-live="polite" hidden>
+      <img id="party-action-image" alt="" aria-hidden="true">
+      <div class="party-action-copy">
+        <span id="party-action-player"></span>
+        <strong id="party-action-name"></strong>
+      </div>
+    </div>
 
     <!-- Recursos del jugador y barras de estado -->
     <section id="ps" aria-label="Estado del personaje">
@@ -393,7 +398,7 @@
       <div class="key-binding-row"><span>Habilidad 3</span><button type="button" data-key-binding="skill3">3</button></div>
       <div class="key-binding-row"><span>Habilidad 4</span><button type="button" data-key-binding="skill4">4</button></div>
       <div class="key-binding-row"><span>Abrir mochila</span><button type="button" data-key-binding="inventory">I</button></div>
-      <div class="key-binding-row"><span>Parry</span><button type="button" data-key-binding="parry">Espacio</button></div>
+      <div class="key-binding-row"><span>Parry de Solaris</span><button type="button" data-key-binding="parry">Espacio</button></div>
       <div class="key-binding-row"><span>Acelerar diálogo</span><button type="button" data-key-binding="dialogue">Intro</button></div>
     </fieldset>
     <p id="settings-feedback" class="save-feedback" role="status" aria-live="polite"></p>

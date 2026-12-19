@@ -7,10 +7,13 @@ import {
   getKarmaEchoDamage,
   getMirrorAttackStats,
   getInitialRouteState,
+  hasParryMechanic,
   getParryMessage,
   getShooterAimBonusPercent,
   getStolenBuffPower,
   getVarekStarterDamageMultiplier,
+  applyPartyDeckCardEffect,
+  applyPartyRewardEffect,
   isSabotagedAction,
   passesStatusChance,
   SCROLL_REWARD_WEIGHT,
@@ -19,9 +22,10 @@ import {
   shouldSpawnDoubleEncounter,
   shouldMimicHealing,
   shouldTickStatusDamage,
+  restorePartyMemberAfterBoss,
   tickStatusDuration,
   tickStatusDurations,
-} from '../js/data/combat-rules.js?test-suite=v7';
+} from '../js/data/combat-rules.js?test-suite=v9';
 import { createRunTracker } from '../js/run-tracker.js?test-suite=v1';
 import { restoreSaveStatuses } from '../js/data/save-rules.js?test-suite=v1';
 import {
@@ -221,6 +225,43 @@ test('Tirador aim grows by two points at each ten-level tier', () => {
   equal(getShooterAimBonusPercent(91), 20);
   equal(getShooterAimBonusPercent(100), 20);
   equal(getShooterAimBonusPercent(0), 0);
+});
+
+test('only Solaris uses the parry mechanic', () => {
+  for (const character of ['solaris', 'jeanne', 'vanitas', 'varek', 'shooter']) {
+    equal(hasParryMechanic(character), character === 'solaris');
+  }
+});
+
+test('Varek shares the healing, shield, and attack buff cards with party members', () => {
+  const member = { hp: 50, playerStatuses: [] };
+  applyPartyDeckCardEffect(member, { type: 'heal', amount: 20, maxHealth: 60 });
+  equal(member.hp, 60);
+  applyPartyDeckCardEffect(member, { type: 'barrier', reduction: 35 });
+  equal(member.playerStatuses[0].id, 'barrier');
+  equal(member.playerStatuses[0].reduction, 35);
+  applyPartyDeckCardEffect(member, { type: 'attack', bonus: 5 });
+  const attackBuff = member.playerStatuses.find(status => status.id === 'roulette-attack');
+  equal(attackBuff.bonus, 5);
+  equal(attackBuff.turns, 2);
+  equal(attackBuff.deferFirstTick, true);
+});
+
+test('party boss rewards and recovery update each member save state', () => {
+  const member = {
+    hp: 40,
+    mp: 4,
+    bag: { pot: 0 },
+    bonuses: { hp: 0 },
+  };
+  applyPartyRewardEffect(member, { type: 'item', key: 'pot' });
+  applyPartyRewardEffect(member, { type: 'bonus', key: 'hp', amount: 25, hp: 25 });
+  equal(member.bag.pot, 1);
+  equal(member.bonuses.hp, 25);
+  equal(member.hp, 65);
+  restorePartyMemberAfterBoss(member, 125, 40);
+  equal(member.hp, 125);
+  equal(member.mp, 40);
 });
 
 test('Tirador skills reserve ammo for shots and preserve a free physical fallback', () => {

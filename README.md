@@ -1,6 +1,6 @@
 # ROGUEknight
 
-**ROGUEknight** es un juego de rol por turnos inspirado en los roguelike medievales y en el combate por habilidades. Se juega desde el navegador, conserva partidas localmente o mediante archivos `.sav` y ofrece partidas cooperativas por red local.
+**ROGUEknight** es un juego de rol por turnos inspirado en los roguelike medievales y en el combate por habilidades. Se juega desde el navegador, conserva partidas localmente o mediante archivos `.sav` y ofrece partidas cooperativas con salas por código.
 
 ## Características
 
@@ -11,11 +11,12 @@
   - **Varek**, gambler vampiro con Baraja Sangrienta, sangrado y robo de vida.
 - Más de 800 habilidades y rutas de progresión distribuidas entre los personajes.
 - Combates por turnos contra monstruos, jefes por decena de ronda y jefe final en la ronda 100.
-- Nueve jefes fijos en las rondas 10–90, con HUD temático, ataques propios y fases dobles para el Sacristán, el Oráculo y el Caballero de la Vigilia Roja.
+- Nueve jefes fijos en las rondas 10–90, con HUD temático, ataques propios y fases dobles para el Sacristán, el Oráculo y el Caballero de la Vigilia Roja; el Tarrasque tiene su propio HUD final.
 - Encuentros individuales y dobles.
 - Sistema de rarezas, pergaminos, inventario, estados alterados, afinidades y objetos.
 - Guardado e importación de partidas en archivos `.sav`.
-- Partidas cooperativas LAN para 2–4 jugadores.
+- Partidas cooperativas para 2–4 jugadores con salas por código.
+- Avisos animados en tiempo real de las habilidades y objetos que usa cada compañero.
 - Chat del equipo dentro de la sala y durante el combate.
 - Interfaz adaptable a escritorio y móvil.
 - Compatible con navegadores modernos en **Windows, Linux y Android**.
@@ -59,27 +60,25 @@ cd ruta/a/ROGUEknight
 python server.py
 ```
 
-Los demás dispositivos pueden entrar usando la IP del teléfono y el puerto `8000`.
+Los demás dispositivos abren la misma dirección del juego y se unen con el código de sala.
 
-## Jugar por LAN con amigos
+## Jugar con amigos usando un código
 
 1. El anfitrión ejecuta `python3 server.py` o `py server.py`.
-2. El anfitrión abre `http://localhost:8000`.
-3. Pulsa **Jugar en LAN con amigos** y después **Crear partida en este equipo**.
-4. Comparte con los invitados la IP local del anfitrión y el puerto `8000`, por ejemplo:
-
-   ```text
-   http://192.168.1.25:8000
-   ```
-
-5. Cada invitado abre esa dirección, elige nombre y personaje y pulsa **Conectar**.
+2. Todos abren la misma dirección del juego. El anfitrión puede abrir `http://localhost:8000` en su equipo.
+3. Pulsa **Jugar con amigos · código** y después **Crear sala y compartir código**.
+4. El anfitrión comparte el código de seis caracteres que aparece en la sala.
+5. Cada invitado abre esa misma dirección del juego, elige nombre y personaje, escribe el código y pulsa **Unirse a la sala**.
 6. No se puede elegir un personaje que ya haya tomado otro jugador.
 7. El anfitrión inicia la partida cuando haya al menos dos jugadores.
 8. El equipo puede hablar desde el chat de la sala y desde el chat lateral durante el combate.
 
-Cada jugador controla su personaje. El anfitrión comienza el ciclo de turnos y el control pasa al siguiente jugador hasta volver al anfitrión.
+El código evita escribir la IP en el menú, pero no sustituye al servidor que mantiene la sala: todos deben abrir la misma dirección del juego. `server.py` está pensado para partidas en una red local; para jugar desde redes distintas hace falta alojar el juego y su servidor en una dirección pública segura.
 
-Todos los dispositivos deben estar en la misma red local. Si Windows pregunta por el firewall, permite el acceso privado al puerto TCP `8000`.
+Cada jugador controla su personaje. El anfitrión comienza el ciclo de turnos y el control pasa al siguiente jugador hasta volver al anfitrión.
+Al derrotar a un jefe, todo el equipo recibe botín, una recompensa común y recuperación completa de vida y maná. Las cartas de curación, escudo y mejora de ataque de la Baraja Sangrienta de Varek también benefician a sus compañeros; la carta de daño sigue afectando solo al enemigo.
+
+En una red local, todos los dispositivos deben estar conectados a la misma Wi‑Fi. Si Windows pregunta por el firewall, permite el acceso privado al puerto TCP `8000`.
 
 ## Jugar sin LAN
 

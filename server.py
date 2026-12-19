@@ -60,6 +60,8 @@ class RoomStore:
             "hostId": room["hostId"],
             "activePlayerId": room["activePlayerId"],
             "revision": room["revision"],
+            "actionRevision": room["actionRevision"],
+            "action": room["action"],
             "players": [
                 {
                     "id": player["id"],
@@ -86,6 +88,8 @@ class RoomStore:
     def _validate_party_snapshot(room, state, expected_active_index):
         if not isinstance(state, dict) or state.get("version") != 1:
             raise RoomError("El estado cooperativo de la partida no es válido.")
+        if "finished" in state and type(state["finished"]) is not bool:
+            raise RoomError("El estado de finalización cooperativo no es válido.")
         expected_players = [
             {"id": player["id"], "name": player["name"], "character": player["character"]}
             for player in room["players"]
@@ -119,6 +123,8 @@ class RoomStore:
                 "activePlayerId": player["id"],
                 "players": [player],
                 "revision": 0,
+                "actionRevision": 0,
+                "action": None,
                 "state": None,
                 "chat": [],
             }
@@ -178,6 +184,35 @@ class RoomStore:
         with self.lock:
             room = self._get_room(code)
             self._authenticate(room, player_id, token)
+            return self._public_room(room)
+
+    def publish_action(self, code, player_id, token, kind, name):
+        if not isinstance(kind, str) or kind not in {"skill", "item"}:
+            raise RoomError("El tipo de acción no es válido.")
+        if not isinstance(name, str):
+            raise RoomError("El nombre de la acción no es válido.")
+        clean_name = " ".join(name.split()).strip()
+        if not clean_name or len(clean_name) > 80:
+            raise RoomError("El nombre de la acción debe tener entre 1 y 80 caracteres.")
+        with self.lock:
+            room = self._get_room(code)
+            player = self._authenticate(room, player_id, token)
+            if room["status"] != "running":
+                raise RoomError("La partida todavía no ha comenzado.", 409)
+            if room["state"].get("finished"):
+                raise RoomError("La partida cooperativa ya ha terminado.", 409)
+            if player["id"] != room["activePlayerId"]:
+                raise RoomError("No es el turno de este jugador.", 409)
+            room["actionRevision"] += 1
+            room["action"] = {
+                "id": room["actionRevision"],
+                "playerId": player["id"],
+                "playerName": player["name"],
+                "character": player["character"],
+                "kind": kind,
+                "name": clean_name,
+                "timestamp": int(time.time() * 1000),
+            }
             return self._public_room(room)
 
     def update_profile(self, code, player_id, token, name, character):
@@ -245,6 +280,8 @@ class RoomStore:
             player = self._authenticate(room, player_id, token)
             if room["status"] != "running":
                 raise RoomError("La partida todavía no ha comenzado.", 409)
+            if room["state"].get("finished"):
+                raise RoomError("La partida cooperativa ya ha terminado.", 409)
             if player["id"] != room["activePlayerId"]:
                 raise RoomError("No es el turno de este jugador.", 409)
             player_ids = [member["id"] for member in room["players"]]
@@ -353,6 +390,15 @@ class RequestHandler(BaseHTTPRequestHandler):
                     self._send_json(201, ROOMS.join(code, data.get("name"), data.get("character")))
                     return
                 player_id, token = self._player_credentials(data)
+                if action == "action":
+                    self._send_json(200, ROOMS.publish_action(
+                        code,
+                        player_id,
+                        token,
+                        data.get("kind"),
+                        data.get("name"),
+                    ))
+                    return
                 if action == "profile":
                     self._send_json(200, ROOMS.update_profile(
                         code,

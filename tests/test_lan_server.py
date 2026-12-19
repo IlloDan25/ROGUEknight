@@ -32,6 +32,10 @@ class RoomStoreTests(unittest.TestCase):
         self.assertNotIn("token", room["players"][0])
         self.assertEqual(self.rooms.discover()["code"], self.code)
 
+    def test_room_code_is_case_insensitive(self):
+        guest = self.rooms.join(self.code.lower(), "Invitado", "jeanne")
+        self.assertEqual(guest["room"]["code"], self.code)
+
     def test_players_can_change_name_and_character_during_lobby(self):
         guest = self.join_guest()
         updated = self.rooms.update_profile(
@@ -163,9 +167,87 @@ class RoomStoreTests(unittest.TestCase):
                 self.party_snapshot(guest, 0, 3),
             )
 
+    def test_finished_party_snapshot_is_validated_and_locks_the_room(self):
+        guest = self.join_guest()
+        invalid_state = self.party_snapshot(guest, 0, 1)
+        invalid_state["finished"] = "yes"
+        with self.assertRaisesRegex(RoomError, "finalización"):
+            self.rooms.start(
+                self.code,
+                self.host["playerId"],
+                self.host["token"],
+                invalid_state,
+            )
+
+        self.rooms.start(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            self.party_snapshot(guest, 0, 1),
+        )
+        finished_state = self.party_snapshot(guest, 1, 100)
+        finished_state["finished"] = True
+        self.rooms.sync(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            finished_state,
+        )
+        with self.assertRaisesRegex(RoomError, "ya ha terminado"):
+            self.rooms.publish_action(
+                self.code,
+                guest["playerId"],
+                guest["token"],
+                "skill",
+                "Ataque",
+            )
+        with self.assertRaisesRegex(RoomError, "ya ha terminado"):
+            self.rooms.sync(
+                self.code,
+                guest["playerId"],
+                guest["token"],
+                self.party_snapshot(guest, 0, 100),
+            )
+
     def test_room_requires_two_players_before_starting(self):
         with self.assertRaisesRegex(RoomError, "al menos dos"):
             self.rooms.start(self.code, self.host["playerId"], self.host["token"], {"version": 1})
+
+    def test_active_player_can_publish_action_for_the_party(self):
+        guest = self.join_guest()
+        state = self.party_snapshot(guest, 0, 1)
+        with self.assertRaisesRegex(RoomError, "todavía no ha comenzado"):
+            self.rooms.publish_action(self.code, self.host["playerId"], self.host["token"], "skill", "Tiro certero")
+
+        started = self.rooms.start(self.code, self.host["playerId"], self.host["token"], state)
+        room = self.rooms.publish_action(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            "skill",
+            "  Tiro   certero ",
+        )
+        self.assertEqual(room["actionRevision"], 1)
+        self.assertEqual(room["revision"], started["revision"])
+        self.assertEqual(room["action"]["name"], "Tiro certero")
+        self.assertEqual(room["action"]["character"], "solaris")
+
+        with self.assertRaisesRegex(RoomError, "No es el turno"):
+            self.rooms.publish_action(
+                self.code,
+                guest["playerId"],
+                guest["token"],
+                "skill",
+                "Llama arcana",
+            )
+        with self.assertRaisesRegex(RoomError, "tipo de acción"):
+            self.rooms.publish_action(
+                self.code,
+                self.host["playerId"],
+                self.host["token"],
+                [],
+                "Acción inválida",
+            )
 
     def test_invalid_credentials_cannot_read_or_change_room(self):
         with self.assertRaisesRegex(RoomError, "sesión de jugador"):

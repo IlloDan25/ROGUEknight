@@ -31,6 +31,64 @@ export function getShooterAimBonusPercent(level) {
   return 2 * (1 + Math.floor((level - 1) / 10));
 }
 
+export function hasParryMechanic(character) {
+  return character === 'solaris';
+}
+
+export function applyPartyDeckCardEffect(memberState, effect) {
+  if (effect.type === 'heal') {
+    memberState.hp = Math.min(effect.maxHealth, memberState.hp + effect.amount);
+    return;
+  }
+
+  const statuses = memberState.playerStatuses;
+  if (effect.type === 'barrier') {
+    let barrier = statuses.find(status => status.id === 'barrier');
+    if (!barrier) {
+      barrier = { id: 'barrier', label: '', shield: 0 };
+      statuses.push(barrier);
+    }
+    barrier.reduction = effect.reduction;
+    barrier.label = `Escudo ${effect.reduction}%`;
+    return;
+  }
+
+  if (effect.type === 'attack') {
+    const existingIndex = statuses.findIndex(status => status.id === 'roulette-attack');
+    if (existingIndex >= 0) statuses.splice(existingIndex, 1);
+    statuses.push({
+      id: 'roulette-attack',
+      label: `Ataque +${effect.bonus}`,
+      bonus: effect.bonus,
+      turns: 2,
+      deferFirstTick: true,
+    });
+    return;
+  }
+
+  throw new Error(`Efecto de carta compartida desconocido: ${effect.type}`);
+}
+
+export function applyPartyRewardEffect(memberState, effect) {
+  if (effect.type === 'item') {
+    memberState.bag[effect.key] = (memberState.bag[effect.key] || 0) + 1;
+    return;
+  }
+
+  if (effect.type === 'bonus') {
+    memberState.bonuses[effect.key] = (memberState.bonuses[effect.key] || 0) + effect.amount;
+    if (effect.hp) memberState.hp += effect.hp;
+    return;
+  }
+
+  throw new Error(`Efecto de recompensa cooperativa desconocido: ${effect.type}`);
+}
+
+export function restorePartyMemberAfterBoss(memberState, maxHealth, maxMana) {
+  memberState.hp = maxHealth;
+  memberState.mp = maxMana;
+}
+
 export function getInitialRouteState() {
   return {
     vanitasPath: null,
