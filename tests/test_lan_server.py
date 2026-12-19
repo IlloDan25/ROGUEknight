@@ -55,6 +55,17 @@ class RoomStoreTests(unittest.TestCase):
         )
         self.assertEqual(unchanged["revision"], 2)
 
+    def test_players_can_choose_shooter_during_lobby(self):
+        guest = self.join_guest()
+        updated = self.rooms.update_profile(
+            self.code,
+            guest["playerId"],
+            guest["token"],
+            "Invitado",
+            "shooter",
+        )
+        self.assertEqual(updated["players"][1]["character"], "shooter")
+
     def test_profile_update_rejects_taken_character_and_invalid_name(self):
         guest = self.join_guest()
         with self.assertRaisesRegex(RoomError, "ya está elegido") as duplicate:

@@ -115,11 +115,12 @@
         <p class="class-role">Gambler · Vampiro</p>
       </button>
 
-      <article class="class-option class-option--development" aria-label="Personaje 5, en desarrollo">
-        <span class="class-number">05 · Próximamente</span>
-        <span class="class-lock" aria-hidden="true">?</span>
-        <h2>???</h2>
-      </article>
+      <button id="select-shooter" class="class-option class-option--shooter" data-character="shooter" type="button" role="radio" aria-checked="false" tabindex="-1">
+        <span class="class-number">05</span>
+        <img class="class-portrait" src="./sprites/shooterfront.png" alt="">
+        <h2>Tirador</h2>
+        <p class="class-role">Tirador</p>
+      </button>
       <article class="class-option class-option--development" aria-label="Personaje 6, en desarrollo">
         <span class="class-number">06 · Próximamente</span>
         <span class="class-lock" aria-hidden="true">?</span>
@@ -225,6 +226,14 @@
           <span class="gauge-track" role="progressbar" aria-label="Vida del personaje" aria-valuemin="0" aria-valuemax="100"><i id="pbar"></i></span>
         </div>
       </div>
+      <div id="shooter-ammo-meter" class="shooter-ammo-meter" hidden>
+        <div class="shooter-ammo-heading">
+          <span>Balas</span>
+          <output id="shooter-ammo-value">0/6</output>
+          <span class="shooter-aim-value">Puntería <output id="shooter-aim-value">+0%</output></span>
+        </div>
+        <div id="shooter-ammo-chambers" class="shooter-ammo-chambers" role="progressbar" aria-label="Balas de escopeta" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0"></div>
+      </div>
       <div id="status-player" class="effect-indicators player-effects" aria-label="Estados del personaje" aria-live="polite"></div>
       <div id="witch-barrier-meter" class="gauge gauge--barrier witch-barrier-meter" hidden>
         <span class="gauge-label">Barrera mágica</span>
@@ -251,6 +260,17 @@
         <span id="damage-label">Daño</span>
         <output id="dmg" aria-labelledby="damage-label">—</output>
         <button id="bagb" type="button" aria-label="Abrir mochila">Mochila</button>
+        <aside id="lan-game-chat" class="lan-game-chat" aria-label="Chat de la partida LAN" hidden>
+          <button id="lan-game-chat-toggle" class="lan-game-chat-toggle" type="button" aria-label="Abrir chat del equipo" aria-expanded="false">Chat</button>
+          <section id="lan-game-chat-body" class="lan-game-chat-body" aria-labelledby="lan-game-chat-title" hidden>
+            <h2 id="lan-game-chat-title">Chat del equipo</h2>
+            <div id="lan-game-chat-log" class="lan-chat-log" role="log" aria-live="polite"></div>
+            <div class="lan-chat-input-row">
+              <input id="lan-game-chat-input" maxlength="500" autocomplete="off" placeholder="Escribe un mensaje">
+              <button id="lan-game-chat-send" class="inventory-secondary" type="button">Enviar</button>
+            </div>
+          </section>
+        </aside>
       </div>
     </section>
   </footer>
@@ -323,18 +343,6 @@
     </div>
   </div>
 </main>
-
-<aside id="lan-game-chat" class="lan-game-chat" aria-label="Chat de la partida LAN" hidden>
-  <button id="lan-game-chat-toggle" class="lan-game-chat-toggle" type="button" aria-expanded="false">Chat del equipo</button>
-  <section id="lan-game-chat-body" class="lan-game-chat-body" aria-labelledby="lan-game-chat-title" hidden>
-    <h2 id="lan-game-chat-title">Chat del equipo</h2>
-    <div id="lan-game-chat-log" class="lan-chat-log" role="log" aria-live="polite"></div>
-    <div class="lan-chat-input-row">
-      <input id="lan-game-chat-input" maxlength="500" autocomplete="off" placeholder="Escribe un mensaje">
-      <button id="lan-game-chat-send" class="inventory-secondary" type="button">Enviar</button>
-    </div>
-  </section>
-</aside>
 
 <div id="game-menu-modal" class="inventory-overlay" hidden>
   <section class="frame frame--menu" role="dialog" aria-modal="true" aria-labelledby="game-menu-title">

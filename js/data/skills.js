@@ -1225,6 +1225,47 @@ export const VAREK_STARTER_SKILLS = [
   },
 ].map((skill, line) => ({ ...skill, line, tier: 0 }));
 
+export const SHOOTER_STARTER_SKILLS = [
+  {
+    id: 'shooter-starter-aimed-shot', starter: true, t: 'fis', n: 'Tiro certero', dt: 'Perforante',
+    p: 13, a: 96, c: 0, ammoCost: 1, isShot: true, sprite: 'conjuration/force_lance',
+    d: 'Un disparo preciso que consume una bala.',
+  },
+  {
+    id: 'shooter-starter-buttstroke', starter: true, t: 'fis', n: 'Culatazo', dt: 'Contundente',
+    p: 9, a: 100, c: 0, sprite: 'earth/shatter',
+    d: 'Golpea con la culata cuando conviene ahorrar munición.',
+  },
+  {
+    id: 'shooter-starter-arcane-round', starter: true, t: 'mix', n: 'Cartucho arcano', dt: 'Perforante + Arcano',
+    damageTypes: ['Perforante', 'Arcano'], p: 13, a: 94, c: 4, ammoCost: 1, isShot: true,
+    sprite: 'conjuration/magic_dart',
+    d: 'Imbuye una bala con magia. Consume una bala y 4 MP.',
+  },
+  {
+    id: 'shooter-starter-scattershot', starter: true, t: 'fis', n: 'Disparo de perdigones', dt: 'Perforante',
+    p: 11, a: 91, c: 0, cbonus: 5, ammoCost: 1, isShot: true, sprite: 'earth/iron_shot',
+    d: 'Una descarga amplia con probabilidad crítica adicional. Consume una bala.',
+  },
+].map((skill, line) => ({ ...skill, line, tier: 0 }));
+
+export const SHOOTER_SKILL_LINES = SHOOTER_STARTER_SKILLS.map((starter, line) =>
+  Array.from({ length: 4 }, (_, tier) => ({
+    ...starter,
+    n: tier ? `${starter.n} ${['', 'II', 'III', 'IV'][tier]}` : starter.n,
+    tier,
+    p: starter.p + tier * (line === 1 ? 4 : 5),
+    a: Math.min(100, starter.a + tier * 2),
+    c: starter.c + (line === 2 ? tier * 2 : 0),
+    cbonus: (starter.cbonus || 0) + tier * 2,
+    d: tier
+      ? `${starter.d} Mejora de rango ${tier}.`
+      : starter.d,
+  })),
+);
+
+export const SHOOTER_SKILLS = [];
+
 const VAREK_TIER_SUFFIXES = ['', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
 
 export const VAREK_SKILL_LINES = VAREK_STARTER_SKILLS.map((starter, line) =>
@@ -1409,6 +1450,12 @@ const GENERATED_SKILL_NAMES = {
     types: ['Corte', 'Arcano', 'Sangre', 'Sagrado', 'Veneno', 'Vacío'],
     sprites: ['enchantment/spectral_weapon', 'necromancy/vampiric_draining', 'poison/venom_bolt', 'translocation/dispersal'],
   },
+  shooter: {
+    forms: ['Disparo', 'Bala', 'Perdigón', 'Cartucho', 'Ráfaga', 'Tiro', 'Proyectil', 'Salva', 'Chispa', 'Estallido', 'Cañonazo', 'Trueno', 'Impacto', 'Certero', 'Cargado', 'Rebote', 'Ruptura', 'Descarga', 'Pólvora', 'Último'],
+    epithets: ['Certero', 'Arcano', 'de Plomo', 'de la Frontera', 'Imbuido', 'Perforante', 'Rúnico', 'del Cazador', 'de Pólvora', 'Final'],
+    types: ['Perforante', 'Arcano', 'Fuego', 'Rúnico', 'Contundente', 'Cósmico'],
+    sprites: ['conjuration/force_lance', 'conjuration/magic_dart', 'earth/iron_shot', 'fire/throw_flame'],
+  },
 };
 
 function createGeneratedSkills(character, count) {
@@ -1425,21 +1472,32 @@ function createGeneratedSkills(character, count) {
     const isHeal = supportKind === 0;
     const isBarrier = supportKind === 1;
     const isSupport = isHeal || isBarrier;
-    const type = naming.types[index % naming.types.length];
+    const isShooter = character === 'shooter';
+    const isHybridShot = isShooter && index % 4 === 2 && !isSupport;
+    const isShot = isShooter && index % 4 !== 1 && !isSupport;
+    const type = isHybridShot ? 'Perforante + Arcano' : naming.types[index % naming.types.length];
     const form = naming.forms[index % naming.forms.length];
     const epithet = naming.epithets[Math.floor(index / naming.forms.length) % naming.epithets.length];
     const skill = {
       id: `${character}-generated-${String(generatedIndex).padStart(3, '0')}`,
       minLevel: GENERATED_SKILL_LEVELS[levelBand],
-      t: isSupport ? 'sup' : character === 'vanitas' && index % 3 === 0 ? 'book' : index % 3 === 0 ? 'fis' : 'mag',
+      t: isSupport ? 'sup'
+        : isShooter ? isShot ? isHybridShot ? 'mix' : 'fis' : 'fis'
+          : character === 'vanitas' && index % 3 === 0 ? 'book' : index % 3 === 0 ? 'fis' : 'mag',
       n: `${form} ${epithet}`,
       dt: type,
       p: isSupport ? 0 : 13 + levelBand * 6 + index % 6 * 2,
       a: 88 + index % 13,
-      c: 2 + levelBand * 2 + index % 3,
+      c: isShooter ? isHybridShot ? 3 + levelBand * 2 : 0 : 2 + levelBand * 2 + index % 3,
       sprite: naming.sprites[index % naming.sprites.length],
       d: '',
     };
+
+    if (isShot) {
+      skill.isShot = true;
+      skill.ammoCost = 1;
+      if (isHybridShot) skill.damageTypes = ['Perforante', 'Arcano'];
+    }
 
     if (isSupport) {
       if (isHeal) {
@@ -1518,11 +1576,13 @@ fillSkillCatalog(VANITAS_SKILLS, 'vanitas', VANITAS_STARTER_SKILLS.length + VANI
   ...Object.values(VANITAS_FORMS).flatMap(form => form.skills),
 ]);
 fillSkillCatalog(VAREK_SKILLS, 'varek', VAREK_STARTER_SKILLS.length, VAREK_STARTER_SKILLS);
+fillSkillCatalog(SHOOTER_SKILLS, 'shooter', SHOOTER_STARTER_SKILLS.length, SHOOTER_STARTER_SKILLS);
 
 decorateSkillCatalog(SOLARIS_SKILLS, 1);
 decorateSkillCatalog(JEANNE_SKILLS, 2);
 decorateSkillCatalog(VANITAS_SKILLS, 3);
 decorateSkillCatalog(VAREK_SKILLS, 4);
+decorateSkillCatalog(SHOOTER_SKILLS, 9);
 decorateSkillCatalog(SOLARIS_STARTER_SKILLS, 5);
 decorateSkillCatalog(JEANNE_STARTER_SKILLS, 6);
 decorateSkillCatalog(VANITAS_STARTER_SKILLS, 7);
@@ -1531,4 +1591,6 @@ decorateSkillLines(SOLARIS_SKILL_LINES, 5);
 decorateSkillLines(JEANNE_SKILL_LINES, 6);
 decorateSkillLines(VANITAS_SKILL_LINES, 7);
 decorateSkillLines(VAREK_SKILL_LINES, 8);
+decorateSkillCatalog(SHOOTER_STARTER_SKILLS, 10);
+decorateSkillLines(SHOOTER_SKILL_LINES, 10);
 Object.values(VANITAS_FORMS).forEach((form, index) => decorateSkillCatalog(form.skills, 9 + index));

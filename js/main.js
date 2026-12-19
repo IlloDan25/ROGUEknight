@@ -39,6 +39,12 @@ const characterDetails = {
 		description: 'Convierte cada herida en una apuesta. Su Baraja Sangrienta altera el combate y el sangrado alimenta su recuperación.',
 		stats: 'Robo de vida · Sangrado',
 	},
+	shooter: {
+		name: 'Tirador',
+		role: 'Tirador',
+		description: 'Mide cada cartucho: combina disparos precisos, pólvora arcana y golpes de culata. Las pociones le curan un 10% más.',
+		stats: 'Tambor de 6 balas · Puntería +2% por cada 10 rondas',
+	},
 };
 const characterDetailName = document.getElementById('character-detail-name');
 const characterDetailRole = document.getElementById('character-detail-role');

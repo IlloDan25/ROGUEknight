@@ -15,6 +15,9 @@ import {
   VAREK_SKILLS,
   VAREK_SKILL_LINES,
   VAREK_STARTER_SKILLS,
+  SHOOTER_SKILLS,
+  SHOOTER_SKILL_LINES,
+  SHOOTER_STARTER_SKILLS,
   SKILL_RARITIES,
 } from './data/skills.js';
 import {
@@ -27,6 +30,7 @@ import {
   getKarmaEchoDamage,
   getMirrorAttackStats,
   getParryMessage,
+  getShooterAimBonusPercent as getShooterAimBonusForLevel,
   getStolenBuffPower,
   getVarekStarterDamageMultiplier,
   isSabotagedAction,
@@ -408,7 +412,8 @@ export const Game = (() => {
   function getCharacterName() {
     return currentCharacter === 'vanitas' ? 'Vanitas'
       : currentCharacter === 'jeanne' ? 'Jeanne'
-        : currentCharacter === 'varek' ? 'Varek' : 'Solaris';
+        : currentCharacter === 'varek' ? 'Varek'
+          : currentCharacter === 'shooter' ? 'Tirador' : 'Solaris';
   }
 
   function getSkillTier() {
@@ -423,6 +428,7 @@ export const Game = (() => {
     if (currentCharacter === 'vanitas') return VANITAS_SKILL_LINES;
     if (currentCharacter === 'jeanne') return JEANNE_SKILL_LINES;
     if (currentCharacter === 'varek') return VAREK_SKILL_LINES;
+    if (currentCharacter === 'shooter') return SHOOTER_SKILL_LINES;
     return SOLARIS_SKILL_LINES;
   }
 
@@ -430,6 +436,7 @@ export const Game = (() => {
     if (currentCharacter === 'vanitas') return VANITAS_STARTER_SKILLS;
     if (currentCharacter === 'jeanne') return JEANNE_STARTER_SKILLS;
     if (currentCharacter === 'varek') return VAREK_STARTER_SKILLS;
+    if (currentCharacter === 'shooter') return SHOOTER_STARTER_SKILLS;
     return SOLARIS_STARTER_SKILLS;
   }
 
@@ -451,6 +458,7 @@ export const Game = (() => {
     if (currentCharacter === 'vanitas') return VANITAS_SKILLS;
     if (currentCharacter === 'jeanne') return JEANNE_SKILLS;
     if (currentCharacter === 'varek') return VAREK_SKILLS.filter(skill => !skill.route || skill.route === varekPath);
+    if (currentCharacter === 'shooter') return SHOOTER_SKILLS;
     if (currentCharacter === 'solaris') return SOLARIS_SKILLS.filter(skill => !skill.route || skill.route === solarisPath);
     return SOLARIS_SKILLS;
   }
@@ -458,7 +466,8 @@ export const Game = (() => {
     const starterSkills = currentCharacter === 'vanitas'
       ? VANITAS_STARTER_SKILLS
       : currentCharacter === 'jeanne' ? JEANNE_STARTER_SKILLS
-        : currentCharacter === 'varek' ? VAREK_STARTER_SKILLS : SOLARIS_STARTER_SKILLS;
+        : currentCharacter === 'varek' ? VAREK_STARTER_SKILLS
+          : currentCharacter === 'shooter' ? SHOOTER_STARTER_SKILLS : SOLARIS_STARTER_SKILLS;
     return starterSkills.map(skill => ({ ...skill }));
   };
   let activeSkills = createStarterSkills();
@@ -561,8 +570,8 @@ export const Game = (() => {
 
   // Las recompensas aplican sus cambios al estado al terminar un combate.
   const REWARDS = [
-    { name: 'Poción', description: 'Cura 35% de vida.', apply: () => bag.pot++ },
-    { name: 'Superpoción', description: 'Cura 70% de vida.', apply: () => bag.sup++ },
+    { name: 'Poción', description: 'Cura 35% de vida (10% más para el Tirador).', apply: () => bag.pot++ },
+    { name: 'Superpoción', description: 'Cura 70% de vida (10% más para el Tirador).', apply: () => bag.sup++ },
     { name: 'Éter', description: 'Recupera 10 MP.', apply: () => bag.eter++ },
     {
       name: 'Pergamino Mágico',
@@ -606,6 +615,12 @@ export const Game = (() => {
       character: 'varek',
       apply: () => bag.bloodLetter++,
     },
+    {
+      name: 'Balas de munición',
+      description: 'Recarga el tambor del Tirador hasta seis balas.',
+      character: 'shooter',
+      apply: () => bag.ammoBox++,
+    },
   ];
 
   const INVENTORY_ITEMS = [
@@ -641,6 +656,13 @@ export const Game = (() => {
       category: 'upgrade',
       character: 'varek',
     },
+    {
+      id: 'ammoBox',
+      name: 'Balas de munición',
+      description: 'Recarga el tambor hasta seis balas. Usarla consume el turno.',
+      category: 'consumable',
+      character: 'shooter',
+    },
     { id: 'scrolls', name: 'Pergamino', description: 'Aprende una habilidad de tu personaje.', category: 'consumable' },
     { id: 'fen', name: 'Pluma de fénix', description: 'Te devuelve una vez al combate si caes.', category: 'passive' },
   ];
@@ -651,7 +673,7 @@ export const Game = (() => {
     item.id === itemId && isAvailableToCurrentCharacter(item),
   );
 
-  let level, hp, mp, bag, bonuses, enemy, additionalEnemy, stun;
+  let level, hp, mp, bag, bonuses, enemy, additionalEnemy, stun, shooterAmmo;
   let additionalEnemyActedThisTurn = false;
   let bossTurnCount = 0;
   let playerStatuses = [];
@@ -688,9 +710,9 @@ export const Game = (() => {
   };
 
   const SAVE_DATA_FORMAT = 'rogueknight-save';
-  const SAVE_DATA_VERSION = 5;
+  const SAVE_DATA_VERSION = 6;
   const PARTY_WORLD_STATE_KEYS = ['level', 'enemy', 'additionalEnemy', 'stun', 'bossTurnCount', 'best', 'runTracker'];
-  const SAVE_BAG_KEYS = ['pot', 'sup', 'eter', 'fen', 'scrolls', 'smoke', 'trap', 'bladeOil', 'bookInk', 'bloodLetter'];
+  const SAVE_BAG_KEYS = ['pot', 'sup', 'eter', 'fen', 'scrolls', 'smoke', 'trap', 'bladeOil', 'bookInk', 'bloodLetter', 'ammoBox'];
   const SAVE_BONUS_KEYS = ['hp', 'attack', 'def', 'vamp', 'crit', 'mp', 'bookPower'];
   const SAVE_PLAYER_STATUS_IDS = ['frenzy', 'smoke', 'barrier', 'witch-barrier', 'invulnerable', 'crit-next', 'roulette-attack', 'gambler-luck', 'poison', 'bleed'];
   const SAVE_ENEMY_STATUS_IDS = ['poison', 'bleed', 'stun', 'sleep'];
@@ -722,6 +744,9 @@ export const Game = (() => {
     }
     if (characterId === 'varek') {
       return { lines: VAREK_SKILL_LINES, starters: VAREK_STARTER_SKILLS, skills: [...VAREK_STARTER_SKILLS, ...VAREK_SKILLS] };
+    }
+    if (characterId === 'shooter') {
+      return { lines: SHOOTER_SKILL_LINES, starters: SHOOTER_STARTER_SKILLS, skills: [...SHOOTER_STARTER_SKILLS, ...SHOOTER_SKILLS] };
     }
     return { lines: SOLARIS_SKILL_LINES, starters: SOLARIS_STARTER_SKILLS, skills: SOLARIS_SKILLS };
   }
@@ -797,6 +822,7 @@ export const Game = (() => {
         level,
         hp,
         mp,
+        ammo: shooterAmmo,
         bag,
         bonuses,
         enemy,
@@ -878,7 +904,7 @@ export const Game = (() => {
     const characters = new Set();
     for (const player of players) {
       if (!player?.id || playerIds.has(player.id)
-        || !['solaris', 'jeanne', 'vanitas', 'varek'].includes(player.character)
+        || !['solaris', 'jeanne', 'vanitas', 'varek', 'shooter'].includes(player.character)
         || characters.has(player.character)) {
         throw new Error('La lista de jugadores o personajes no es válida.');
       }
@@ -925,7 +951,7 @@ export const Game = (() => {
     const characters = new Set();
     for (const player of snapshot.players) {
       if (!player?.id || memberIds.has(player.id)
-        || !['solaris', 'jeanne', 'vanitas', 'varek'].includes(player.character)
+        || !['solaris', 'jeanne', 'vanitas', 'varek', 'shooter'].includes(player.character)
         || characters.has(player.character)
         || !snapshot.members[player.id] || typeof snapshot.members[player.id] !== 'object') {
         throw new Error('La lista de jugadores cooperativos no es válida.');
@@ -977,13 +1003,13 @@ export const Game = (() => {
 
   function loadSaveData(saveData) {
     requireSaveRecord(saveData, 'El archivo');
-    if (saveData.format !== SAVE_DATA_FORMAT || ![1, 2, 3, 4, SAVE_DATA_VERSION].includes(saveData.version)) {
+    if (saveData.format !== SAVE_DATA_FORMAT || ![1, 2, 3, 4, 5, SAVE_DATA_VERSION].includes(saveData.version)) {
       throw new Error('El archivo no es una partida compatible de RogueKnight.');
     }
 
     const savedState = requireSaveRecord(saveData.state, 'La partida');
     const characterId = savedState.currentCharacter;
-    if (!['solaris', 'vanitas', 'jeanne', 'varek'].includes(characterId)) {
+    if (!['solaris', 'vanitas', 'jeanne', 'varek', 'shooter'].includes(characterId)) {
       throw new Error('El personaje guardado no existe.');
     }
 
@@ -1005,8 +1031,18 @@ export const Game = (() => {
     const savedBag = requireSaveRecord(savedState.bag, 'La mochila');
     const restoredBag = Object.fromEntries(SAVE_BAG_KEYS.map(key => [
       key,
-      requireSaveNumber(savedBag[key] ?? (key === 'bloodLetter' ? 0 : undefined), 'Un objeto de la mochila', 0, 100000, true),
+      requireSaveNumber(savedBag[key] ?? (key === 'bloodLetter' || key === 'ammoBox' ? 0 : undefined), 'Un objeto de la mochila', 0, 100000, true),
     ]));
+    const restoredAmmo = requireSaveNumber(
+      savedState.ammo ?? (characterId === 'shooter' ? 6 : 0),
+      'Balas del tambor',
+      0,
+      6,
+      true,
+    );
+    if (characterId !== 'shooter' && (restoredAmmo > 0 || restoredBag.ammoBox > 0)) {
+      throw new Error('La munición guardada no pertenece a este personaje.');
+    }
 
     const restoredEnemy = restoreSavedEnemy(savedState.enemy, savedLevel, saveData.version, 'El enemigo');
     const restoredAdditionalEnemy = savedState.additionalEnemy == null
@@ -1132,6 +1168,7 @@ export const Game = (() => {
     level = savedLevel;
     hp = restoredHealth;
     mp = restoredMana;
+    shooterAmmo = restoredAmmo;
     bag = restoredBag;
     bonuses = restoredBonuses;
     enemy = restoredEnemy;
@@ -1170,15 +1207,18 @@ export const Game = (() => {
     playerImage.src = activeForm?.sprite || (currentCharacter === 'vanitas'
       ? './sprites/bard.png'
       : currentCharacter === 'jeanne' ? './sprites/witch.png'
-        : currentCharacter === 'varek' ? './sprites/gambler.png' : './sprites/knight.png');
+        : currentCharacter === 'varek' ? './sprites/gambler.png'
+          : currentCharacter === 'shooter' ? './sprites/shooterback.png' : './sprites/knight.png');
     playerImage.alt = activeForm
       ? `Vanitas, ${activeForm.name}`
       : currentCharacter === 'vanitas' ? 'Vanitas, bardo'
         : currentCharacter === 'jeanne' ? 'Jeanne, bruja'
-          : currentCharacter === 'varek' ? 'Varek, Gambler' : 'Solaris, caballero';
+          : currentCharacter === 'varek' ? 'Varek, Gambler'
+            : currentCharacter === 'shooter' ? 'Tirador' : 'Solaris, caballero';
     getElementById('kw').classList.toggle('vanitas-player', currentCharacter === 'vanitas');
     getElementById('kw').classList.toggle('witch-player', currentCharacter === 'jeanne');
     getElementById('kw').classList.toggle('gambler-player', currentCharacter === 'varek');
+    getElementById('kw').classList.toggle('shooter-player', currentCharacter === 'shooter');
     getElementById('kw').classList.remove('faint');
     getElementById('en').classList.remove('faint');
 
@@ -1198,6 +1238,7 @@ export const Game = (() => {
     jeanne: { hp: 30, mp: 70, physicalAttack: 5, magicAttack: 30, defense: 5, crit: 8 },
     vanitas: { hp: 60, mp: 36, physicalAttack: 15, magicAttack: 15, defense: 8, crit: 16 },
     varek: { hp: 75, mp: 25, physicalAttack: 22, magicAttack: 8, defense: 20, crit: 10 },
+    shooter: { hp: 65, mp: 30, physicalAttack: 23, magicAttack: 13, defense: 15, crit: 6 },
   };
 
   function getCharacterBaseStats() {
@@ -1210,6 +1251,21 @@ export const Game = (() => {
 
   function getMaxMana() {
     return getCharacterBaseStats().mp + bonuses.mp;
+  }
+
+  function getItemHealingRate(itemId) {
+    const baseHealing = itemId === 'pot' ? .35 : .7;
+    const blessingBonus = currentCharacter === 'vanitas' && vanitasPath === 'blessing'
+      ? vanitasPathRank * .1
+      : 0;
+    const shooterBonus = currentCharacter === 'shooter' ? 1.1 : 1;
+    return Math.min(1, (baseHealing + blessingBonus) * shooterBonus);
+  }
+
+  function getInventoryItemDescription(item) {
+    return currentCharacter === 'shooter' && (item.id === 'pot' || item.id === 'sup')
+      ? `${item.description} El Tirador recibe un 10% más de curación.`
+      : item.description;
   }
 
   function getPhysicalAttack() {
@@ -1242,6 +1298,20 @@ export const Game = (() => {
 
   function getCriticalChancePercent() {
     return getCharacterBaseStats().crit + bonuses.crit;
+  }
+
+  function getShooterAimBonusPercent() {
+    return currentCharacter === 'shooter' ? getShooterAimBonusForLevel(level) : 0;
+  }
+
+  function getShotDamageMultiplier(skill) {
+    return currentCharacter === 'shooter' && skill.isShot
+      ? 1 + getShooterAimBonusPercent() / 100
+      : 1;
+  }
+
+  function getSkillCriticalChancePercent(skill) {
+    return getCriticalChancePercent() + (skill.isShot ? getShooterAimBonusPercent() : 0);
   }
 
   function getJeanneManaRegen() {
@@ -1356,8 +1426,7 @@ export const Game = (() => {
     enemy.statuses = [];
     stun = 0;
     const scene = document.querySelector('.scene');
-    scene.classList.remove('shake', 'phase-awakening');
-    playAnimation(scene, 'shake');
+    scene.classList.remove('phase-awakening');
     playAnimation(scene, 'phase-awakening');
     renderEnemy();
     renderInterface();
@@ -1741,6 +1810,7 @@ export const Game = (() => {
     const fill = getElementById(id);
     const percentage = getBarPercentage(fraction);
     fill.style.width = percentage + '%';
+    fill.classList.toggle('is-empty', percentage === 0);
     fill.parentElement.setAttribute('aria-valuenow', percentage);
     fill.parentElement.setAttribute('aria-valuetext', percentage + '%');
     if (color) fill.style.background = fraction > .5 ? 'var(--ok)' : fraction > .2 ? 'var(--mid)' : 'var(--bad)';
@@ -1803,6 +1873,22 @@ export const Game = (() => {
     getElementById('pl').textContent = `${getCharacterName()}${activePartyPlayer ? ` · ${activePartyPlayer.name}` : ''} · Nv ${level}`;
     updateBar('pbar', hp / getMaxHealth(), 1);
     getElementById('php').textContent = `${Math.max(0, hp)}/${getMaxHealth()}`;
+    const shooterAmmoMeter = getElementById('shooter-ammo-meter');
+    shooterAmmoMeter.hidden = currentCharacter !== 'shooter';
+    if (currentCharacter === 'shooter') {
+      const ammoValue = Math.max(0, Math.min(6, shooterAmmo));
+      getElementById('shooter-ammo-value').textContent = `${ammoValue}/6`;
+      getElementById('shooter-aim-value').textContent = `+${getShooterAimBonusPercent()}%`;
+      const ammoChambers = getElementById('shooter-ammo-chambers');
+      ammoChambers.setAttribute('aria-valuenow', String(ammoValue));
+      ammoChambers.setAttribute('aria-valuetext', `${ammoValue} de 6 balas`);
+      ammoChambers.replaceChildren(...Array.from({ length: 6 }, (_, index) => {
+        const chamber = document.createElement('span');
+        chamber.className = `shooter-ammo-chamber${index < ammoValue ? ' is-loaded' : ''}`;
+        chamber.setAttribute('aria-hidden', 'true');
+        return chamber;
+      }));
+    }
     const witchBarrier = findStatusEffect(playerStatuses, 'witch-barrier');
     const witchBarrierMeter = getElementById('witch-barrier-meter');
     witchBarrierMeter.hidden = !witchBarrier;
@@ -2350,6 +2436,7 @@ export const Game = (() => {
 
     const skillActions = activeSkills.map(skill => {
       const manaCost = skill.allManaCost ? mp : skill.book && frenzyTurns > 0 ? 0 : skill.c;
+      const ammoCost = skill.ammoCost || 0;
       const rewriteBlocked = skill.rewrite && (companion || enemy.b || additionalEnemy);
       const isSupportSkill = Boolean(
         skill.baraja || skill.barrier || skill.heal || skill.critNext || skill.luckNext
@@ -2359,11 +2446,12 @@ export const Game = (() => {
         t: `<span class="ic">${createSkillIconMarkup(skill)}</span>${skill.n}`,
         s: rewriteBlocked
           ? `${skill.dt} · ${companion ? 'Aliado activo' : enemy.b ? 'Jefe inmune' : 'Combate doble'}`
-          : `${skill.dt} · MP ${manaCost}`,
+          : `${skill.isShot ? 'Disparo · ' : ''}${skill.dt} · ${ammoCost ? `Balas ${ammoCost} · ` : ''}MP ${manaCost}`,
         rarity: skill.rarity,
         sabotageKind: 'skill',
         sabotageId: skill.n,
-        d: mp < manaCost || (skill.allManaCost && mp === 0) || rewriteBlocked,
+        d: mp < manaCost || (skill.allManaCost && mp === 0)
+          || (ammoCost > 0 && shooterAmmo < ammoCost) || rewriteBlocked,
         f: () => castSkill(skill),
         h: () => {
           if (isSupportSkill) {
@@ -2372,7 +2460,8 @@ export const Game = (() => {
           }
           const multiplier = getSkillAffinityMultiplier(skill);
           const skillAttackPower = getSkillAttackPower(skill);
-          const baseDamage = skill.directMultiplier ? skill.directMultiplier * getPhysicalAttack() : skill.p * skillAttackPower / 10;
+          const baseDamage = (skill.directMultiplier ? skill.directMultiplier * getPhysicalAttack() : skill.p * skillAttackPower / 10)
+            * getShotDamageMultiplier(skill);
           const progressionMultiplier = getSkillProgressionMultiplier(skill);
           const minimumDamage = Math.max(1, Math.round(baseDamage * progressionMultiplier * .85 * multiplier));
           const maximumDamage = Math.max(1, Math.round(baseDamage * progressionMultiplier * 1.15 * multiplier));
@@ -2438,7 +2527,8 @@ export const Game = (() => {
     portrait.src = currentCharacter === 'vanitas'
       ? './sprites/bardicon.jpeg'
       : currentCharacter === 'jeanne' ? './sprites/witchicon.jpeg'
-        : currentCharacter === 'varek' ? './sprites/gamblericon.jpeg' : './sprites/knighticon.jpeg';
+        : currentCharacter === 'varek' ? './sprites/gamblericon.jpeg'
+          : currentCharacter === 'shooter' ? './sprites/shootericon.jpg' : './sprites/knighticon.jpeg';
     portrait.alt = `${getCharacterName()}, retrato de inventario`;
     getElementById('inventory-portrait').replaceChildren(portrait);
     getElementById('inventory-character').textContent = getCharacterName();
@@ -2453,12 +2543,14 @@ export const Game = (() => {
     getElementById('inventory-extra-label').textContent = currentCharacter === 'solaris'
       ? 'Nº de parries'
       : currentCharacter === 'jeanne' ? 'Regen. de maná'
-        : currentCharacter === 'varek' ? 'Daño de sangrado' : 'Libro de Vanitas';
+        : currentCharacter === 'varek' ? 'Daño de sangrado'
+          : currentCharacter === 'shooter' ? 'Puntería de disparo' : 'Libro de Vanitas';
     getElementById('inventory-extra').textContent = currentCharacter === 'vanitas'
       ? `+${bonuses.bookPower}%`
       : currentCharacter === 'jeanne' ? `+${getJeanneManaRegen()} MP/t`
         : currentCharacter === 'varek' ? `${varekPath === 'baskerville' ? varekPathRank * 10 : 0}%`
-          : String(1 + Math.floor(level / 5));
+          : currentCharacter === 'shooter' ? `+${getShooterAimBonusPercent()}%`
+            : String(1 + Math.floor(level / 5));
     getElementById('inventory-path').textContent = activePath;
 
     let availableItems = INVENTORY_ITEMS.filter(isAvailableToCurrentCharacter);
@@ -2493,7 +2585,7 @@ export const Game = (() => {
       cell.setAttribute('aria-pressed', String(selected));
       cell.setAttribute('aria-label', sabotaged
         ? `${item.name}, cantidad ${count}: botón infectado; límpialo para gastar un turno.`
-        : `${item.name}, cantidad ${count}: ${item.description}`);
+        : `${item.name}, cantidad ${count}: ${getInventoryItemDescription(item)}`);
 
       const iconUrl = getItemIconURL(item.id);
       if (iconUrl) {
@@ -2535,14 +2627,10 @@ export const Game = (() => {
 
   function getItemPreview(itemId) {
     if (itemId === 'pot' || itemId === 'sup') {
-      const baseHealing = itemId === 'pot' ? .35 : .7;
-      const blessingBonus = currentCharacter === 'vanitas' && vanitasPath === 'blessing'
-        ? vanitasPathRank * .1
-        : 0;
       const reduction = enemy?.counterBuild?.healingReduction || 0;
       const maxHealth = getMaxHealth();
       const current = Math.max(0, hp);
-      const amount = Math.round(maxHealth * Math.min(1, baseHealing + blessingBonus) * (1 - reduction));
+      const amount = Math.round(maxHealth * getItemHealingRate(itemId) * (1 - reduction));
       const restored = Math.min(Math.max(0, maxHealth - current), amount);
       return {
         tone: 'hp',
@@ -2573,7 +2661,7 @@ export const Game = (() => {
       color: RARITY_COLORS[grade],
       grade: RARITY_LABELS[grade],
       kind: getCategoryLabel(item.category),
-      body: item.description,
+      body: getInventoryItemDescription(item),
       lines: [['En mochila', `×${count}`]],
       hint: sabotaged
         ? 'Infectado: límpialo para gastar un turno.'
@@ -2608,7 +2696,7 @@ export const Game = (() => {
       name: skill.n,
       color: RARITY_COLORS[rarity],
       grade: RARITY_LABELS[rarity],
-      kind: kinds[skill.t] || 'Habilidad',
+      kind: skill.isShot ? 'Ataque de disparo' : kinds[skill.t] || 'Habilidad',
       body: skill.d || '',
       hint,
       secondTitle: 'Rendimiento',
@@ -2623,11 +2711,13 @@ export const Game = (() => {
       count,
       sabotaged,
       label: sabotaged ? 'Limpiar infección'
-        : item.category === 'passive' ? 'Pasivo'
+        : item.id === 'ammoBox' ? 'Recargar'
+          : item.category === 'passive' ? 'Pasivo'
           : item.category === 'upgrade' ? 'Aplicar mejora' : 'Usar',
       disabled: !sabotaged && (count <= 0
         || item.category === 'passive'
-        || (item.id === 'bookInk' && currentCharacter !== 'vanitas')),
+        || (item.id === 'bookInk' && currentCharacter !== 'vanitas')
+        || (item.id === 'ammoBox' && shooterAmmo >= 6)),
     };
   }
 
@@ -2652,7 +2742,7 @@ export const Game = (() => {
       return;
     }
     const state = getInventoryUseState(item);
-    note.textContent = `${item.name} ×${state.count}. ${item.description}`;
+    note.textContent = `${item.name} ×${state.count}. ${getInventoryItemDescription(item)}`;
     useButton.textContent = state.label;
     useButton.disabled = state.disabled;
   }
@@ -2907,10 +2997,6 @@ export const Game = (() => {
     let itemMessage = '';
 
     if (itemId === 'pot' || itemId === 'sup') {
-      const baseHealing = itemId === 'pot' ? .35 : .7;
-      const blessingBonus = currentCharacter === 'vanitas' && vanitasPath === 'blessing'
-        ? vanitasPathRank * .1
-        : 0;
       recordPlayerRecovery(true);
       if (enemy.counterBuild?.mimicNextHealing) {
         enemy.counterBuild.mimicNextHealing = false;
@@ -2919,9 +3005,12 @@ export const Game = (() => {
         const bite = applyIncomingDamage(biteDamage, false);
         itemMessage = `¡El frasco era un Mimic! Te muerde por ${bite.damage || 0} PV.`;
       } else {
-        const healed = restoreHealth(getMaxHealth() * Math.min(1, baseHealing + blessingBonus));
+        const healed = restoreHealth(getMaxHealth() * getItemHealingRate(itemId));
         itemMessage = `Recuperas ${healed} puntos de vida.`;
       }
+    } else if (itemId === 'ammoBox') {
+      shooterAmmo = 6;
+      itemMessage = 'Recargas el tambor: 6 balas listas.';
     } else if (itemId === 'eter') {
       const restoredMana = Math.min(10, getMaxMana() - mp);
       mp += restoredMana;
@@ -2974,6 +3063,7 @@ export const Game = (() => {
         return lose();
       }
     }
+    if (itemId === 'ammoBox' && hp > 0) await enemyTurn();
   }
 
   getElementById('inventory-use').addEventListener('click', activateSelectedInventoryItem);
@@ -3120,6 +3210,17 @@ export const Game = (() => {
 
   async function castSkill(skill) {
     lockCombatControls();
+    const ammoCost = skill.ammoCost || 0;
+    if (ammoCost > shooterAmmo) {
+      renderInterface();
+      showCombatActions();
+      setCombatMessage('No quedan balas suficientes: recarga el tambor desde la mochila.');
+      return;
+    }
+    if (ammoCost > 0) {
+      shooterAmmo -= ammoCost;
+      renderInterface();
+    }
     const setupSkill = Boolean(
       skill.barrier || skill.invulnerable || skill.critNext || skill.luckNext || skill.form,
     );
@@ -3248,7 +3349,7 @@ export const Game = (() => {
     } else {
       const criticalChance = Math.min(
         1,
-        getCriticalChancePercent() / 100 + (skill.cbonus || 0) / 100 + (frenzyTurns > 0 ? .5 : 0) + nextAttackCritBonus,
+        getSkillCriticalChancePercent(skill) / 100 + (skill.cbonus || 0) / 100 + (frenzyTurns > 0 ? .5 : 0) + nextAttackCritBonus,
       );
       const isCritical = gamblerLuck ? gamblerLuck.success : Math.random() < criticalChance;
       const affinity = getSkillAffinityMultiplier(skill);
@@ -3257,12 +3358,15 @@ export const Game = (() => {
       const skillAttackPower = getSkillAttackPower(skill);
       const characterDamageMultiplier = skillAttackPower / 10;
       const progressionMultiplier = getSkillProgressionMultiplier(skill);
-      const baseDamage = skill.directMultiplier
+      const baseDamage = (skill.directMultiplier
         ? skill.directMultiplier * getPhysicalAttack()
-        : skill.p * skillAttackPower / 10;
+        : skill.p * skillAttackPower / 10) * getShotDamageMultiplier(skill);
+      const criticalMultiplier = isCritical
+        ? 1.8 * getShotDamageMultiplier(skill)
+        : 1;
       const rawDamage = Math.max(
         1,
-        Math.round(baseDamage * progressionMultiplier * (.85 + Math.random() * .3) * (isCritical ? 1.8 : 1) * affinity * classDamageMultiplier * bookDamageMultiplier),
+        Math.round(baseDamage * progressionMultiplier * (.85 + Math.random() * .3) * criticalMultiplier * affinity * classDamageMultiplier * bookDamageMultiplier),
       );
 
       const damageResult = dealEnemyDamage(rawDamage, {
@@ -4065,7 +4169,7 @@ export const Game = (() => {
   }
 
   function start(characterId = 'solaris') {
-    if (!['solaris', 'vanitas', 'jeanne', 'varek'].includes(characterId)) return;
+    if (!['solaris', 'vanitas', 'jeanne', 'varek', 'shooter'].includes(characterId)) return;
 
     party = null;
     partyInputEnabled = true;
@@ -4084,6 +4188,7 @@ export const Game = (() => {
     };
     hp = getMaxHealth();
     mp = getMaxMana();
+    shooterAmmo = currentCharacter === 'shooter' ? 6 : 0;
     bag = {
       pot: 2,
       sup: 0,
@@ -4095,6 +4200,7 @@ export const Game = (() => {
       bladeOil: 0,
       bookInk: 0,
       bloodLetter: 0,
+      ammoBox: currentCharacter === 'shooter' ? 1 : 0,
     };
     unlockedSkills = [];
     corruption = 0;
@@ -4119,14 +4225,17 @@ export const Game = (() => {
     playerImage.src = currentCharacter === 'vanitas'
       ? './sprites/bard.png'
       : currentCharacter === 'jeanne' ? './sprites/witch.png'
-        : currentCharacter === 'varek' ? './sprites/gambler.png' : './sprites/knight.png';
+        : currentCharacter === 'varek' ? './sprites/gambler.png'
+          : currentCharacter === 'shooter' ? './sprites/shooterback.png' : './sprites/knight.png';
     playerImage.alt = currentCharacter === 'vanitas'
       ? 'Vanitas, bardo'
       : currentCharacter === 'jeanne' ? 'Jeanne, bruja'
-        : currentCharacter === 'varek' ? 'Varek, Gambler' : 'Solaris, caballero';
+        : currentCharacter === 'varek' ? 'Varek, Gambler'
+          : currentCharacter === 'shooter' ? 'Tirador' : 'Solaris, caballero';
     getElementById('kw').classList.toggle('vanitas-player', currentCharacter === 'vanitas');
     getElementById('kw').classList.toggle('witch-player', currentCharacter === 'jeanne');
     getElementById('kw').classList.toggle('gambler-player', currentCharacter === 'varek');
+    getElementById('kw').classList.toggle('shooter-player', currentCharacter === 'shooter');
 
     getElementById('kw').classList.remove('faint');
     spawnEnemy();

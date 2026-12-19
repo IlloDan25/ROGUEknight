@@ -206,6 +206,15 @@ body {
 #en.stage-boss {
   filter: drop-shadow(0 0 1.25rem var(--boss-glow, rgba(220, 189, 113, .8)));
 }
+#en.stage-boss {
+  right: 6%;
+  bottom: 11%;
+  width: min(30%, 18rem);
+}
+#en.stage-boss img {
+  transform: scale(1.35);
+  transform-origin: 50% 100%;
+}
 #en[data-boss-id="sacristan"] {
   --boss-glow: rgba(165, 133, 211, .9);
 }
@@ -285,6 +294,11 @@ body {
   width: 52%;
   height: auto;
 }
+.scene.has-stage-boss #pfe {
+  right: 4%;
+  bottom: 8%;
+  width: min(32%, 20rem);
+}
 .final-boss-hud {
   --boss-frame: #a38854;
   --boss-edge: #d5bd8a;
@@ -309,6 +323,19 @@ body {
 .scene.has-stage-boss .final-boss-hud {
   top: calc(4% + 2.75rem);
   width: min(88%, 52rem);
+}
+#en.stage-boss.phase-two::after,
+#en.final-boss.phase-two::after {
+  position: absolute;
+  z-index: 0;
+  inset: -10%;
+  border: 2px solid var(--boss-glow, rgba(210, 149, 255, .9));
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(220, 185, 255, .3), transparent 70%);
+  box-shadow: 0 0 1.25rem var(--boss-glow, rgba(210, 149, 255, .9));
+  content: "";
+  pointer-events: none;
+  animation: stage-boss-phase-aura 1.1s ease-in-out infinite alternate;
 }
 .scene.has-stage-boss #rb {
   width: auto;
@@ -443,9 +470,13 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+  min-width: 3px;
   background: linear-gradient(90deg, var(--boss-hp-start), var(--boss-hp-end));
   box-shadow: 0 0 .35rem var(--boss-hp-glow);
   transition: width .3s ease;
+}
+#final-boss-hpbar.is-empty {
+  min-width: 0;
 }
 .spr {
   width: 100%;
@@ -593,8 +624,12 @@ body {
 .bar i {
   display: block;
   height: 100%;
+  min-width: 3px;
   background: var(--ok);
   transition: width .5s,background .3s
+}
+.bar i.is-empty {
+  min-width: 0;
 }
 .mp i {
   background: #48a0f8
@@ -630,6 +665,7 @@ body {
 #info {
   min-height: 0;
   flex: 1;
+  position: relative;
   background: #191a1d;
   border: 3px solid #827b6e;
   border-radius: 0;
@@ -829,28 +865,32 @@ body {
 }
 
 .lan-game-chat {
-  position: fixed;
-  z-index: 30;
-  right: 1rem;
-  bottom: 1rem;
-  width: min(18rem, calc(100vw - 2rem));
-  border: 2px solid #827b6e;
-  background: rgba(18, 18, 24, .96);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .65);
+  position: static;
+  flex: 0 0 auto;
+  width: auto;
 }
 
 .lan-game-chat-toggle {
-  width: 100%;
-  min-height: 2.5rem;
-  border: 0;
-  padding: .45rem .7rem;
+  width: auto;
+  min-height: 2rem;
+  border: 2px solid #827b6e;
+  padding: .25rem .55rem;
   color: #fff0cf;
   background: #742d32;
   font: 800 1rem var(--font-display);
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .lan-game-chat-body {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + .5rem);
+  z-index: 30;
+  width: min(18rem, calc(100vw - 2rem));
+  border: 2px solid #827b6e;
+  background: rgba(18, 18, 24, .96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .65);
   display: grid;
   gap: .5rem;
   padding: .65rem;
@@ -2680,7 +2720,7 @@ button small {
   display: none;
 }
 .scene.phase-awakening {
-  animation: final-boss-impact .12s linear 6;
+  animation: final-boss-impact .1s linear 9;
 }
 .scene.phase-awakening #bg {
   animation: final-boss-awakening 1.15s ease-in-out;
@@ -2803,9 +2843,13 @@ button small {
   transform: scale(1.3);
 }
 @keyframes final-boss-impact {
-  0%, 100% { transform: translate(0, 0); }
-  20%, 60% { transform: translate(-.5rem, .18rem); }
-  40%, 80% { transform: translate(.45rem, -.14rem); }
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  12%, 36%, 60%, 84% { transform: translate(-1.1rem, .38rem) scale(1.018); }
+  24%, 48%, 72% { transform: translate(1rem, -.32rem) scale(1.014); }
+}
+@keyframes stage-boss-phase-aura {
+  from { opacity: .35; transform: scale(.88); }
+  to { opacity: 1; transform: scale(1.16); }
 }
 @keyframes final-boss-awakening {
   0% { filter: brightness(.35) saturate(.5); transform: scale(1); }
@@ -2860,6 +2904,8 @@ button small {
   .scene.phase-awakening::after,
   #en.phase-reforming::before,
   #en.phase-reforming img,
+  #en.stage-boss.phase-two::after,
+  #en.final-boss.phase-two::after,
   #boss-attack-effect.boss-attack {
     animation-duration: .01ms;
     animation-iteration-count: 1;

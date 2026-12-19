@@ -11,7 +11,7 @@ from urllib.parse import unquote, urlparse
 
 
 ROOT = Path(__file__).resolve().parent
-CHARACTERS = {"solaris", "jeanne", "vanitas", "varek"}
+CHARACTERS = {"solaris", "jeanne", "vanitas", "varek", "shooter"}
 ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 MAX_PLAYERS = 4
 MAX_REQUEST_BYTES = 2_000_000

@@ -4,12 +4,14 @@ const CHARACTER_NAMES = {
   jeanne: 'Jeanne',
   vanitas: 'Vanitas',
   varek: 'Varek',
+  shooter: 'Tirador',
 };
 const CHARACTERS = [
   { id: 'solaris', name: 'Solaris', role: 'Caballero', image: './sprites/knight.png' },
   { id: 'jeanne', name: 'Jeanne', role: 'Bruja', image: './sprites/witch.png' },
   { id: 'vanitas', name: 'Vanitas', role: 'Bardo', image: './sprites/bard.png' },
   { id: 'varek', name: 'Varek', role: 'Gambler', image: './sprites/gambler.png' },
+  { id: 'shooter', name: 'Tirador', role: 'Tirador', image: './sprites/shooterfront.png' },
 ];
 const POLL_INTERVAL_MS = 900;
 
@@ -250,6 +252,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     gameChat.hidden = !credentials;
     gameChatBody.hidden = true;
     gameChatToggle.setAttribute('aria-expanded', 'false');
+    gameChatToggle.setAttribute('aria-label', 'Abrir chat del equipo');
     onGameStart?.();
   }
 
@@ -565,6 +568,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     const shouldOpen = gameChatBody.hidden;
     gameChatBody.hidden = !shouldOpen;
     gameChatToggle.setAttribute('aria-expanded', String(shouldOpen));
+    gameChatToggle.setAttribute('aria-label', shouldOpen ? 'Cerrar chat del equipo' : 'Abrir chat del equipo');
   });
   Game.setPartyStateListener(handlePartyTurn);
   renderCharacterPicker();

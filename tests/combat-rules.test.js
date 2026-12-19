@@ -8,6 +8,7 @@ import {
   getMirrorAttackStats,
   getInitialRouteState,
   getParryMessage,
+  getShooterAimBonusPercent,
   getStolenBuffPower,
   getVarekStarterDamageMultiplier,
   isSabotagedAction,
@@ -20,7 +21,7 @@ import {
   shouldTickStatusDamage,
   tickStatusDuration,
   tickStatusDurations,
-} from '../js/data/combat-rules.js?test-suite=v6';
+} from '../js/data/combat-rules.js?test-suite=v7';
 import { createRunTracker } from '../js/run-tracker.js?test-suite=v1';
 import { restoreSaveStatuses } from '../js/data/save-rules.js?test-suite=v1';
 import {
@@ -31,6 +32,9 @@ import {
   SOLARIS_SKILLS,
   SOLARIS_SKILL_LINES,
   SOLARIS_STARTER_SKILLS,
+  SHOOTER_SKILLS,
+  SHOOTER_SKILL_LINES,
+  SHOOTER_STARTER_SKILLS,
   VANITAS_FORMS,
   VANITAS_SKILLS,
   VANITAS_SKILL_LINES,
@@ -38,7 +42,7 @@ import {
   VAREK_SKILLS,
   VAREK_SKILL_LINES,
   VAREK_STARTER_SKILLS,
-} from '../js/data/skills.js?test-suite=v3';
+} from '../js/data/skills.js?test-suite=v4';
 import {
   getStageBossAttack,
   getStageBossByName,
@@ -210,6 +214,29 @@ test('Varek starter damage has a bounded high-level multiplier', () => {
   near(getVarekStarterDamageMultiplier(100), 1.689478959, .000001);
 });
 
+test('Tirador aim grows by two points at each ten-level tier', () => {
+  equal(getShooterAimBonusPercent(1), 2);
+  equal(getShooterAimBonusPercent(10), 2);
+  equal(getShooterAimBonusPercent(11), 4);
+  equal(getShooterAimBonusPercent(91), 20);
+  equal(getShooterAimBonusPercent(100), 20);
+  equal(getShooterAimBonusPercent(0), 0);
+});
+
+test('Tirador skills reserve ammo for shots and preserve a free physical fallback', () => {
+  equal(SHOOTER_STARTER_SKILLS.length, 4);
+  equal(SHOOTER_SKILL_LINES.length, 4);
+  equal(SHOOTER_SKILL_LINES.every(line => line.length === 4), true);
+  equal(SHOOTER_STARTER_SKILLS[0].isShot, true);
+  equal(SHOOTER_STARTER_SKILLS[0].ammoCost, 1);
+  equal(SHOOTER_STARTER_SKILLS[1].isShot, undefined);
+  equal(SHOOTER_STARTER_SKILLS[1].ammoCost, undefined);
+  equal(SHOOTER_STARTER_SKILLS[2].t, 'mix');
+  equal(SHOOTER_STARTER_SKILLS[2].c, 4);
+  equal(SHOOTER_SKILLS.length, 196);
+  equal(SHOOTER_SKILLS.every(skill => !skill.isShot || skill.ammoCost === 1), true);
+});
+
 test('new runs clear every character route', () => {
   const routes = getInitialRouteState();
   equal(routes.vanitasPath, null);
@@ -227,6 +254,7 @@ test('each character has exactly 200 skills across its complete tree', () => {
   equal(JEANNE_SKILLS.length + JEANNE_STARTER_SKILLS.length, 200);
   equal(VANITAS_SKILLS.length + vanitasFormSkills + VANITAS_STARTER_SKILLS.length, 200);
   equal(VAREK_SKILLS.length + VAREK_STARTER_SKILLS.length, 200);
+  equal(SHOOTER_SKILLS.length + SHOOTER_STARTER_SKILLS.length, 200);
 });
 
 test('skill names stay unique within every character tree', () => {
@@ -240,6 +268,7 @@ test('skill names stay unique within every character tree', () => {
     ['Jeanne', [...JEANNE_SKILLS, ...JEANNE_STARTER_SKILLS]],
     ['Vanitas', vanitasSkills],
     ['Varek', [...VAREK_SKILLS, ...VAREK_STARTER_SKILLS]],
+    ['Tirador', [...SHOOTER_SKILLS, ...SHOOTER_STARTER_SKILLS]],
   ];
   for (const [character, skills] of trees) {
     if (new Set(skills.map(skill => skill.n)).size !== skills.length) {
@@ -254,6 +283,7 @@ test('every skill has a hidden color rarity and rarity-scaled scroll weight', ()
     ...JEANNE_SKILLS,
     ...VANITAS_SKILLS,
     ...VAREK_SKILLS,
+    ...SHOOTER_SKILLS,
     ...SOLARIS_STARTER_SKILLS,
     ...SOLARIS_SKILL_LINES.flat(),
     ...JEANNE_STARTER_SKILLS,
@@ -262,6 +292,8 @@ test('every skill has a hidden color rarity and rarity-scaled scroll weight', ()
     ...VANITAS_SKILL_LINES.flat(),
     ...VAREK_STARTER_SKILLS,
     ...VAREK_SKILL_LINES.flat(),
+    ...SHOOTER_STARTER_SKILLS,
+    ...SHOOTER_SKILL_LINES.flat(),
     ...Object.values(VANITAS_FORMS).flatMap(form => form.skills),
   ];
   const rarityNames = Object.keys(SKILL_RARITIES);

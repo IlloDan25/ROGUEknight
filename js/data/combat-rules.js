@@ -26,6 +26,11 @@ export function getVarekStarterDamageMultiplier(level) {
   return Math.pow(1.06, Math.max(0, skillTier - 1));
 }
 
+export function getShooterAimBonusPercent(level) {
+  if (!Number.isInteger(level) || level < 1) return 0;
+  return 2 * (1 + Math.floor((level - 1) / 10));
+}
+
 export function getInitialRouteState() {
   return {
     vanitasPath: null,
