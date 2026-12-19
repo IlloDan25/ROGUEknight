@@ -1888,7 +1888,29 @@ button small {
 
   .difficulty-panel {
     align-self: flex-start;
-    margin-block: clamp(2rem, 5vh, 4rem);
+    margin-block: 0;
+  }
+}
+
+@media (min-width: 641px) {
+  .title-screen {
+    overflow: hidden;
+  }
+
+  .welcome-panel {
+    max-height: 100%;
+    gap: clamp(.5rem, 1.5vh, 1.4rem);
+    padding-block: clamp(.5rem, 2vh, 1.5rem);
+  }
+
+  .game-logo {
+    max-height: min(52vh, 36rem);
+  }
+
+  .difficulty-panel {
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 
