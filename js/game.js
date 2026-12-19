@@ -2075,7 +2075,7 @@ export const Game = (() => {
     const enemyImage = getElementById('eimg');
     const isFinalBoss = level === 100 && monsterName === 'Tarrasque';
     const imageSource = isFinalBoss
-      ? `./sprites/monsters/tarrasque-phase-${enemy.phaseTwo ? 2 : 1}.png`
+      ? `./sprites/monsters/bosses/BossRound100Phase${enemy.phaseTwo ? 2 : 1}.png`
       : getStageBossSprite(stageBoss, enemy.phaseTwo)
         || MONSTER_SPRITES[monsterName]
         || (enemy.u ? MONSTER_SPRITE_BASE_URL + enemy.u : '');
