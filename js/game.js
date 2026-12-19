@@ -420,7 +420,7 @@ export const Game = (() => {
     return currentCharacter === 'vanitas' ? 'Vanitas'
       : currentCharacter === 'jeanne' ? 'Jeanne'
         : currentCharacter === 'varek' ? 'Varek'
-          : currentCharacter === 'shooter' ? 'Tirador' : 'Solaris';
+          : currentCharacter === 'shooter' ? 'Durzum' : 'Solaris';
   }
 
   function getSkillTier() {
@@ -1349,7 +1349,7 @@ export const Game = (() => {
       : currentCharacter === 'vanitas' ? 'Vanitas, bardo'
         : currentCharacter === 'jeanne' ? 'Jeanne, bruja'
           : currentCharacter === 'varek' ? 'Varek, Gambler'
-            : currentCharacter === 'shooter' ? 'Tirador' : 'Solaris, caballero';
+            : currentCharacter === 'shooter' ? 'Durzum, tirador' : 'Solaris, caballero';
     getElementById('kw').classList.toggle('vanitas-player', currentCharacter === 'vanitas');
     getElementById('kw').classList.toggle('witch-player', currentCharacter === 'jeanne');
     getElementById('kw').classList.toggle('gambler-player', currentCharacter === 'varek');
@@ -4420,7 +4420,7 @@ export const Game = (() => {
       ? 'Vanitas, bardo'
       : currentCharacter === 'jeanne' ? 'Jeanne, bruja'
         : currentCharacter === 'varek' ? 'Varek, Gambler'
-          : currentCharacter === 'shooter' ? 'Tirador' : 'Solaris, caballero';
+          : currentCharacter === 'shooter' ? 'Durzum, tirador' : 'Solaris, caballero';
     getElementById('kw').classList.toggle('vanitas-player', currentCharacter === 'vanitas');
     getElementById('kw').classList.toggle('witch-player', currentCharacter === 'jeanne');
     getElementById('kw').classList.toggle('gambler-player', currentCharacter === 'varek');

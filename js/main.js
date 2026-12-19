@@ -20,35 +20,35 @@ const characterDetails = {
 		role: 'Caballero',
 		description: 'Va de frente y aguanta el golpe. Su armadura y su vitalidad le dan margen para resistir mientras responde con acero.',
 		stats: 'Alta defensa · Mucha vida',
-		sprite: './sprites/knight.png',
+		sprite: './sprites/knight-detail.png',
 	},
 	jeanne: {
 		name: 'Jeanne',
 		role: 'Bruja',
 		description: 'Domina la magia elemental y arcana. Recupera 3 puntos de maná al terminar cada turno.',
 		stats: 'Magia · Regeneración de maná',
-		sprite: './sprites/witch.png',
+		sprite: './sprites/witch-detail.png',
 	},
 	vanitas: {
 		name: 'Vanitas',
 		role: 'Bardo',
 		description: 'Pelea con la bachi de su shamisen y escribe magia en las páginas de su libro. Cada conjuro le acerca un poco más al frenesí.',
 		stats: 'Alcance · Corrupción',
-		sprite: './sprites/bard.png',
+		sprite: './sprites/bard-detail.png',
 	},
 	varek: {
 		name: 'Varek',
 		role: 'Gambler · Vampiro',
 		description: 'Convierte cada herida en una apuesta. Su Baraja Sangrienta altera el combate y el sangrado alimenta su recuperación.',
 		stats: 'Robo de vida · Sangrado',
-		sprite: './sprites/gambler.png',
+		sprite: './sprites/gambler-detail.png',
 	},
 	shooter: {
-		name: 'Tirador',
+		name: 'Durzum',
 		role: 'Tirador',
 		description: 'Mide cada cartucho: combina disparos precisos, pólvora arcana y golpes de culata. Las pociones le curan un 10% más.',
 		stats: 'Tambor de 6 balas · Puntería +2% por cada 10 rondas',
-		sprite: './sprites/shooterfront.png',
+		sprite: './sprites/shooter-detail.png',
 	},
 };
 const characterDetailName = document.getElementById('character-detail-name');
@@ -56,6 +56,7 @@ const characterDetailRole = document.getElementById('character-detail-role');
 const characterDetailDescription = document.getElementById('character-detail-description');
 const characterDetailStats = document.getElementById('character-detail-stats');
 const characterDetailSprite = document.getElementById('character-detail-sprite');
+const characterDetailSpriteFrame = characterDetailSprite.parentElement;
 const startSelectedCharacterButton = document.getElementById('start-selected-character');
 const returnMenuButton = document.getElementById('return-menu');
 const gameMenuModal = document.getElementById('game-menu-modal');
@@ -198,6 +199,7 @@ function updateSelectedCharacter(characterId, focus = false) {
 	characterDetailRole.textContent = details.role;
 	characterDetailDescription.textContent = details.description;
 	characterDetailStats.textContent = details.stats;
+	characterDetailSpriteFrame.dataset.character = characterId;
 	characterDetailSprite.src = details.sprite;
 	startSelectedCharacterButton.textContent = `Jugar con ${details.name}`;
 	renderCharacterCarousel();

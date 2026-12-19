@@ -4,14 +4,14 @@ const CHARACTER_NAMES = {
   jeanne: 'Jeanne',
   vanitas: 'Vanitas',
   varek: 'Varek',
-  shooter: 'Tirador',
+  shooter: 'Durzum',
 };
 const CHARACTERS = [
   { id: 'solaris', name: 'Solaris', role: 'Caballero', image: './sprites/knight.png', sprite: './sprites/knight.png' },
   { id: 'jeanne', name: 'Jeanne', role: 'Bruja', image: './sprites/witch.png', sprite: './sprites/witch.png' },
   { id: 'vanitas', name: 'Vanitas', role: 'Bardo', image: './sprites/bard.png', sprite: './sprites/bard.png' },
   { id: 'varek', name: 'Varek', role: 'Gambler', image: './sprites/gambler.png', sprite: './sprites/gambler.png' },
-  { id: 'shooter', name: 'Tirador', role: 'Tirador', image: './sprites/shooterfront.png', sprite: './sprites/shooterback.png' },
+  { id: 'shooter', name: 'Durzum', role: 'Tirador', image: './sprites/shooterfront.png', sprite: './sprites/shooterback.png' },
 ];
 const POLL_INTERVAL_MS = 500;
 

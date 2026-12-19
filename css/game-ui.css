@@ -589,11 +589,12 @@ button:disabled {
 }
 
 #title-screen .class-options.is-carousel .class-icon-frame {
-  display: grid;
+  display: flex;
   width: 100%;
-  height: 12.75rem;
+  height: 14.25rem;
   flex: 0 0 auto;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   border: 2px solid var(--forge-copper-dark);
   background: var(--forge-soot);
@@ -605,9 +606,10 @@ button:disabled {
   height: 100%;
   margin: 0;
   object-fit: cover;
-  object-position: center 24%;
+  object-position: center;
   image-rendering: auto;
   filter: none;
+  transform: none;
 }
 
 #title-screen .class-options.is-carousel .class-option[data-character].is-selected {
@@ -703,7 +705,7 @@ button:disabled {
 
 .character-details {
   display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr) auto;
+  grid-template-columns: 10rem minmax(0, 1fr) auto;
   align-items: center;
   justify-content: space-between;
   gap: 1.5rem;
@@ -717,14 +719,40 @@ button:disabled {
 
 .character-detail-sprite-frame {
   display: grid;
-  width: 5rem;
-  height: 5rem;
+  width: 10rem;
+  height: 14rem;
   place-items: center;
+  justify-self: center;
+  align-self: center;
   overflow: hidden;
   border: 2px solid var(--forge-copper-dark);
-  padding: .3rem;
   background: var(--forge-soot);
   box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .45);
+}
+
+.character-detail-sprite-frame[data-character="solaris"] {
+  width: 10rem;
+  height: 12.22rem;
+}
+
+.character-detail-sprite-frame[data-character="jeanne"] {
+  width: 10rem;
+  height: 10.08rem;
+}
+
+.character-detail-sprite-frame[data-character="vanitas"] {
+  width: 10rem;
+  height: 13.95rem;
+}
+
+.character-detail-sprite-frame[data-character="varek"] {
+  width: 6.36rem;
+  height: 14rem;
+}
+
+.character-detail-sprite-frame[data-character="shooter"] {
+  width: 6.87rem;
+  height: 14rem;
 }
 
 .character-detail-sprite-frame img {
@@ -907,14 +935,39 @@ button:disabled {
   }
 
   .character-details {
-    grid-template-columns: 4.25rem minmax(0, 1fr);
+    grid-template-columns: 8rem minmax(0, 1fr);
     align-items: start;
     gap: .85rem;
   }
 
   .character-detail-sprite-frame {
-    width: 4.25rem;
-    height: 4.25rem;
+    width: 8rem;
+    height: 11rem;
+  }
+
+  .character-detail-sprite-frame[data-character="solaris"] {
+    width: 8rem;
+    height: 9.78rem;
+  }
+
+  .character-detail-sprite-frame[data-character="jeanne"] {
+    width: 8rem;
+    height: 8.06rem;
+  }
+
+  .character-detail-sprite-frame[data-character="vanitas"] {
+    width: 7.89rem;
+    height: 11rem;
+  }
+
+  .character-detail-sprite-frame[data-character="varek"] {
+    width: 5rem;
+    height: 11rem;
+  }
+
+  .character-detail-sprite-frame[data-character="shooter"] {
+    width: 5.4rem;
+    height: 11rem;
   }
 
   .character-details .primary-action {
@@ -935,6 +988,41 @@ button:disabled {
 
   .class-option h2 {
     font-size: 7px;
+  }
+
+  .character-details {
+    grid-template-columns: 6.25rem minmax(0, 1fr);
+    gap: .65rem;
+  }
+
+  .character-detail-sprite-frame {
+    width: 6.25rem;
+    height: 9rem;
+  }
+
+  .character-detail-sprite-frame[data-character="solaris"] {
+    width: 6.25rem;
+    height: 7.64rem;
+  }
+
+  .character-detail-sprite-frame[data-character="jeanne"] {
+    width: 6.25rem;
+    height: 6.3rem;
+  }
+
+  .character-detail-sprite-frame[data-character="vanitas"] {
+    width: 6.25rem;
+    height: 8.72rem;
+  }
+
+  .character-detail-sprite-frame[data-character="varek"] {
+    width: 4.09rem;
+    height: 9rem;
+  }
+
+  .character-detail-sprite-frame[data-character="shooter"] {
+    width: 4.42rem;
+    height: 9rem;
   }
 
   .settings-fields {
