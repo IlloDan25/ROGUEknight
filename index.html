@@ -88,47 +88,45 @@
     <div class="character-select-layout">
     <div class="class-options" role="radiogroup" aria-label="Personajes disponibles">
       <button id="select-solaris" class="class-option class-option--solaris is-selected" data-character="solaris" type="button" role="radio" aria-checked="true" tabindex="0">
-        <span class="class-number">01</span>
-        <img class="class-portrait" src="./sprites/knight.png" alt="">
+        <span class="class-icon-frame"><img class="class-portrait" src="./sprites/knighticon.jpeg" alt=""></span>
         <h2>Solaris</h2>
         <p class="class-role">Caballero</p>
       </button>
 
       <button id="select-jeanne" class="class-option class-option--jeanne" data-character="jeanne" type="button" role="radio" aria-checked="false" tabindex="-1">
-        <span class="class-number">02</span>
-        <img class="class-portrait" src="./sprites/witch.png" alt="">
+        <span class="class-icon-frame"><img class="class-portrait" src="./sprites/witchicon.jpeg" alt=""></span>
         <h2>Jeanne</h2>
         <p class="class-role">Bruja</p>
       </button>
 
       <button id="select-vanitas" class="class-option class-option--vanitas" data-character="vanitas" type="button" role="radio" aria-checked="false" tabindex="-1">
-        <span class="class-number">03</span>
-        <img class="class-portrait" src="./sprites/bard.png" alt="">
+        <span class="class-icon-frame"><img class="class-portrait" src="./sprites/bardicon.jpeg" alt=""></span>
         <h2>Vanitas</h2>
         <p class="class-role">Bardo</p>
       </button>
 
       <button id="select-varek" class="class-option class-option--varek" data-character="varek" type="button" role="radio" aria-checked="false" tabindex="-1">
-        <span class="class-number">04</span>
-        <img class="class-portrait" src="./sprites/gambler.png" alt="">
+        <span class="class-icon-frame"><img class="class-portrait" src="./sprites/gamblericon.jpeg" alt=""></span>
         <h2>Varek</h2>
         <p class="class-role">Gambler · Vampiro</p>
       </button>
 
       <button id="select-shooter" class="class-option class-option--shooter" data-character="shooter" type="button" role="radio" aria-checked="false" tabindex="-1">
-        <span class="class-number">05</span>
-        <img class="class-portrait" src="./sprites/shooterfront.png" alt="">
+        <span class="class-icon-frame"><img class="class-portrait" src="./sprites/shootericon.jpg" alt=""></span>
         <h2>Tirador</h2>
         <p class="class-role">Tirador</p>
       </button>
       <article class="class-option class-option--development" aria-label="Personaje 6, en desarrollo">
-        <span class="class-number">06 · Próximamente</span>
+        <span class="class-number">Próximamente</span>
         <span class="class-lock" aria-hidden="true">?</span>
         <h2>???</h2>
       </article>
     </div>
     <section id="character-details" class="character-details" aria-live="polite">
-      <div>
+      <div class="character-detail-sprite-frame">
+        <img id="character-detail-sprite" src="./sprites/knight.png" alt="">
+      </div>
+      <div class="character-detail-copy">
         <p id="character-detail-role" class="screen-kicker">Caballero</p>
         <h2 id="character-detail-name">Solaris</h2>
         <p id="character-detail-description">Va de frente y aguanta el golpe. Su armadura y su vitalidad le dan margen para resistir mientras responde con acero.</p>

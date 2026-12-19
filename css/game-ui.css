@@ -563,19 +563,19 @@ button:disabled {
   position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: 14rem 5rem;
+  grid-template-rows: 18rem 5rem;
   gap: .6rem;
   perspective: 900px;
 }
 
 #title-screen .class-options.is-carousel .class-option[data-character] {
   position: absolute;
-  top: 7rem;
+  top: 9rem;
   left: 50%;
   z-index: var(--carousel-z, 1);
   width: min(46vw, 12rem);
-  height: 13rem;
-  min-height: 13rem;
+  height: 17rem;
+  min-height: 17rem;
   transform:
     translate(-50%, -50%)
     translate3d(var(--carousel-x, 0px), var(--carousel-y, 0px), 0)
@@ -588,9 +588,26 @@ button:disabled {
   will-change: transform, opacity;
 }
 
-#title-screen .class-options.is-carousel .class-option[data-character] .class-portrait {
-  width: 4rem;
-  height: 4rem;
+#title-screen .class-options.is-carousel .class-icon-frame {
+  display: grid;
+  width: 100%;
+  height: 12.75rem;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid var(--forge-copper-dark);
+  background: var(--forge-soot);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .45);
+}
+
+#title-screen .class-options.is-carousel .class-icon-frame .class-portrait {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: cover;
+  object-position: center 24%;
+  image-rendering: auto;
+  filter: none;
 }
 
 #title-screen .class-options.is-carousel .class-option[data-character].is-selected {
@@ -685,7 +702,8 @@ button:disabled {
 }
 
 .character-details {
-  display: flex;
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) auto;
   align-items: center;
   justify-content: space-between;
   gap: 1.5rem;
@@ -695,6 +713,30 @@ button:disabled {
     radial-gradient(rgba(0, 0, 0, .18) 1px, transparent 1.5px) 0 0 / 6px 6px,
     var(--forge-iron);
   box-shadow: inset 0 0 0 2px var(--forge-soot);
+}
+
+.character-detail-sprite-frame {
+  display: grid;
+  width: 5rem;
+  height: 5rem;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid var(--forge-copper-dark);
+  padding: .3rem;
+  background: var(--forge-soot);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .45);
+}
+
+.character-detail-sprite-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .7));
+}
+
+.character-detail-copy {
+  min-width: 0;
 }
 
 .character-details .screen-kicker {
@@ -865,11 +907,18 @@ button:disabled {
   }
 
   .character-details {
-    align-items: stretch;
-    flex-direction: column;
+    grid-template-columns: 4.25rem minmax(0, 1fr);
+    align-items: start;
+    gap: .85rem;
+  }
+
+  .character-detail-sprite-frame {
+    width: 4.25rem;
+    height: 4.25rem;
   }
 
   .character-details .primary-action {
+    grid-column: 1 / -1;
     width: 100%;
   }
 }
