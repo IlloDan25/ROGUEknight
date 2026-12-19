@@ -1,72 +1,19 @@
 // Interfaz de la mochila: iconos pixel-art de objetos, pestañas y tooltips.
 // Aquí no hay reglas de juego; game.js decide qué se muestra y este módulo lo dibuja.
 
-const PALETTE = {
-  k: '#17110d', w: '#efe3c6', g: '#9aa7ae', G: '#5b6870',
-  r: '#d2432f', R: '#7f241b', o: '#f08a2e', O: '#b2541a',
-  y: '#f0c14b', Y: '#a37a24', b: '#4c93e0', B: '#29508a',
-  e: '#7fb04a', E: '#44682a', n: '#94643a', N: '#5b3a22',
-  p: '#d9c28a', P: '#a48c55', v: '#8f5bd0', V: '#5a3590', x: '#2a2a30',
-};
-
-// Cada icono es una rejilla de 12x12 píxeles; '.' es transparente.
-const SPRITES = {
-  pot: [
-    '....kkkk....', '....knnk....', '....kwwk....', '....kwwk....',
-    '...kkwwkk...', '..krrrrrrk..', '.krwrrrrrrk.', '.krwrrrrrRk.',
-    '.krrrrrrrRk.', '.krrrrrrRRk.', '..kRRRRRRk..', '...kkkkkk...',
-  ],
-  sup: [
-    '....kkkk....', '...kyyyyk...', '....kwwk....', '....kwwk....',
-    '..kkkwwkkk..', '.krrrrrrrrk.', 'krrwrrrrrrRk', 'krrwryyrrrRk',
-    'krrrryyrrrRk', 'krrrrrrrrRRk', '.kRRRRRRRRk.', '..kkkkkkkk..',
-  ],
-  eter: [
-    '....kkkk....', '....knnk....', '....kwwk....', '...kkwwkk...',
-    '..kbbbbbbk..', '.kbwbbbbbbk.', '.kbwbbbbbBk.', '.kbbbwbbbBk.',
-    '.kbbbbbbBBk.', '..kBBBBBBk..', '...kkkkkk...', '............',
-  ],
-  smoke: [
-    '........yo..', '.......kn...', '....kkkkk...', '..kkgggggkk.',
-    '.kgwwgggggGk', '.kgwggggggGk', '.kgggggggGGk', '.kggggggGGGk',
-    '.kgggggGGGGk', '..kGGGGGGGk.', '...kkkkkkk..', '............',
-  ],
-  trap: [
-    '....kkkk....', '..kknnnnkk..', '.knnkkkknnk.', '.knk....knk.',
-    'knk..kg..knk', 'knk.kggk.knk', 'knk..kk..knk', '.knk....knk.',
-    '.knnkkkknnk.', '..kknnnnkk..', '....kkkk....', '............',
-  ],
-  bladeOil: [
-    '....kkkk....', '....kGGk....', '....kyyk....', '...kyyyyk...',
-    '..kyywyyyk..', '.kyywyyyyyk.', '.kyyyyyyyYk.', '.kyyyyyyYYk.',
-    '..kyyyyYYk..', '...kkkkkk...', '............', '............',
-  ],
-  bookInk: [
-    '....kkkk....', '....kxxk....', '...kkxxkk...', '..kvvvvvvk..',
-    '.kvwvvvvvVk.', '.kvwvvvvvVk.', '.kvvvvvvVVk.', '.kvvvvvVVVk.',
-    '..kVVVVVVk..', '...kkkkkk...', '............', '............',
-  ],
-  bloodLetter: [
-    '..kkkkkkkk..', '.kwwwwwwwwk.', '.kwrwwwwwwk.', '.kwwwwrwwwk.',
-    '.kwwwrrrwwk.', '.kwwrrrrrwk.', '.kwwwrrrwwk.', '.kwwwwrwwwk.',
-    '.kwwwwwwrwk.', '.kwwwwwwwwk.', '..kkkkkkkk..', '............',
-  ],
-  scrolls: [
-    '.kkkkkkkkkk.', 'kppppppppppk', 'kPPPPPPPPPPk', '.kppppppppk.',
-    '.kpPPPPPPpk.', '.kppppppppk.', '.kpPPPPPPpk.', '.kppppRRppk.',
-    '.kpppprrppk.', 'kPPPPPPPPPPk', 'kppppppppppk', '.kkkkkkkkkk.',
-  ],
-  fen: [
-    '........kkk.', '.......koyok', '......koyook', '.....koyyook',
-    '....koyyook.', '...koyyook..', '..koyyook...', '.koyoook....',
-    '.kokook.....', 'knkkk.......', 'kn..........', 'k...........',
-  ],
-};
+// Los iconos de objetos son PNG de 32x32 en sprites/items/<id>.png, en el mismo estilo
+// pixel-art que los sprites de habilidades. Si añades un objeto nuevo, suma aquí su id y su PNG.
+const ITEM_SPRITE_BASE_URL = './sprites/items/';
+const ITEM_SPRITE_IDS = new Set([
+  'pot', 'sup', 'eter', 'smoke', 'trap', 'bladeOil', 'bookInk',
+  'bloodLetter', 'ammoBox', 'scrolls', 'fen',
+]);
 
 // Rareza visual de cada objeto. Reutiliza los colores de rareza de las habilidades.
 export const ITEM_GRADES = {
   pot: 'common', sup: 'uncommon', eter: 'rare', smoke: 'common', trap: 'common',
-  bladeOil: 'rare', bookInk: 'epic', bloodLetter: 'epic', scrolls: 'uncommon', fen: 'legendary',
+  bladeOil: 'rare', bookInk: 'epic', bloodLetter: 'epic', ammoBox: 'uncommon',
+  scrolls: 'uncommon', fen: 'legendary',
 };
 
 export const RARITY_LABELS = {
@@ -84,25 +31,8 @@ const CATEGORY_LABELS = {
 };
 export const getCategoryLabel = category => CATEGORY_LABELS[category] || 'Objeto';
 
-const iconCache = new Map();
-
 export function getItemIconURL(itemId) {
-  if (iconCache.has(itemId)) return iconCache.get(itemId);
-  const rows = SPRITES[itemId];
-  if (!rows) return '';
-  const size = 12;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext('2d');
-  rows.forEach((row, y) => [...row].forEach((code, x) => {
-    if (code === '.' || !PALETTE[code]) return;
-    context.fillStyle = PALETTE[code];
-    context.fillRect(x, y, 1, 1);
-  }));
-  const url = canvas.toDataURL('image/png');
-  iconCache.set(itemId, url);
-  return url;
+  return ITEM_SPRITE_IDS.has(itemId) ? `${ITEM_SPRITE_BASE_URL}${itemId}.png` : '';
 }
 
 // ---------- Pestañas ----------

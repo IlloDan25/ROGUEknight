@@ -588,6 +588,11 @@ button:disabled {
   will-change: transform, opacity;
 }
 
+#title-screen .class-options.is-carousel .class-option[data-character] .class-portrait {
+  width: 4rem;
+  height: 4rem;
+}
+
 #title-screen .class-options.is-carousel .class-option[data-character].is-selected {
   border-color: #f0ad5d;
   box-shadow:
