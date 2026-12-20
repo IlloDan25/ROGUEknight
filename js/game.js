@@ -3099,6 +3099,12 @@ export const Game = (() => {
       node.setAttribute('aria-label', `${label}${meta ? `, ${meta}` : ''}${locked ? ', bloqueada' : ''}`);
       const face = document.createElement('span');
       face.className = 'skill-tree-radial-node-face';
+      const skillRarity = skill?.rarity && Object.hasOwn(RARITY_COLORS, skill.rarity)
+        ? skill.rarity
+        : null;
+      if (skillRarity) {
+        face.style.setProperty('--node-fill', RARITY_COLORS[skillRarity]);
+      }
       if (skill) {
         const icon = document.createElement('span');
         icon.className = 'ic';
@@ -3293,7 +3299,10 @@ export const Game = (() => {
       line.setAttribute('opacity', String(opacity));
       connectorSvg.append(line);
     });
-    tree.append(radialMap);
+    const radialCanvas = document.createElement('div');
+    radialCanvas.className = 'skill-tree-canvas';
+    radialCanvas.append(radialMap);
+    tree.append(radialCanvas);
     if (!learned.length) {
       const empty = document.createElement('p');
       empty.className = 'skill-tree-empty';
@@ -3302,6 +3311,104 @@ export const Game = (() => {
     }
     hideTip();
     skillTree.replaceChildren(tree);
+    setupSkillTreePanZoom(skillTree, radialCanvas);
+  }
+
+  function setupSkillTreePanZoom(viewport, canvas) {
+    viewport.querySelector('.skill-tree-zoom-controls')?.remove();
+    const controls = document.createElement('div');
+    controls.className = 'skill-tree-zoom-controls';
+    controls.setAttribute('aria-label', 'Controles del zoom');
+    const zoomOut = document.createElement('button');
+    zoomOut.type = 'button';
+    zoomOut.className = 'skill-tree-zoom-button';
+    zoomOut.textContent = '−';
+    zoomOut.setAttribute('aria-label', 'Alejar árbol');
+    const zoomReset = document.createElement('button');
+    zoomReset.type = 'button';
+    zoomReset.className = 'skill-tree-zoom-button';
+    zoomReset.textContent = '1:1';
+    zoomReset.setAttribute('aria-label', 'Restablecer zoom');
+    const zoomIn = document.createElement('button');
+    zoomIn.type = 'button';
+    zoomIn.className = 'skill-tree-zoom-button';
+    zoomIn.textContent = '+';
+    zoomIn.setAttribute('aria-label', 'Acercar árbol');
+    controls.append(zoomOut, zoomReset, zoomIn);
+    viewport.append(controls);
+
+    const state = { scale: 1, x: 0, y: 0 };
+    const minScale = .55;
+    const maxScale = 2.5;
+    const applyTransform = () => {
+      canvas.style.transform = `translate(${state.x}px, ${state.y}px) scale(${state.scale})`;
+    };
+    const fitScale = () => Math.min(
+      1,
+      Math.max(minScale, (viewport.clientWidth - 32) / 680),
+    );
+    const resetView = () => {
+      state.scale = fitScale();
+      state.x = Math.max(8, (viewport.clientWidth - 680 * state.scale) / 2);
+      state.y = 10;
+      applyTransform();
+    };
+    const zoomAt = (nextScale, clientX, clientY) => {
+      const scale = Math.min(maxScale, Math.max(minScale, nextScale));
+      const viewportRect = viewport.getBoundingClientRect();
+      const layoutX = canvas.offsetLeft;
+      const layoutY = canvas.offsetTop;
+      const pointX = clientX - viewportRect.left - layoutX - state.x;
+      const pointY = clientY - viewportRect.top - layoutY - state.y;
+      state.x = clientX - viewportRect.left - layoutX - (pointX / state.scale) * scale;
+      state.y = clientY - viewportRect.top - layoutY - (pointY / state.scale) * scale;
+      state.scale = scale;
+      applyTransform();
+    };
+    zoomOut.addEventListener('click', () => {
+      const rect = viewport.getBoundingClientRect();
+      zoomAt(state.scale / 1.2, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    });
+    zoomIn.addEventListener('click', () => {
+      const rect = viewport.getBoundingClientRect();
+      zoomAt(state.scale * 1.2, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    });
+    zoomReset.addEventListener('click', resetView);
+    viewport.addEventListener('wheel', event => {
+      event.preventDefault();
+      const rect = viewport.getBoundingClientRect();
+      zoomAt(state.scale * (event.deltaY < 0 ? 1.12 : 1 / 1.12),
+        event.clientX || rect.left + rect.width / 2,
+        event.clientY || rect.top + rect.height / 2);
+    }, { passive: false });
+
+    let drag = null;
+    viewport.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || event.target.closest('.skill-tree-zoom-controls')) return;
+      drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+      viewport.setPointerCapture(event.pointerId);
+      viewport.classList.add('is-panning');
+    });
+    viewport.addEventListener('pointermove', event => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      state.x += dx;
+      state.y += dy;
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+      applyTransform();
+    });
+    const endDrag = event => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      drag = null;
+      viewport.classList.remove('is-panning');
+      if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId);
+    };
+    viewport.addEventListener('pointerup', endDrag);
+    viewport.addEventListener('pointercancel', endDrag);
+
+    resetView();
   }
 
   function equipTreeSkill(skill, status) {
