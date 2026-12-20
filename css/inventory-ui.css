@@ -563,7 +563,7 @@
   .skill-tree-radial {
     position: relative;
     width: 100%;
-    max-width: 680px;
+    max-width: none;
     height: 600px;
     margin: 0 auto;
     isolation: isolate;
