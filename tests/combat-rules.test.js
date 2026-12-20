@@ -5,6 +5,7 @@ import {
   getCriticalParadoxHealing,
   getEnemyCombatStats,
   getPartyRewardOrder,
+  mapPartyMemberStates,
   getKarmaEchoDamage,
   getMirrorAttackStats,
   getInitialRouteState,
@@ -122,6 +123,22 @@ test('cooperative rewards rotate through every player and let the killer choose 
   const players = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
   equal(getPartyRewardOrder(players, 0).join(','), 'b,c,a');
   equal(getPartyRewardOrder(players, 2).join(','), 'a,b,c');
+});
+
+test('co-op member states stay with their selected characters even when state order differs', () => {
+  const players = [
+    { id: 'host-id', character: 'solaris' },
+    { id: 'guest-id', character: 'jeanne' },
+  ];
+  const states = [
+    { currentCharacter: 'jeanne', hp: 30 },
+    { currentCharacter: 'solaris', hp: 60 },
+  ];
+  const members = mapPartyMemberStates(players, states);
+  equal(members['host-id'].currentCharacter, 'solaris');
+  equal(members['host-id'].hp, 60);
+  equal(members['guest-id'].currentCharacter, 'jeanne');
+  equal(members['guest-id'].hp, 30);
 });
 
 test('skill tree layout expands branches and separates every skill node', () => {
