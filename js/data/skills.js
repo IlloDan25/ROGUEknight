@@ -1454,7 +1454,16 @@ const GENERATED_SKILL_NAMES = {
     forms: ['Disparo', 'Bala', 'Perdigón', 'Cartucho', 'Ráfaga', 'Tiro', 'Proyectil', 'Salva', 'Chispa', 'Estallido', 'Cañonazo', 'Trueno', 'Impacto', 'Certero', 'Cargado', 'Rebote', 'Ruptura', 'Descarga', 'Pólvora', 'Último'],
     epithets: ['Certero', 'Arcano', 'de Plomo', 'de la Frontera', 'Imbuido', 'Perforante', 'Rúnico', 'del Cazador', 'de Pólvora', 'Final'],
     types: ['Perforante', 'Arcano', 'Fuego', 'Rúnico', 'Contundente', 'Cósmico'],
-    sprites: ['shooter/aimed_shot', 'shooter/arcane_round', 'shooter/scattershot', 'shooter/buttstroke'],
+    sprites: [
+      'shooter/aimed_shot',
+      'shooter/arcane_round',
+      'shooter/scattershot',
+      'shooter/buttstroke',
+      'shooter/burst',
+      'shooter/cannon',
+      'shooter/ricochet',
+      'shooter/pierce',
+    ],
   },
 };
 

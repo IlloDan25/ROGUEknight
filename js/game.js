@@ -159,6 +159,42 @@ export const Game = (() => {
       });
     });
   });
+  const SHOOTER_FX_ANIMATIONS = {
+    'shooter/aimed_shot': { prefix: 'shot', frameCount: 12, frameMs: 54 },
+    'shooter/scattershot': { prefix: 'scatter', frameCount: 12, frameMs: 54 },
+    'shooter/arcane_round': { prefix: 'arcane', frameCount: 12, frameMs: 60 },
+    'shooter/buttstroke': { prefix: 'butt', frameCount: 10, frameMs: 56 },
+    'shooter/burst': { prefix: 'burst', frameCount: 12, frameMs: 52 },
+    'shooter/cannon': { prefix: 'cannon', frameCount: 12, frameMs: 62 },
+    'shooter/ricochet': { prefix: 'ricochet', frameCount: 12, frameMs: 52 },
+    'shooter/pierce': { prefix: 'pierce', frameCount: 12, frameMs: 56 },
+  };
+  const SHOOTER_FX_PALETTES = {
+    perf: '#ffb43a',
+    arc: '#a070ff',
+    fire: '#ff7a1e',
+    rune: '#40e0e8',
+    blunt: '#f0b050',
+    cosmic: '#ff5fc8',
+  };
+  const getShooterFxPalette = damageType => {
+    const type = String(damageType || '');
+    if (type.includes('Arcano')) return 'arc';
+    if (type.includes('Fuego')) return 'fire';
+    if (type.includes('Rúnico')) return 'rune';
+    if (type.includes('Cósmico')) return 'cosmic';
+    if (type.includes('Contundente')) return 'blunt';
+    return 'perf';
+  };
+  Object.values(SHOOTER_FX_ANIMATIONS).forEach(definition => {
+    Object.keys(SHOOTER_FX_PALETTES).forEach(palette => {
+      createCombatEffectFrames(`shooter/${definition.prefix}_${palette}`, definition.frameCount).forEach(frame => {
+        const image = new Image();
+        image.src = `${COMBAT_EFFECT_BASE_URL}${frame}.png`;
+        preloadedCombatEffectImages.push(image);
+      });
+    });
+  });
   const EFFECT_TIER_COLORS = ['#dfe8f5', '#7fd0ff', '#ffd84a', '#ff7a3a'];
 
   function createCinematicMarkup(skill) {
@@ -344,6 +380,23 @@ export const Game = (() => {
   }
 
   function getCombatEffectSprite(skill, effectType) {
+    const shooterAnimation = effectType !== 'sup' && !skill.meteor
+      ? SHOOTER_FX_ANIMATIONS[skill.sprite]
+      : null;
+    if (shooterAnimation) {
+      const palette = getShooterFxPalette(skill.dt);
+      const shooterTier = Math.min(3, Math.max(0, skill.tier ?? 0));
+      return {
+        frames: createCombatEffectFrames(
+          `shooter/${shooterAnimation.prefix}_${palette}`,
+          shooterAnimation.frameCount,
+        ),
+        frameMs: shooterAnimation.frameMs,
+        glow: SHOOTER_FX_PALETTES[palette],
+        scale: COMBAT_EFFECT_TIER_SCALES[shooterTier],
+      };
+    }
+
     let spriteKey = skill.dt;
     if (effectType === 'sup') spriteKey = 'support';
     else if (skill.meteor) spriteKey = 'meteor';
