@@ -1121,6 +1121,75 @@ export const VANITAS_FORMS = {
       },
     ],
   },
+  isomorphic: {
+    name: 'Forma Isomorfa',
+    sprite: './sprites/forms/isomorphic_back.png',
+    transformSprite: './sprites/forms/isomorphic_front.png',
+    unlockLevel: 85,
+    duration: 4,
+    activation: {
+      id: 'isomorphic-form-activation',
+      n: '※ White Hypercube',
+      title: 'White Hypercube (Temporal Shear Activation) ｢白き超立方体：時間剪断の起動, Shiroki Chōrippōtai: Jikan Sendan no Kidō｣',
+      t: 'mag',
+      dt: 'Blanco',
+      c: 0,
+      rarity: 'white',
+      sprite: 'conjuration/fulminant_prism',
+      isomorphicActivation: true,
+      d: 'White Hypercube (Temporal Shear Activation) ｢白き超立方体：時間剪断の起動, Shiroki Chōrippōtai: Jikan Sendan no Kidō｣. Activa la Forma Isomorfa una vez por partida; ejecuta un corte por turno durante cuatro turnos.',
+    },
+    skills: [
+      {
+        id: 'isomorphic-form-01', t: 'mag', n: 'Celda I — Retrocausalidad', dt: 'Blanco',
+        p: 0, a: 100, c: 0, rarity: 'white', isomorphicCell: 'retrocausality',
+        sprite: 'translocation/dispersal',
+        d: 'Corte temporal. Repetir esta celda en turnos consecutivos aumenta un 25% el daño por repetición.',
+      },
+      {
+        id: 'isomorphic-form-02', t: 'mag', n: 'Celda II — Simultaneidad', dt: 'Blanco',
+        p: 0, a: 100, c: 0, rarity: 'white', isomorphicCell: 'simultaneity',
+        sprite: 'conjuration/fulminant_prism',
+        d: 'Impacto garantizado que fija al objetivo en un instante; inflige la mitad del daño.',
+      },
+      {
+        id: 'isomorphic-form-03', t: 'mag', n: 'Celda III — Entropía Acelerada', dt: 'Blanco',
+        p: 0, a: 100, c: 0, rarity: 'white', isomorphicCell: 'entropy',
+        sprite: 'earth/shatter',
+        d: 'Lanza 1d20. Con 1–7, el desgaste reduce un 20% el ataque del enemigo.',
+      },
+      {
+        id: 'isomorphic-form-04', t: 'mag', n: 'Celda IV — Dilatación Temporal', dt: 'Blanco',
+        p: 0, a: 100, c: 0, rarity: 'white', isomorphicCell: 'dilation',
+        sprite: 'enchantment/confuse',
+        d: 'El corte aturde al enemigo y le hace perder su siguiente turno.',
+      },
+      {
+        id: 'isomorphic-form-05', t: 'mag', n: 'Celda V — Superposición Cuántica', dt: 'Blanco',
+        p: 0, a: 100, c: 0, rarity: 'white', isomorphicCell: 'superposition',
+        sprite: 'conjuration/orb_of_destruction',
+        d: 'Lanza 1d3: el corte se divide en hasta tres trayectorias; cada adicional suma un 30% del daño base.',
+      },
+      {
+        id: 'isomorphic-form-06', t: 'mag', n: 'Celda VI — Horizonte de Sucesos', dt: 'Blanco',
+        p: 0, a: 100, c: 0, rarity: 'white', isomorphicCell: 'event-horizon',
+        sprite: 'conjuration/orb_of_destruction',
+        d: 'Suma un 25% de daño y absorbe el siguiente ataque mágico del enemigo.',
+      },
+      {
+        id: 'isomorphic-form-07', t: 'mag', n: 'Celda VII — Bucle de Causalidad', dt: 'Blanco',
+        p: 0, a: 100, c: 0, rarity: 'white', isomorphicCell: 'causality-loop',
+        sprite: 'translocation/manifold_assault',
+        d: 'Al inicio de tu siguiente turno, el objetivo recibe una réplica del 40% del daño de este corte.',
+      },
+      {
+        id: 'isomorphic-form-08', t: 'mag', n: 'Celda VIII — Decaimiento de Vacío', dt: 'Blanco',
+        p: 0, a: 100, c: 0, rarity: 'white', isomorphicCell: 'void-decay',
+        sprite: 'translocation/disjunction',
+        d: 'El corte disipa energía y reduce un 15% el ataque del enemigo.',
+      },
+    ],
+  },
 };
 
 export const VANITAS_SKILLS = [
@@ -1416,6 +1485,7 @@ export const VAREK_ROUTE_SKILLS = [
 export const VAREK_SKILLS = [...VAREK_SHARED_SKILLS, ...VAREK_ROUTE_SKILLS];
 
 export const SKILL_RARITIES = Object.freeze({
+  white: { color: '#f4f4f0', scrollWeight: .01 },
   common: { color: '#858b94', scrollWeight: 1 },
   uncommon: { color: '#388f55', scrollWeight: .65 },
   rare: { color: '#347dc1', scrollWeight: .35 },

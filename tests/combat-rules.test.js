@@ -376,11 +376,23 @@ test('every skill has a hidden color rarity and rarity-scaled scroll weight', ()
     }
   }
   equal(SKILL_RARITIES.common.color, '#858b94');
+  equal(SKILL_RARITIES.white.color, '#f4f4f0');
   equal(SKILL_RARITIES.uncommon.color, '#388f55');
   equal(SKILL_RARITIES.rare.color, '#347dc1');
   equal(SKILL_RARITIES.epic.color, '#8751bd');
   equal(SKILL_RARITIES.legendary.color, '#c59a2e');
   equal(SKILL_RARITIES.mythic.color, '#bd434b');
+});
+
+test('Forma Isomorfa unlocks at level 85 with four turns and eight white cells', () => {
+  const form = VANITAS_FORMS.isomorphic;
+  equal(form.unlockLevel, 85);
+  equal(form.duration, 4);
+  equal(form.skills.length, 8);
+  equal(form.activation.isomorphicActivation, true);
+  equal(form.activation.rarity, 'white');
+  equal(form.skills.every(skill => skill.rarity === 'white' && skill.isomorphicCell), true);
+  equal(new Set(form.skills.map(skill => skill.isomorphicCell)).size, 8);
 });
 
 test('weighted scroll acquisition favors common skills and allows rare ones', () => {

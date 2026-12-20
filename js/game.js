@@ -601,6 +601,10 @@ export const Game = (() => {
     activeSkills = form.skills.map(skill => ({ ...skill }));
 
     const playerImage = getElementById('kimg');
+    playerImage.onerror = () => {
+      playerImage.onerror = null;
+      playerImage.src = './sprites/bard.png';
+    };
     playerImage.src = form.sprite;
     playerImage.alt = `Vanitas, ${form.name}`;
     return form;
@@ -612,10 +616,15 @@ export const Game = (() => {
     const form = VANITAS_FORMS[activeTransformation];
     activeTransformation = null;
     transformationTurns = 0;
+    isomorphicEchoDamage = 0;
+    isomorphicRetrocausalChain = 0;
+    isomorphicLastCell = null;
+    isomorphicSingularityReady = false;
     activeSkills = skillsBeforeTransformation || createStarterSkills();
     skillsBeforeTransformation = null;
 
     const playerImage = getElementById('kimg');
+    playerImage.onerror = null;
     playerImage.src = './sprites/bard.png';
     playerImage.alt = 'Vanitas, bardo';
     return form;
@@ -779,6 +788,11 @@ export const Game = (() => {
   let activeTransformation = null;
   let skillsBeforeTransformation = null;
   let transformationTurns = 0;
+  let isomorphicFormUsed = false;
+  let isomorphicEchoDamage = 0;
+  let isomorphicRetrocausalChain = 0;
+  let isomorphicLastCell = null;
+  let isomorphicSingularityReady = false;
   let corruption = 0;
   let nextCorruptionGain = 5;
   let frenzyTurns = 0;
@@ -809,7 +823,7 @@ export const Game = (() => {
   };
 
   const SAVE_DATA_FORMAT = 'rogueknight-save';
-  const SAVE_DATA_VERSION = 6;
+  const SAVE_DATA_VERSION = 7;
   const PARTY_WORLD_STATE_KEYS = ['level', 'enemy', 'additionalEnemy', 'stun', 'bossTurnCount', 'best', 'runTracker'];
   const SAVE_BAG_KEYS = ['pot', 'sup', 'eter', 'fen', 'scrolls', 'smoke', 'trap', 'bladeOil', 'bookInk', 'bloodLetter', 'ammoBox'];
   const SAVE_BONUS_KEYS = ['hp', 'attack', 'def', 'vamp', 'crit', 'mp', 'bookPower'];
@@ -941,6 +955,10 @@ export const Game = (() => {
         activeTransformation,
         skillsBeforeTransformation,
         transformationTurns,
+        isomorphicFormUsed,
+        isomorphicEchoDamage,
+        isomorphicRetrocausalChain,
+        isomorphicLastCell,
         corruption,
         nextCorruptionGain,
         frenzyTurns,
@@ -1191,7 +1209,7 @@ export const Game = (() => {
 
   function loadSaveData(saveData) {
     requireSaveRecord(saveData, 'El archivo');
-    if (saveData.format !== SAVE_DATA_FORMAT || ![1, 2, 3, 4, 5, SAVE_DATA_VERSION].includes(saveData.version)) {
+    if (saveData.format !== SAVE_DATA_FORMAT || ![1, 2, 3, 4, 5, 6, SAVE_DATA_VERSION].includes(saveData.version)) {
       throw new Error('El archivo no es una partida compatible de RogueKnight.');
     }
 
@@ -1283,8 +1301,38 @@ export const Game = (() => {
     if ((restoredTransformation === null) !== (restoredTransformationTurns === 0)) {
       throw new Error('La duración de la transformación no es válida.');
     }
+    const restoredIsomorphicFormUsed = savedState.isomorphicFormUsed ?? false;
+    const restoredIsomorphicEchoDamage = requireSaveNumber(
+      savedState.isomorphicEchoDamage ?? 0,
+      'Daño de réplica temporal',
+      0,
+      1_000_000_000_000,
+      true,
+    );
+    const restoredIsomorphicRetrocausalChain = requireSaveNumber(
+      savedState.isomorphicRetrocausalChain ?? 0,
+      'Cadena retrocausal',
+      0,
+      3,
+      true,
+    );
+    const restoredIsomorphicLastCell = savedState.isomorphicLastCell ?? null;
+    if (typeof restoredIsomorphicFormUsed !== 'boolean'
+      || (characterId !== 'vanitas'
+        && (restoredIsomorphicFormUsed || restoredIsomorphicEchoDamage
+          || restoredIsomorphicRetrocausalChain || restoredIsomorphicLastCell))
+      || (restoredIsomorphicFormUsed && savedLevel < VANITAS_FORMS.isomorphic.unlockLevel)
+      || (restoredTransformation === 'isomorphic' && !restoredIsomorphicFormUsed)
+      || (restoredIsomorphicLastCell !== null
+        && !VANITAS_FORMS.isomorphic.skills.some(skill => skill.isomorphicCell === restoredIsomorphicLastCell))) {
+      throw new Error('El estado de la Forma Isomorfa no es válido.');
+    }
 
-    const restoredActiveSkills = restoreSaveSkillList(savedState.activeSkills, characterId, 4);
+    const restoredActiveSkills = restoreSaveSkillList(
+      savedState.activeSkills,
+      characterId,
+      restoredTransformation === 'isomorphic' ? 8 : 4,
+    );
     const restoredUnlockedSkills = restoreSaveSkillList(
       savedState.unlockedSkills,
       characterId,
@@ -1368,6 +1416,20 @@ export const Game = (() => {
     activeTransformation = restoredTransformation;
     skillsBeforeTransformation = restoredSkillsBeforeTransformation;
     transformationTurns = restoredTransformationTurns;
+    isomorphicFormUsed = restoredIsomorphicFormUsed;
+    isomorphicEchoDamage = restoredIsomorphicEchoDamage;
+    isomorphicRetrocausalChain = restoredIsomorphicRetrocausalChain;
+    isomorphicLastCell = restoredIsomorphicLastCell;
+    isomorphicSingularityReady = false;
+    if (activeTransformation === 'isomorphic') {
+      const playerImage = getElementById('kimg');
+      playerImage.onerror = () => {
+        playerImage.onerror = null;
+        playerImage.src = './sprites/bard.png';
+      };
+      playerImage.src = VANITAS_FORMS.isomorphic.sprite;
+      playerImage.alt = `Vanitas, ${VANITAS_FORMS.isomorphic.name}`;
+    }
     corruption = restoredCorruption;
     frenzyTurns = restoredFrenzyTurns;
     nextCorruptionGain = restoredNextCorruptionGain;
@@ -1632,7 +1694,7 @@ export const Game = (() => {
 
     for (const echo of counterBuild.karmaEchoes) {
       const echoDamage = getKarmaEchoDamage(enemy.attack, getMaxHealth(), echo.overkillDamage);
-      const result = applyIncomingDamage(echoDamage, false);
+      const result = applyIncomingDamage(echoDamage, false, 'area');
       renderInterface();
       await typeBossMessage(
         `Eco de ${echo.name} (${echo.type}): reclama ${result.damage || 0} PV de deuda kármica.`,
@@ -1675,7 +1737,7 @@ export const Game = (() => {
     let reflectedDamage = 0;
     if (counterBuild?.reflectionRate && damage > 0) {
       reflectedDamage = Math.round(damage * counterBuild.reflectionRate);
-      applyIncomingDamage(reflectedDamage, false);
+      applyIncomingDamage(reflectedDamage, false, 'reflected');
     }
 
     return { damage, reflectedDamage, corruptedHeal: 0 };
@@ -1800,7 +1862,7 @@ export const Game = (() => {
       skill: effect.sourceSkill || effect.label || 'Daño prolongado',
     });
     if (counterBuild?.reflectionRate && damageDealt > 0) {
-      applyIncomingDamage(Math.round(damageDealt * counterBuild.reflectionRate), false);
+      applyIncomingDamage(Math.round(damageDealt * counterBuild.reflectionRate), false, 'reflected');
     }
     return damageDealt;
   }
@@ -1903,7 +1965,7 @@ export const Game = (() => {
     if (activeTransformation && currentCharacter === 'vanitas') {
       playerEffects.push({
         id: 'transformation',
-        label: VANITAS_FORMS[activeTransformation].name,
+        label: `${VANITAS_FORMS[activeTransformation].name} · ${transformationTurns} turnos`,
       });
     }
     renderStatusIndicators('status-player', playerEffects);
@@ -2250,6 +2312,7 @@ export const Game = (() => {
       rarity,
       sabotageKind,
       sabotageId,
+      className,
     }) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -2263,6 +2326,7 @@ export const Game = (() => {
       }
       if (isBack) button.classList.add('back');
       if (rarity && Object.hasOwn(SKILL_RARITIES, rarity)) button.classList.add(`skill-rarity-${rarity}`);
+      if (className) button.classList.add(...className.split(/\s+/).filter(Boolean));
       button.onclick = sabotaged ? () => cleanSabotagedAction() : action;
       if (onHover) button.onmouseenter = button.onfocus = onHover;
       return button;
@@ -2454,9 +2518,16 @@ export const Game = (() => {
     return true;
   }
 
-  function applyIncomingDamage(damage, routeToCompanion = true) {
+  function applyIncomingDamage(damage, routeToCompanion = true, attackKind = 'physical') {
     if (findStatusEffect(playerStatuses, 'invulnerable')) {
       return { recipient: 'invulnerable', damage: 0, absorbed: 0 };
+    }
+    if (activeTransformation === 'isomorphic' && attackKind === 'physical') {
+      return { recipient: 'isomorphic-evade', damage: 0, absorbed: 0 };
+    }
+    if (isomorphicSingularityReady && attackKind === 'magical') {
+      isomorphicSingularityReady = false;
+      return { recipient: 'singularity', damage: 0, absorbed: 0 };
     }
     if (routeToCompanion && companion) {
       const companionName = companion.name;
@@ -2528,6 +2599,8 @@ export const Game = (() => {
 
   function getIncomingDamageMessage(result) {
     if (result.recipient === 'invulnerable') return `${getCharacterName()} no recibe daño gracias al Bastión del Señor.`;
+    if (result.recipient === 'isomorphic-evade') return 'Vanitas se desfasa y el ataque físico atraviesa su forma.';
+    if (result.recipient === 'singularity') return 'El Horizonte de Sucesos absorbe el ataque mágico.';
     const witchBarrierMessage = result.witchBarrierAbsorbed
       ? `La barrera mágica absorbe ${result.witchBarrierAbsorbed} de daño${result.witchBarrierBroken ? ' y se rompe' : ''}. `
       : '';
@@ -2593,7 +2666,7 @@ export const Game = (() => {
       await tickDamageStatuses(
         playerStatuses,
         getCharacterName(),
-        damage => applyIncomingDamage(damage, false),
+        damage => applyIncomingDamage(damage, false, 'status'),
         { tickDurations: false },
       );
     }
@@ -2619,11 +2692,193 @@ export const Game = (() => {
     }
   }
 
+  function createIsomorphicCellActions(onSelect) {
+    const form = VANITAS_FORMS.isomorphic;
+    return form.skills.map(skill => ({
+      t: `<span class="ic">${createSkillIconMarkup(skill)}</span>${skill.n}`,
+      s: `Corte ${5 - transformationTurns}/4 · ${transformationTurns} turno${transformationTurns === 1 ? '' : 's'} restante${transformationTurns === 1 ? '' : 's'}`,
+      d: transformationTurns < 1,
+      rarity: 'white',
+      className: 'isomorphic-cell',
+      f: () => onSelect(skill),
+      h: () => showActionDetails(
+        skill.d,
+        `${Math.max(1, Math.round(
+          (getPhysicalAttack() + getMagicAttack() * .5) * getAffinityMultiplier(enemy, 'Blanco'),
+        ))} daño base`,
+      ),
+    }));
+  }
+
+  function expireIsomorphicForm() {
+    if (activeTransformation !== 'isomorphic' || transformationTurns > 0) return null;
+    return restoreVanitasForm();
+  }
+
+  async function activateIsomorphicForm(skill) {
+    const form = VANITAS_FORMS.isomorphic;
+    if (currentCharacter !== 'vanitas' || level < form.unlockLevel || isomorphicFormUsed) {
+      renderInterface();
+      showCombatActions();
+      setCombatMessage('La Forma Isomorfa está bloqueada o ya fue consumida en esta partida.');
+      return;
+    }
+
+    lockCombatControls();
+    RunTracker.recordSkillUse({ type: skill.t, setup: true, name: skill.n });
+    isomorphicFormUsed = true;
+    isomorphicEchoDamage = 0;
+    isomorphicRetrocausalChain = 0;
+    isomorphicLastCell = null;
+    await partyActionListener?.({ kind: 'skill', name: skill.n });
+    const activatedForm = transformVanitas('isomorphic');
+    if (!activatedForm) {
+      isomorphicFormUsed = false;
+      renderInterface();
+      showCombatActions();
+      return;
+    }
+
+    const playerImage = getElementById('kimg');
+    playerImage.onerror = () => {
+      playerImage.onerror = null;
+      playerImage.src = './sprites/bard.png';
+    };
+    playerImage.src = activatedForm.transformSprite;
+    playerImage.alt = 'Vanitas, activando la Forma Isomorfa';
+    playAnimation(getElementById('kw'), 'isomorphic-awakening');
+    playCombatEffect(skill);
+    await typeMessage('¡Vanitas despliega el teseracto de luz blanca!', 350);
+    await waitForDelay(900);
+    playerImage.onerror = () => {
+      playerImage.onerror = null;
+      playerImage.src = './sprites/bard.png';
+    };
+    playerImage.src = activatedForm.sprite;
+    playerImage.alt = `Vanitas, ${activatedForm.name}`;
+    getElementById('kw').classList.remove('isomorphic-awakening');
+    renderInterface();
+    await typeMessage('Elige la primera celda del hipercubo.');
+
+    getElementById('bagb').disabled = true;
+    getElementById('return-menu').disabled = true;
+    const selectedCell = await new Promise(resolve => {
+      renderActionMenu(createIsomorphicCellActions(resolve));
+    });
+    await useIsomorphicCell(selectedCell);
+  }
+
+  async function useIsomorphicCell(skill) {
+    if (activeTransformation !== 'isomorphic' || transformationTurns < 1 || enemy.hp <= 0) return;
+    lockCombatControls();
+    RunTracker.recordSkillUse({ type: skill.t, setup: false, name: skill.n });
+    await partyActionListener?.({ kind: 'skill', name: skill.n });
+    await typeMessage(`¡Vanitas rota hacia ${skill.n}!`, 220);
+    playAnimation(getElementById('kw'), 'isomorphic-cut');
+    playCombatEffect(skill);
+    await waitForDelay(300);
+
+    if (isomorphicEchoDamage > 0) {
+      const echoDamage = isomorphicEchoDamage;
+      isomorphicEchoDamage = 0;
+      const echoResult = dealEnemyDamage(echoDamage, {
+        types: ['Blanco'],
+        skill: 'Réplica de causalidad',
+      });
+      await typeMessage(`La cicatriz temporal repite ${echoResult.damage} de daño.`);
+      if (enemy.hp <= 0) {
+        await finishPlayerTurn();
+        return win();
+      }
+    }
+
+    const cell = skill.isomorphicCell;
+    const repeatsRetrocausality = cell === 'retrocausality' && isomorphicLastCell === cell;
+    isomorphicRetrocausalChain = cell === 'retrocausality'
+      ? repeatsRetrocausality ? Math.min(3, isomorphicRetrocausalChain + 1) : 0
+      : 0;
+    const guaranteedHit = cell === 'simultaneity';
+    if (!guaranteedHit && Math.random() * 100 >= skill.a) {
+      await typeMessage(`${enemy.n} evita el corte.`);
+    } else {
+      const baseDamage = Math.max(1, Math.round(getPhysicalAttack() + getMagicAttack() * .5));
+      const affinity = getAffinityMultiplier(enemy, 'Blanco');
+      let damageMultiplier = 1;
+      if (cell === 'retrocausality') damageMultiplier += isomorphicRetrocausalChain * .25;
+      if (cell === 'simultaneity') damageMultiplier = .5;
+      if (cell === 'event-horizon') {
+        damageMultiplier += .25;
+        isomorphicSingularityReady = true;
+      }
+      if (cell === 'superposition') {
+        const parallelCuts = 1 + Math.floor(Math.random() * 3);
+        damageMultiplier += .3 * (parallelCuts - 1);
+        await typeMessage(`El corte se superpone en ${parallelCuts} trayectoria${parallelCuts === 1 ? '' : 's'}.`);
+      }
+      const damage = Math.max(1, Math.round(baseDamage * damageMultiplier * affinity));
+      const result = dealEnemyDamage(damage, {
+        types: ['Blanco'],
+        skill: skill.n,
+        attackType: 'mag',
+      });
+      renderInterface();
+      await typeMessage(`El corte espacial inflige ${result.damage} de daño.`);
+
+      if (enemy.hp > 0 && cell === 'entropy') {
+        const roll = 1 + Math.floor(Math.random() * 20);
+        if (roll <= 7) {
+          enemy.attack = Math.max(1, Math.round(enemy.attack * .8));
+          await typeMessage(`Entropía ${roll}/20: el equipo del enemigo se fractura y su ataque baja un 20%.`);
+        } else {
+          await typeMessage(`Entropía ${roll}/20: el equipo resiste el desgaste.`);
+        }
+      } else if (enemy.hp > 0 && cell === 'dilation') {
+        stun = 1;
+        await typeMessage(`${enemy.n} queda detenido en el tiempo y pierde su siguiente turno.`);
+      } else if (enemy.hp > 0 && cell === 'causality-loop') {
+        isomorphicEchoDamage = Math.max(1, Math.round(result.damage * .4));
+      } else if (enemy.hp > 0 && cell === 'void-decay') {
+        enemy.attack = Math.max(1, Math.round(enemy.attack * .85));
+        await typeMessage(`El vacío disipa su energía: el ataque de ${enemy.n} baja un 15%.`);
+      }
+    }
+
+    isomorphicLastCell = cell;
+    transformationTurns--;
+    if (enemy.hp > 0) {
+      await enemyTurn();
+      const expiredForm = expireIsomorphicForm();
+      if (expiredForm) {
+        renderInterface();
+        await typeMessage(`${expiredForm.name} se agrieta y vuelve a la forma normal.`);
+        if (enemy.hp > 0 && hp > 0) showCombatActions();
+      }
+    } else {
+      const expiredForm = expireIsomorphicForm();
+      if (expiredForm) renderInterface();
+      await finishPlayerTurn();
+      renderInterface();
+      await win();
+    }
+  }
+
   function showCombatActions() {
     additionalEnemyActedThisTurn = false;
     if (!getElementById('log').classList.contains('is-corrupted')) setCombatMessage('');
-    showActionDetails('Elige un ataque.', '—');
-    getElementById('bagb').disabled = false;
+    showActionDetails(
+      activeTransformation === 'isomorphic'
+        ? `Elige una celda. La forma termina en ${transformationTurns} turnos.`
+        : 'Elige un ataque.',
+      '—',
+    );
+    getElementById('bagb').disabled = activeTransformation === 'isomorphic';
+
+    if (activeTransformation === 'isomorphic') {
+      renderActionMenu(createIsomorphicCellActions(skill => castSkill(skill)));
+      saveAvailable = true;
+      getElementById('return-menu').disabled = true;
+      return;
+    }
 
     const skillActions = activeSkills.map(skill => {
       const manaCost = skill.allManaCost ? mp : skill.book && frenzyTurns > 0 ? 0 : skill.c;
@@ -2662,6 +2917,25 @@ export const Game = (() => {
         },
       };
     });
+
+    const isomorphicForm = VANITAS_FORMS.isomorphic;
+    if (currentCharacter === 'vanitas' && level >= isomorphicForm.unlockLevel) {
+      const activation = isomorphicForm.activation;
+      skillActions.push({
+        t: `<span class="ic">${createSkillIconMarkup(activation)}</span>${activation.n}`,
+        s: isomorphicFormUsed ? 'Consumida · una vez por partida' : 'Nivel 85 · forma de cuatro turnos',
+        d: isomorphicFormUsed,
+        rarity: activation.rarity,
+        className: isomorphicFormUsed ? 'isomorphic-spent' : 'isomorphic-ready',
+        f: () => castSkill(activation),
+        h: () => showActionDetails(
+          isomorphicFormUsed
+            ? 'La Forma Isomorfa ya fue usada en esta partida.'
+            : activation.d,
+          isomorphicFormUsed ? 'Agotada' : '4 cortes',
+        ),
+      });
+    }
 
     renderActionMenu(skillActions);
     saveAvailable = true;
@@ -3658,6 +3932,15 @@ export const Game = (() => {
   }
 
   async function castSkill(skill) {
+    if (skill.isomorphicActivation) {
+      await activateIsomorphicForm(skill);
+      return;
+    }
+    if (skill.isomorphicCell) {
+      await useIsomorphicCell(skill);
+      return;
+    }
+
     lockCombatControls();
     const ammoCost = skill.ammoCost || 0;
     if (ammoCost > shooterAmmo) {
@@ -4085,7 +4368,7 @@ export const Game = (() => {
     const damageResult = applyIncomingDamage(calculateIncomingDamage(1, attacker));
     playAnimation(getElementById('kw'), 'shake');
     renderInterface();
-    if (damageResult.recipient === 'companion') {
+    if (damageResult.recipient === 'companion' || damageResult.recipient === 'isomorphic-evade') {
       await typeMessage(getIncomingDamageMessage(damageResult));
     }
     await waitForDelay(220);
@@ -4153,6 +4436,8 @@ export const Game = (() => {
     if (companion) await companionAttack();
     if (enemy.hp <= 0) {
       await finishPlayerTurn();
+      const expiredForm = expireIsomorphicForm();
+      if (expiredForm) renderInterface();
       return win();
     }
 
@@ -4165,6 +4450,12 @@ export const Game = (() => {
     const bossAttack = !enemyIsStunned && !enemyIsAsleep
       ? getStageBossAttack(bossDefinition, bossTurnCount, enemy.phaseTwo, selectedAttackIds)
       : null;
+    const mirrorSkillsFire = enemy.b && enemy.counterBuild?.mirrorSkills.length && bossTurnCount % 2 === 1;
+    const incomingAttackKind = bossAttack?.manaDrain
+      ? 'magical'
+      : bossAttack?.status || bossAttack?.area
+        ? 'area'
+        : mirrorSkillsFire ? 'magical' : 'physical';
     if (bossAttack) {
       await typeBossMessage(localizeStageBossText(bossAttack.line, getDialogueSettings().language), 500);
       await playBossAttackSprite(bossAttack);
@@ -4175,24 +4466,28 @@ export const Game = (() => {
       await typeMessage(`${enemy.n} está aturdido y no puede actuar.`);
     } else if (enemyIsAsleep) {
       await typeMessage(`${enemy.n} está dormido y no puede actuar.`);
-    } else if (enemy.b && enemy.counterBuild?.mirrorSkills.length && bossTurnCount % 2 === 1) {
+    } else if (activeTransformation === 'isomorphic' && incomingAttackKind === 'physical') {
+      await typeMessage('Vanitas se desfasa y el ataque físico atraviesa su forma.');
+    } else if (mirrorSkillsFire) {
       const counterBuild = enemy.counterBuild;
       const skill = counterBuild.mirrorSkills[counterBuild.mirrorIndex % counterBuild.mirrorSkills.length];
       counterBuild.mirrorIndex++;
       const mirrorAttack = getMirrorAttackStats(enemy.attack, mp, getMaxMana());
-      mp -= mirrorAttack.manaBurn;
-      const result = applyIncomingDamage(mirrorAttack.damage, false);
+      const result = applyIncomingDamage(mirrorAttack.damage, false, 'magical');
+      if (result.recipient !== 'singularity') mp -= mirrorAttack.manaBurn;
       playAnimation(getElementById('kw'), 'shake');
       renderInterface();
       await typeBossMessage(
-        `¡${skill.corruptedName} (${skill.type || counterBuild.mirrorElement || 'Vacío'})! Drena ${mirrorAttack.manaBurn} MP y te hiere por ${result.damage || 0} PV.`,
+        result.recipient === 'singularity'
+          ? `¡${skill.corruptedName} (${skill.type || counterBuild.mirrorElement || 'Vacío'})! El Horizonte de Sucesos absorbe el ataque.`
+          : `¡${skill.corruptedName} (${skill.type || counterBuild.mirrorElement || 'Vacío'})! Drena ${mirrorAttack.manaBurn} MP y te hiere por ${result.damage || 0} PV.`,
       );
     } else if (!hasParryMechanic(currentCharacter)) {
       if (!bossAttack) await typeMessage(`${enemy.n} se lanza contra ${getCharacterName()}.`);
       const incomingDamage = Math.max(1, Math.round(
         calculateIncomingDamage(1) * (bossAttack?.damageMultiplier || 1),
       ));
-      const damageResult = applyIncomingDamage(incomingDamage);
+      const damageResult = applyIncomingDamage(incomingDamage, true, incomingAttackKind);
       const bossEffectMessage = applyBossAttackEffect(bossAttack, damageResult);
       playAnimation(getElementById('kw'), 'shake');
       setCombatMessage(`${frenzyTurns ? 'Frenesí: ' : ''}${getIncomingDamageMessage(damageResult)}`);
@@ -4246,7 +4541,7 @@ export const Game = (() => {
             types: ['Contundente'],
             skill: 'Parry exitoso',
           }).damage;
-          const damageResult = applyIncomingDamage(Math.ceil(incomingDamage / 2));
+          const damageResult = applyIncomingDamage(Math.ceil(incomingDamage / 2), true, incomingAttackKind);
           if (!bossAttackEffectApplied && damageResult.recipient === 'player' && damageResult.damage > 0) {
             bossEffectMessage = applyBossAttackEffect(bossAttack, damageResult);
             bossAttackEffectApplied = true;
@@ -4262,7 +4557,7 @@ export const Game = (() => {
             parryDamage,
           ));
         } else {
-          const damageResult = applyIncomingDamage(incomingDamage);
+          const damageResult = applyIncomingDamage(incomingDamage, true, incomingAttackKind);
           if (!bossAttackEffectApplied && damageResult.recipient === 'player' && damageResult.damage > 0) {
             bossEffectMessage = applyBossAttackEffect(bossAttack, damageResult);
             bossAttackEffectApplied = true;
@@ -4280,6 +4575,8 @@ export const Game = (() => {
         await waitForDelay(220);
         if (enemy.hp <= 0) {
           await finishPlayerTurn();
+          const expiredForm = expireIsomorphicForm();
+          if (expiredForm) renderInterface();
           return win();
         }
         if (hp <= 0) {
@@ -4305,6 +4602,8 @@ export const Game = (() => {
     await tickDamageStatuses(enemy.statuses, enemy.n, recordEnemyDamageOverTime);
     if (enemy.hp <= 0) {
       await finishPlayerTurn();
+      const expiredForm = expireIsomorphicForm();
+      if (expiredForm) renderInterface();
       return win();
     }
 
@@ -4319,6 +4618,9 @@ export const Game = (() => {
       }
     }
 
+    isomorphicSingularityReady = false;
+    const expiredForm = expireIsomorphicForm();
+    if (expiredForm) await typeMessage(`${expiredForm.name} se agrieta y vuelve a la forma normal.`);
     renderInterface();
     await advancePartyTurn();
   }
@@ -4703,9 +5005,15 @@ export const Game = (() => {
     activeTransformation = null;
     skillsBeforeTransformation = null;
     transformationTurns = 0;
+    isomorphicFormUsed = false;
+    isomorphicEchoDamage = 0;
+    isomorphicRetrocausalChain = 0;
+    isomorphicLastCell = null;
+    isomorphicSingularityReady = false;
     activeSkills = createStarterSkills();
 
     const playerImage = getElementById('kimg');
+    playerImage.onerror = null;
     playerImage.src = currentCharacter === 'vanitas'
       ? './sprites/bard.png'
       : currentCharacter === 'jeanne' ? './sprites/witch.png'

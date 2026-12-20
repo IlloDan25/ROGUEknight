@@ -2473,6 +2473,7 @@ button small {
 }
 
 .skill-rarity-common { --skill-rarity-color: #858b94; }
+.skill-rarity-white { --skill-rarity-color: #f4f4f0; }
 .skill-rarity-uncommon { --skill-rarity-color: #388f55; }
 .skill-rarity-rare { --skill-rarity-color: #347dc1; }
 .skill-rarity-epic { --skill-rarity-color: #8751bd; }
@@ -2492,6 +2493,46 @@ button small {
 .equipped-skill[class*="skill-rarity-"]:hover,
 .grimoire-skill[class*="skill-rarity-"]:hover {
   background: color-mix(in srgb, var(--skill-rarity-color) 38%, #26272a);
+}
+
+#grid button.isomorphic-spent {
+  position: relative;
+  overflow: hidden;
+  border-color: #777 !important;
+  color: #888;
+  filter: grayscale(1);
+}
+
+#grid button.isomorphic-spent::after {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(132deg, transparent 43%, rgba(32, 32, 32, .9) 44%, transparent 46%),
+    linear-gradient(42deg, transparent 61%, rgba(32, 32, 32, .85) 62%, transparent 64%),
+    linear-gradient(105deg, transparent 77%, rgba(32, 32, 32, .8) 78%, transparent 80%);
+  content: "";
+  pointer-events: none;
+}
+
+.isomorphic-awakening {
+  animation: isomorphic-awakening .9s ease-in-out;
+  filter: drop-shadow(0 0 16px #fff);
+}
+
+.isomorphic-cut {
+  animation: isomorphic-cut .3s ease-in-out;
+  filter: drop-shadow(0 0 12px #fff);
+}
+
+@keyframes isomorphic-awakening {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  45% { transform: scale(1.12); filter: brightness(2.4) drop-shadow(0 0 18px #fff); }
+}
+
+@keyframes isomorphic-cut {
+  0%, 100% { transform: translateX(0); }
+  35% { transform: translateX(8px) brightness(2.2); }
+  70% { transform: translateX(-8px); }
 }
 
 .inventory-subtitle {
