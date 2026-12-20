@@ -959,7 +959,9 @@ export const Game = (() => {
   let activeTransformation = null;
   let skillsBeforeTransformation = null;
   let transformationTurns = 0;
+  let isomorphicFormUnlocked = false;
   let isomorphicFormUsed = false;
+  let vanitasCalamityRoutePromptOpen = false;
   let isomorphicEchoDamage = 0;
   let isomorphicRetrocausalChain = 0;
   let isomorphicLastCell = null;
@@ -994,7 +996,7 @@ export const Game = (() => {
   };
 
   const SAVE_DATA_FORMAT = 'rogueknight-save';
-  const SAVE_DATA_VERSION = 7;
+  const SAVE_DATA_VERSION = 8;
   const PARTY_WORLD_STATE_KEYS = ['level', 'enemy', 'additionalEnemy', 'stun', 'bossTurnCount', 'best', 'runTracker'];
   const SAVE_BAG_KEYS = ['pot', 'sup', 'eter', 'fen', 'scrolls', 'smoke', 'trap', 'bladeOil', 'bookInk', 'bloodLetter', 'ammoBox'];
   const SAVE_BONUS_KEYS = ['hp', 'attack', 'def', 'vamp', 'crit', 'mp', 'bookPower'];
@@ -1126,6 +1128,7 @@ export const Game = (() => {
         activeTransformation,
         skillsBeforeTransformation,
         transformationTurns,
+        isomorphicFormUnlocked,
         isomorphicFormUsed,
         isomorphicEchoDamage,
         isomorphicRetrocausalChain,
@@ -1380,7 +1383,7 @@ export const Game = (() => {
 
   function loadSaveData(saveData) {
     requireSaveRecord(saveData, 'El archivo');
-    if (saveData.format !== SAVE_DATA_FORMAT || ![1, 2, 3, 4, 5, 6, SAVE_DATA_VERSION].includes(saveData.version)) {
+    if (saveData.format !== SAVE_DATA_FORMAT || ![1, 2, 3, 4, 5, 6, 7, SAVE_DATA_VERSION].includes(saveData.version)) {
       throw new Error('El archivo no es una partida compatible de RogueKnight.');
     }
 
@@ -1473,6 +1476,10 @@ export const Game = (() => {
       throw new Error('La duración de la transformación no es válida.');
     }
     const restoredIsomorphicFormUsed = savedState.isomorphicFormUsed ?? false;
+    const restoredIsomorphicFormUnlocked = savedState.isomorphicFormUnlocked
+      ?? (characterId === 'vanitas'
+        && savedLevel >= VANITAS_FORMS.isomorphic.unlockLevel
+        && (!party || restoredIsomorphicFormUsed));
     const restoredIsomorphicEchoDamage = requireSaveNumber(
       savedState.isomorphicEchoDamage ?? 0,
       'Daño de réplica temporal',
@@ -1489,11 +1496,15 @@ export const Game = (() => {
     );
     const restoredIsomorphicLastCell = savedState.isomorphicLastCell ?? null;
     if (typeof restoredIsomorphicFormUsed !== 'boolean'
+      || typeof restoredIsomorphicFormUnlocked !== 'boolean'
       || (characterId !== 'vanitas'
-        && (restoredIsomorphicFormUsed || restoredIsomorphicEchoDamage
+        && (restoredIsomorphicFormUnlocked || restoredIsomorphicFormUsed || restoredIsomorphicEchoDamage
           || restoredIsomorphicRetrocausalChain || restoredIsomorphicLastCell))
+      || (restoredIsomorphicFormUnlocked && savedLevel < VANITAS_FORMS.isomorphic.unlockLevel)
       || (restoredIsomorphicFormUsed && savedLevel < VANITAS_FORMS.isomorphic.unlockLevel)
+      || (restoredIsomorphicFormUsed && !restoredIsomorphicFormUnlocked)
       || (restoredTransformation === 'isomorphic' && !restoredIsomorphicFormUsed)
+      || (restoredTransformation === 'isomorphic' && !restoredIsomorphicFormUnlocked)
       || (restoredIsomorphicLastCell !== null
         && !VANITAS_FORMS.isomorphic.skills.some(skill => skill.isomorphicCell === restoredIsomorphicLastCell))) {
       throw new Error('El estado de la Forma Isomorfa no es válido.');
@@ -1587,6 +1598,7 @@ export const Game = (() => {
     activeTransformation = restoredTransformation;
     skillsBeforeTransformation = restoredSkillsBeforeTransformation;
     transformationTurns = restoredTransformationTurns;
+    isomorphicFormUnlocked = restoredIsomorphicFormUnlocked;
     isomorphicFormUsed = restoredIsomorphicFormUsed;
     isomorphicEchoDamage = restoredIsomorphicEchoDamage;
     isomorphicRetrocausalChain = restoredIsomorphicRetrocausalChain;
@@ -2618,6 +2630,7 @@ export const Game = (() => {
     scene.classList.toggle('boss-theme-ember', stageBoss?.theme === 'ember');
     scene.classList.toggle('boss-theme-vigil', stageBoss?.theme === 'vigil');
     getElementById('c').classList.toggle('has-final-boss', isFinalBoss);
+    getElementById('c').classList.toggle('has-stage-boss', Boolean(stageBoss));
     const secondEnemyElement = getElementById('en2');
     const secondEnemyImage = getElementById('eimg2');
     const secondEnemyEmoji = getElementById('eemo2');
@@ -2890,7 +2903,8 @@ export const Game = (() => {
 
   async function activateIsomorphicForm(skill) {
     const form = VANITAS_FORMS.isomorphic;
-    if (currentCharacter !== 'vanitas' || level < form.unlockLevel || isomorphicFormUsed) {
+    if (currentCharacter !== 'vanitas' || !isomorphicFormUnlocked
+      || level < form.unlockLevel || isomorphicFormUsed) {
       renderInterface();
       showCombatActions();
       setCombatMessage('La Forma Isomorfa está bloqueada o ya fue consumida en esta partida.');
@@ -3103,7 +3117,8 @@ export const Game = (() => {
     });
 
     const isomorphicForm = VANITAS_FORMS.isomorphic;
-    if (currentCharacter === 'vanitas' && level >= isomorphicForm.unlockLevel) {
+    if (currentCharacter === 'vanitas' && isomorphicFormUnlocked
+      && level >= isomorphicForm.unlockLevel) {
       const activation = isomorphicForm.activation;
       skillActions.push({
         t: `<span class="ic">${createSkillIconMarkup({
@@ -3155,7 +3170,7 @@ export const Game = (() => {
   }
 
   function renderInventory() {
-    const activePath = vanitasPath === 'blessing'
+    let activePath = vanitasPath === 'blessing'
       ? `Bendición · rango ${vanitasPathRank}`
       : vanitasPath === 'curse'
         ? `Maldición · rango ${vanitasPathRank}`
@@ -3173,6 +3188,9 @@ export const Game = (() => {
                       : jeannePath === 'star' ? 'Ruta de la Estrella'
                         : 'Elige una ruta en la ronda 11'
                     : 'Sin ruta elegida';
+    if (currentCharacter === 'vanitas' && isomorphicFormUnlocked) {
+      activePath += ' · Melodía de la Calamidad';
+    }
 
     const portrait = document.createElement('img');
     portrait.className = 'inventory-portrait-image';
@@ -5026,6 +5044,12 @@ export const Game = (() => {
   }
 
   async function offerVanitasPathUpgrade() {
+    if (!party && currentCharacter === 'vanitas'
+      && level >= VANITAS_FORMS.isomorphic.unlockLevel && !isomorphicFormUnlocked) {
+      await offerVanitasCalamityRoute();
+      return;
+    }
+
     if (currentCharacter === 'solaris' && [11, 21, 31, 41].includes(level)) {
       setCombatMessage('Elige el juramento que guiará al Caballero.');
       await new Promise(resolve => {
@@ -5153,10 +5177,54 @@ export const Game = (() => {
     renderInterface();
   }
 
+  async function offerVanitasCalamityRoute() {
+    const form = VANITAS_FORMS.isomorphic;
+    if (currentCharacter !== 'vanitas' || level < form.unlockLevel || isomorphicFormUnlocked
+      || vanitasCalamityRoutePromptOpen || (party && !partyInputEnabled)) {
+      return;
+    }
+
+    const overlay = getElementById('vanitas-calamity-route');
+    const choice = getElementById('vanitas-calamity-route-choice');
+    vanitasCalamityRoutePromptOpen = true;
+    lockCombatControls();
+    overlay.hidden = false;
+    getElementById('c').classList.add('vanitas-calamity-route-open');
+    choice.focus();
+
+    try {
+      await new Promise(resolve => {
+        choice.onclick = resolve;
+      });
+      isomorphicFormUnlocked = true;
+    } finally {
+      choice.onclick = null;
+      overlay.hidden = true;
+      getElementById('c').classList.remove('vanitas-calamity-route-open');
+      vanitasCalamityRoutePromptOpen = false;
+    }
+
+    renderInterface();
+    await typeMessage('Vanitas ha obtenido la Forma Isomorfa: White Hypercube.');
+    if (party) {
+      showCombatActions();
+      setPartyInputEnabled(true);
+    }
+  }
+
+  function offerPartyVanitasCalamityRoute() {
+    if (!party || !partyInputEnabled) return Promise.resolve();
+    return offerVanitasCalamityRoute();
+  }
+
   function start(characterId = 'solaris') {
     if (!['solaris', 'vanitas', 'jeanne', 'varek', 'shooter'].includes(characterId)) return;
 
     hideIsomorphicCinematic();
+    getElementById('vanitas-calamity-route').hidden = true;
+    getElementById('vanitas-calamity-route-choice').onclick = null;
+    getElementById('c').classList.remove('vanitas-calamity-route-open');
+    vanitasCalamityRoutePromptOpen = false;
     party = null;
     partyInputEnabled = true;
     RunTracker.reset();
@@ -5205,6 +5273,7 @@ export const Game = (() => {
     activeTransformation = null;
     skillsBeforeTransformation = null;
     transformationTurns = 0;
+    isomorphicFormUnlocked = false;
     isomorphicFormUsed = false;
     isomorphicEchoDamage = 0;
     isomorphicRetrocausalChain = 0;
@@ -5245,6 +5314,7 @@ export const Game = (() => {
       loadPartySnapshot,
       loadSaveData,
       setPartyInputEnabled,
+      offerPartyVanitasCalamityRoute,
       setPartyStateListener,
       setPartyActionListener,
       playPartyAction,

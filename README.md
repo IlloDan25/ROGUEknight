@@ -15,7 +15,8 @@
   - **Varek**, gambler vampiro con Baraja Sangrienta, sangrado y robo de vida.
 - Más de 800 habilidades y rutas de progresión distribuidas entre los personajes.
 - Combates por turnos contra monstruos, jefes por decena de ronda y jefe final en la ronda 100.
-- Nueve jefes fijos en las rondas 10–90, con HUD temático, ataques propios y fases dobles para el Sacristán, el Oráculo y el Caballero de la Vigilia Roja; el Tarrasque tiene su propio HUD final.
+- Nueve jefes fijos en las rondas 10–90, con presencia visual ampliada, HUD temático, ataques propios y fases dobles para el Sacristán, el Oráculo y el Caballero de la Vigilia Roja; el Tarrasque tiene su propio HUD final.
+- Al alcanzar el nivel 85, Vanitas puede desbloquear la Forma Isomorfa mediante «Melodía de la Calamidad», tanto en solitario como en cooperativo.
 - Encuentros individuales y dobles.
 - Sistema de rarezas, pergaminos, inventario, estados alterados, afinidades y objetos.
 - Guardado e importación de partidas en archivos `.sav`.

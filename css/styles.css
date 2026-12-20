@@ -207,13 +207,14 @@ body {
   filter: drop-shadow(0 0 1.25rem var(--boss-glow, rgba(220, 189, 113, .8)));
 }
 #en.stage-boss {
-  right: 6%;
-  bottom: 3%;
-  width: min(30%, 18rem);
-  height: min(30vw, 18rem, 50%);
+  right: 0;
+  bottom: 0;
+  width: min(56%, 24rem);
+  height: min(80%, calc(100% - 5.5rem));
+  aspect-ratio: auto;
 }
 #en.stage-boss img {
-  transform: scale(1.15);
+  transform: none;
   transform-origin: 50% 100%;
 }
 #en[data-boss-id="sacristan"] {
@@ -2912,13 +2913,26 @@ button small {
   bottom: 2%;
   width: 18%;
 }
+.scene.has-stage-boss #kw {
+  left: 27%;
+  bottom: 2%;
+  width: 18%;
+}
 .scene.has-final-boss .sh {
+  left: 27%;
+  bottom: 1%;
+  width: 19%;
+}
+.scene.has-stage-boss .sh {
   left: 27%;
   bottom: 1%;
   width: 19%;
 }
 @media (max-width: 640px) {
   .scene.has-final-boss #en {
+    width: 50%;
+  }
+  .scene.has-stage-boss #en {
     width: 50%;
   }
   #en2 {
@@ -2940,11 +2954,21 @@ button small {
     left: 42%;
     width: 15%;
   }
+  .scene.has-stage-boss #kw,
+  .scene.has-stage-boss .sh {
+    left: 42%;
+    width: 15%;
+  }
   .scene.has-final-boss #rb {
     bottom: 42%;
     width: 24%;
   }
   #c.has-final-boss #log {
+    top: 22%;
+    left: 27%;
+    max-width: 70%;
+  }
+  #c.has-stage-boss #log {
     top: 22%;
     left: 27%;
     max-width: 70%;
@@ -2957,6 +2981,86 @@ button small {
 }
 #c.has-final-boss #log.is-corrupted {
   animation-name: final-boss-corrupted-log;
+}
+#c.has-stage-boss #log {
+  top: 20%;
+  left: 27%;
+  max-width: 70%;
+  transform: none;
+}
+
+.vanitas-calamity-route[hidden] {
+  display: none;
+}
+
+.vanitas-calamity-route {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: radial-gradient(ellipse, rgba(22, 24, 34, .68), rgba(4, 5, 10, .94));
+}
+
+.vanitas-calamity-route-choice {
+  position: relative;
+  display: grid;
+  width: min(62vmin, 22rem);
+  aspect-ratio: 1;
+  align-content: center;
+  justify-items: center;
+  gap: .9rem;
+  border: 3px solid #fff;
+  padding: 1.5rem;
+  background: linear-gradient(145deg, #fff, #eff4ff 58%, #dce5ff);
+  box-shadow: 0 0 1rem #fff, 0 0 3rem rgba(213, 229, 255, .9), inset 0 0 2rem rgba(102, 139, 255, .28);
+  color: #141622;
+  text-align: center;
+  animation: calamity-route-emerge 1.1s cubic-bezier(.16, .85, .3, 1.15) both;
+}
+
+.vanitas-calamity-route-choice::before {
+  position: absolute;
+  z-index: -1;
+  inset: -1rem;
+  border: 1px solid rgba(255, 255, 255, .88);
+  box-shadow: 0 0 1.5rem #fff, inset 0 0 1.5rem rgba(255, 255, 255, .65);
+  content: "";
+  animation: calamity-route-glow 1.8s ease-in-out infinite alternate;
+}
+
+.vanitas-calamity-route-choice:focus-visible {
+  outline: 4px solid #f4df91;
+  outline-offset: .5rem;
+}
+
+.vanitas-calamity-route-sigil {
+  font-size: clamp(2.4rem, 8vmin, 4rem);
+  line-height: 1;
+  text-shadow: 0 0 .6rem #a8c1ff;
+}
+
+.vanitas-calamity-route-choice strong {
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 4vmin, 1.8rem);
+  line-height: 1.2;
+}
+
+.vanitas-calamity-route-choice small {
+  font-size: clamp(.85rem, 2.8vmin, 1rem);
+  font-weight: 700;
+}
+
+@keyframes calamity-route-emerge {
+  0% { opacity: 0; transform: scale(.18) rotate(-8deg); filter: brightness(2.5) blur(.4rem); }
+  72% { opacity: 1; transform: scale(1.06) rotate(1deg); filter: brightness(1.35); }
+  100% { opacity: 1; transform: scale(1) rotate(0); filter: brightness(1); }
+}
+
+@keyframes calamity-route-glow {
+  from { opacity: .48; transform: scale(.98); }
+  to { opacity: 1; transform: scale(1.04); }
 }
 
 #dialogue-shade {

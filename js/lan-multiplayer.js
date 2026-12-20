@@ -369,7 +369,11 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       Game.loadPartySnapshot(nextRoom.state);
       lastRevision = nextRoom.revision;
     }
-    Game.setPartyInputEnabled(nextRoom.activePlayerId === credentials.playerId);
+    const canAct = nextRoom.activePlayerId === credentials.playerId;
+    Game.setPartyInputEnabled(canAct);
+    if (canAct) {
+      Game.offerPartyVanitasCalamityRoute().catch(error => report(error.message, true));
+    }
     if (!started) showGame();
   }
 
