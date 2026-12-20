@@ -452,8 +452,77 @@ export const Game = (() => {
     }
   }
 
+  const ISOMORPHIC_ANIMATIONS = {
+    activation: { element: 'character', duration: 2200 },
+    idle: { element: 'character', duration: 0 },
+    finish: { element: 'character', duration: 1200 },
+    hypercube: { element: 'hypercube', duration: 1200 },
+  };
+
+  function setIsomorphicFrame(element, animation, cell = '') {
+    element.className = `isomorphic-frame isomorphic-frame--${animation}`;
+    if (cell) element.dataset.cell = cell;
+    else delete element.dataset.cell;
+  }
+
+  function startIsomorphicIdle() {
+    const scene = document.querySelector('.scene');
+    const cinematic = getElementById('isomorphic-cinematic');
+    cinematic.hidden = false;
+    scene.classList.add('isomorphic-form-active');
+    scene.classList.remove('isomorphic-cinematic-playing');
+    getElementById('isomorphic-hypercube-animation').hidden = true;
+    setIsomorphicFrame(getElementById('isomorphic-character-animation'), 'idle');
+  }
+
+  function hideIsomorphicCinematic() {
+    const scene = document.querySelector('.scene');
+    scene.classList.remove('isomorphic-form-active', 'isomorphic-cinematic-playing', 'isomorphic-cell-playing');
+    getElementById('isomorphic-cinematic').hidden = true;
+    getElementById('isomorphic-hypercube-animation').hidden = true;
+  }
+
+  async function playIsomorphicCinematic(animation, cell = '') {
+    const definition = ISOMORPHIC_ANIMATIONS[animation];
+    if (!definition) throw new Error(`Animación isomorfa desconocida: ${animation}`);
+    const scene = document.querySelector('.scene');
+    const cinematic = getElementById('isomorphic-cinematic');
+    cinematic.hidden = false;
+
+    if (animation === 'hypercube') {
+      scene.classList.add('isomorphic-cell-playing');
+      const hypercube = getElementById('isomorphic-hypercube-animation');
+      hypercube.hidden = false;
+      setIsomorphicFrame(hypercube, animation, cell);
+    } else {
+      scene.classList.add('isomorphic-cinematic-playing');
+      const character = getElementById('isomorphic-character-animation');
+      character.hidden = false;
+      setIsomorphicFrame(character, animation);
+    }
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = reducedMotion ? 80 : definition.duration;
+    if (duration) await waitForDelay(duration + 100);
+
+    if (animation === 'hypercube') {
+      getElementById('isomorphic-hypercube-animation').hidden = true;
+      scene.classList.remove('isomorphic-cell-playing');
+      return;
+    }
+
+    if (animation === 'activation') {
+      startIsomorphicIdle();
+    } else if (animation === 'finish') {
+      hideIsomorphicCinematic();
+    }
+  }
+
   function createSkillIconMarkup(skill) {
     const fallbackMarkup = createEffectMarkup(skill).svg;
+    if (skill.icon) {
+      return `<img class="skill-sprite" src="${skill.icon}" alt="">`;
+    }
     const sprite = skill.sprite
       ? SKILL_SPRITE_ALIASES[skill.sprite] || skill.sprite
       : skill.line !== undefined ? STARTER_SKILL_SPRITES[currentCharacter][skill.line] : '';
@@ -614,6 +683,7 @@ export const Game = (() => {
     if (!activeTransformation) return null;
 
     const form = VANITAS_FORMS[activeTransformation];
+    const wasIsomorphic = activeTransformation === 'isomorphic';
     activeTransformation = null;
     transformationTurns = 0;
     isomorphicEchoDamage = 0;
@@ -627,6 +697,7 @@ export const Game = (() => {
     playerImage.onerror = null;
     playerImage.src = './sprites/bard.png';
     playerImage.alt = 'Vanitas, bardo';
+    if (wasIsomorphic) hideIsomorphicCinematic();
     return form;
   }
 
@@ -1429,7 +1500,8 @@ export const Game = (() => {
       };
       playerImage.src = VANITAS_FORMS.isomorphic.sprite;
       playerImage.alt = `Vanitas, ${VANITAS_FORMS.isomorphic.name}`;
-    }
+      startIsomorphicIdle();
+    } else hideIsomorphicCinematic();
     corruption = restoredCorruption;
     frenzyTurns = restoredFrenzyTurns;
     nextCorruptionGain = restoredNextCorruptionGain;
@@ -2710,8 +2782,9 @@ export const Game = (() => {
     }));
   }
 
-  function expireIsomorphicForm() {
+  async function expireIsomorphicForm() {
     if (activeTransformation !== 'isomorphic' || transformationTurns > 0) return null;
+    await playIsomorphicCinematic('finish');
     return restoreVanitasForm();
   }
 
@@ -2746,10 +2819,10 @@ export const Game = (() => {
     };
     playerImage.src = activatedForm.transformSprite;
     playerImage.alt = 'Vanitas, activando la Forma Isomorfa';
-    playAnimation(getElementById('kw'), 'isomorphic-awakening');
-    playCombatEffect(skill);
-    await typeMessage('¡Vanitas despliega el teseracto de luz blanca!', 350);
-    await waitForDelay(900);
+    await Promise.all([
+      playIsomorphicCinematic('activation'),
+      typeMessage('¡Vanitas despliega el teseracto de luz blanca!', 350),
+    ]);
     playerImage.onerror = () => {
       playerImage.onerror = null;
       playerImage.src = './sprites/bard.png';
@@ -2757,6 +2830,7 @@ export const Game = (() => {
     playerImage.src = activatedForm.sprite;
     playerImage.alt = `Vanitas, ${activatedForm.name}`;
     getElementById('kw').classList.remove('isomorphic-awakening');
+    startIsomorphicIdle();
     renderInterface();
     await typeMessage('Elige la primera celda del hipercubo.');
 
@@ -2773,10 +2847,11 @@ export const Game = (() => {
     lockCombatControls();
     RunTracker.recordSkillUse({ type: skill.t, setup: false, name: skill.n });
     await partyActionListener?.({ kind: 'skill', name: skill.n });
+    const cellCinematic = playIsomorphicCinematic('hypercube', skill.isomorphicCell);
     await typeMessage(`¡Vanitas rota hacia ${skill.n}!`, 220);
     playAnimation(getElementById('kw'), 'isomorphic-cut');
     playCombatEffect(skill);
-    await waitForDelay(300);
+    await cellCinematic;
 
     if (isomorphicEchoDamage > 0) {
       const echoDamage = isomorphicEchoDamage;
@@ -2847,14 +2922,14 @@ export const Game = (() => {
     transformationTurns--;
     if (enemy.hp > 0) {
       await enemyTurn();
-      const expiredForm = expireIsomorphicForm();
+      const expiredForm = await expireIsomorphicForm();
       if (expiredForm) {
         renderInterface();
         await typeMessage(`${expiredForm.name} se agrieta y vuelve a la forma normal.`);
         if (enemy.hp > 0 && hp > 0) showCombatActions();
       }
     } else {
-      const expiredForm = expireIsomorphicForm();
+      const expiredForm = await expireIsomorphicForm();
       if (expiredForm) renderInterface();
       await finishPlayerTurn();
       renderInterface();
@@ -2922,7 +2997,10 @@ export const Game = (() => {
     if (currentCharacter === 'vanitas' && level >= isomorphicForm.unlockLevel) {
       const activation = isomorphicForm.activation;
       skillActions.push({
-        t: `<span class="ic">${createSkillIconMarkup(activation)}</span>${activation.n}`,
+        t: `<span class="ic">${createSkillIconMarkup({
+          ...activation,
+          icon: isomorphicFormUsed ? isomorphicForm.spentIcon : isomorphicForm.icon,
+        })}</span>${activation.n}`,
         s: isomorphicFormUsed ? 'Consumida · una vez por partida' : 'Nivel 85 · forma de cuatro turnos',
         d: isomorphicFormUsed,
         rarity: activation.rarity,
@@ -4436,7 +4514,7 @@ export const Game = (() => {
     if (companion) await companionAttack();
     if (enemy.hp <= 0) {
       await finishPlayerTurn();
-      const expiredForm = expireIsomorphicForm();
+      const expiredForm = await expireIsomorphicForm();
       if (expiredForm) renderInterface();
       return win();
     }
@@ -4575,7 +4653,7 @@ export const Game = (() => {
         await waitForDelay(220);
         if (enemy.hp <= 0) {
           await finishPlayerTurn();
-          const expiredForm = expireIsomorphicForm();
+          const expiredForm = await expireIsomorphicForm();
           if (expiredForm) renderInterface();
           return win();
         }
@@ -4602,7 +4680,7 @@ export const Game = (() => {
     await tickDamageStatuses(enemy.statuses, enemy.n, recordEnemyDamageOverTime);
     if (enemy.hp <= 0) {
       await finishPlayerTurn();
-      const expiredForm = expireIsomorphicForm();
+      const expiredForm = await expireIsomorphicForm();
       if (expiredForm) renderInterface();
       return win();
     }
@@ -4619,7 +4697,7 @@ export const Game = (() => {
     }
 
     isomorphicSingularityReady = false;
-    const expiredForm = expireIsomorphicForm();
+    const expiredForm = await expireIsomorphicForm();
     if (expiredForm) await typeMessage(`${expiredForm.name} se agrieta y vuelve a la forma normal.`);
     renderInterface();
     await advancePartyTurn();
@@ -4957,6 +5035,7 @@ export const Game = (() => {
   function start(characterId = 'solaris') {
     if (!['solaris', 'vanitas', 'jeanne', 'varek', 'shooter'].includes(characterId)) return;
 
+    hideIsomorphicCinematic();
     party = null;
     partyInputEnabled = true;
     RunTracker.reset();

@@ -1125,6 +1125,8 @@ export const VANITAS_FORMS = {
     name: 'Forma Isomorfa',
     sprite: './sprites/forms/isomorphic_back.png',
     transformSprite: './sprites/forms/isomorphic_front.png',
+    icon: './sprites/forms/isomorphic/icon.png',
+    spentIcon: './sprites/forms/isomorphic/spent.png',
     unlockLevel: 85,
     duration: 4,
     activation: {
@@ -1135,6 +1137,7 @@ export const VANITAS_FORMS = {
       dt: 'Blanco',
       c: 0,
       rarity: 'white',
+      icon: './sprites/forms/isomorphic/icon.png',
       sprite: 'conjuration/fulminant_prism',
       isomorphicActivation: true,
       d: 'White Hypercube (Temporal Shear Activation) ｢白き超立方体：時間剪断の起動, Shiroki Chōrippōtai: Jikan Sendan no Kidō｣. Activa la Forma Isomorfa una vez por partida; ejecuta un corte por turno durante cuatro turnos.',
