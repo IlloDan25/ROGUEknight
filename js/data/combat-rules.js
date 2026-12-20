@@ -1,4 +1,7 @@
-export function getEnemyCombatStats(level, isBoss) {
+export function getEnemyCombatStats(level, isBoss, playerCount = 1) {
+  const partyMultiplier = Number.isInteger(playerCount)
+    ? Math.max(1, Math.min(4, playerCount))
+    : 1;
   const growthTier = Math.max(0, Math.floor(level / 10) - 1);
   const healthGrowth = Math.pow(1.12, growthTier);
   const attackGrowth = Math.pow(1.05, growthTier);
@@ -6,8 +9,31 @@ export function getEnemyCombatStats(level, isBoss) {
   const baseAttack = level <= 10 ? .5 + .15 * level : (4 + .8 * level) * attackGrowth;
 
   return {
-    mx: Math.round(baseHealth * (isBoss ? 2.5 : 1)),
-    attack: baseAttack * (isBoss ? 1.4 : 1),
+    mx: Math.round(baseHealth * (isBoss ? 2.5 : 1) * partyMultiplier),
+    attack: baseAttack * (isBoss ? 1.4 : 1) * partyMultiplier,
+  };
+}
+
+export function getPartyRewardOrder(players, activeIndex) {
+  if (!Array.isArray(players) || players.length < 2 || players.length > 4
+    || !Number.isInteger(activeIndex) || activeIndex < 0 || activeIndex >= players.length) {
+    throw new Error('El orden de recompensas cooperativas no es válido.');
+  }
+  return Array.from({ length: players.length }, (_, offset) =>
+    players[(activeIndex + offset + 1) % players.length].id,
+  );
+}
+
+export function scalePartyEnemyStats(enemy, playerCount) {
+  if (!enemy) return enemy;
+  const multiplier = Number.isInteger(playerCount)
+    ? Math.max(1, Math.min(4, playerCount))
+    : 1;
+  return {
+    ...enemy,
+    mx: Math.round(enemy.mx * multiplier),
+    hp: Math.round(enemy.hp * multiplier),
+    attack: enemy.attack * multiplier,
   };
 }
 

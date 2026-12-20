@@ -23,6 +23,7 @@ import {
 import {
   chooseWeightedItems,
   getEnemyCombatStats,
+  getPartyRewardOrder,
   getBarPercentage,
   getCorruptedSkillName,
   getCriticalParadoxHealing,
@@ -32,7 +33,7 @@ import {
   getMirrorAttackStats,
   getParryMessage,
   applyPartyDeckCardEffect,
-  applyPartyRewardEffect,
+  scalePartyEnemyStats,
   getShooterAimBonusPercent as getShooterAimBonusForLevel,
   getStolenBuffPower,
   getVarekStarterDamageMultiplier,
@@ -60,6 +61,8 @@ import {
   TARRASQUE_BOSS,
 } from './data/stage-bosses.js';
 import { restoreSaveStatuses } from './data/save-rules.js';
+import { getSkillTreeLayout } from './data/skill-tree-layout.js';
+import { playVanitasEffect } from './vanitas-fx.js';
 import { getDialogueSettings, translateDialogue } from './dialogue-settings.js';
 import {
   MONSTER_CLASSES,
@@ -419,6 +422,14 @@ export const Game = (() => {
   }
 
   function playCombatEffect(skill) {
+    if (currentCharacter === 'vanitas') {
+      const impactDelay = playVanitasEffect(skill, {
+        caster: getElementById('fk'),
+        target: getElementById('fx'),
+      });
+      if (impactDelay) return impactDelay;
+    }
+
     const { k: effectType, svg } = createEffectMarkup(skill);
     const effectElement = getElementById(effectType === 'sup' ? 'fk' : 'fx');
     effectElement.classList.toggle('meteor-impact', Boolean(skill.meteor));
@@ -450,6 +461,7 @@ export const Game = (() => {
       effectElement.innerHTML = svg;
       playAnimation(effectElement, 'fxon');
     }
+    return 0;
   }
 
   const ISOMORPHIC_ANIMATIONS = {
@@ -983,6 +995,7 @@ export const Game = (() => {
   let lastParrySector = -1;
   let party = null;
   let partyInputEnabled = true;
+  let partyRewardPromptOpen = false;
   let partyStateListener = null;
   let partyActionListener = null;
   try {
@@ -1085,7 +1098,10 @@ export const Game = (() => {
     const savedMaximumHealth = requireSaveNumber(savedEnemy.mx, 'PV máximos del enemigo', 1, 1_000_000_000_000);
     const savedHealth = requireSaveNumber(savedEnemy.hp, 'PV del enemigo', 1, savedMaximumHealth);
     const savedAttack = requireSaveNumber(savedEnemy.attack, 'Ataque del enemigo', .1, 1_000_000_000_000);
-    const currentStats = scaleStageBossStats(stageBoss, getEnemyCombatStats(savedLevel, savedEnemy.b));
+    const currentStats = scaleStageBossStats(
+      stageBoss,
+      getEnemyCombatStats(savedLevel, savedEnemy.b, party?.players.length ?? 1),
+    );
     const maximumHealth = version < 4 ? currentStats.mx : savedMaximumHealth;
     return {
       n: monster.n,
@@ -1177,6 +1193,7 @@ export const Game = (() => {
       finished: party.finished,
       world: party.world,
       members: party.members,
+      rewardQueue: party.rewardQueue,
     }));
   }
 
@@ -1244,7 +1261,10 @@ export const Game = (() => {
       finished: false,
       world,
       members,
+      rewardQueue: null,
     };
+    party.world.enemy = scalePartyEnemyStats(party.world.enemy, players.length);
+    party.world.additionalEnemy = scalePartyEnemyStats(party.world.additionalEnemy, players.length);
     loadSaveData(createSaveData(mergePartyState(members[players[0].id], world)));
     setPartyInputEnabled(true);
     return createPartySnapshot();
@@ -1274,6 +1294,21 @@ export const Game = (() => {
       characters.add(player.character);
     }
 
+    const rewardQueue = snapshot.rewardQueue ?? null;
+    if (rewardQueue !== null
+      && (!rewardQueue || typeof rewardQueue !== 'object' || Array.isArray(rewardQueue)
+        || !Array.isArray(rewardQueue.remainingPlayerIds)
+        || typeof rewardQueue.isBoss !== 'boolean'
+        || rewardQueue.remainingPlayerIds.length > snapshot.players.length
+        || rewardQueue.remainingPlayerIds.some(id => !memberIds.has(id))
+        || new Set(rewardQueue.remainingPlayerIds).size !== rewardQueue.remainingPlayerIds.length
+        || (rewardQueue.lootDrop !== null
+          && (!rewardQueue.lootDrop || typeof rewardQueue.lootDrop !== 'object'
+            || typeof rewardQueue.lootDrop.name !== 'string'
+            || typeof rewardQueue.lootDrop.description !== 'string')))) {
+      throw new Error('La cola de recompensas cooperativas no es válida.');
+    }
+
     const activePlayer = snapshot.players[snapshot.activeIndex];
     const nextParty = {
       players: snapshot.players.map(({ id, name, character }) => ({ id, name, character })),
@@ -1281,6 +1316,7 @@ export const Game = (() => {
       finished: snapshot.finished === true,
       world: JSON.parse(JSON.stringify(snapshot.world)),
       members: JSON.parse(JSON.stringify(snapshot.members)),
+      rewardQueue: rewardQueue ? JSON.parse(JSON.stringify(rewardQueue)) : null,
     };
     const previousParty = party;
     party = nextParty;
@@ -1355,11 +1391,6 @@ export const Game = (() => {
           : effect.maxHealth,
       });
     });
-  }
-
-  function applyRewardToOtherPartyMembers(reward) {
-    if (!reward.partyEffect) throw new Error(`La recompensa ${reward.name} no se puede compartir.`);
-    forEachOtherPartyMemberState(memberState => applyPartyRewardEffect(memberState, reward.partyEffect));
   }
 
   function applyBossLootToOtherPartyMembers(itemId) {
@@ -2570,7 +2601,10 @@ export const Game = (() => {
     const stageBoss = getStageBossByName(monster.n);
     const bossDefinition = stageBoss
       || (level === 100 && monster.n === 'Tarrasque' ? TARRASQUE_BOSS : null);
-    const combatStats = scaleStageBossStats(stageBoss, getEnemyCombatStats(level, isBoss));
+    const combatStats = scaleStageBossStats(
+      stageBoss,
+      getEnemyCombatStats(level, isBoss, party?.players.length ?? 1),
+    );
     const monsterClass = stageBoss?.cl || MONSTER_CLASSES[monster.n] || 'Bestia';
     return {
       n: monster.n,
@@ -3570,8 +3604,8 @@ export const Game = (() => {
         node.setAttribute('role', 'group');
       }
       node.className = `skill-tree-radial-node skill-tree-radial-node--${kind}${locked ? ' is-locked' : ''}`;
-      node.style.left = `${x / 4}%`;
-      node.style.top = `${y / 6}%`;
+      node.style.left = `${x}px`;
+      node.style.top = `${y}px`;
       node.style.width = `${width}px`;
       node.style.height = `${height}px`;
       node.style.setProperty('--branch-color', color);
@@ -3609,8 +3643,8 @@ export const Game = (() => {
       label: getCharacterName(),
       meta: `Nivel ${level}`,
       kind: 'root',
-      x: 200,
-      y: 300,
+      x: 340,
+      y: 45,
       color: '#b76f48',
       width: 98,
       height: 76,
@@ -3651,38 +3685,39 @@ export const Game = (() => {
     });
 
     if (selectedRouteName) {
-      const routeNode = addNode({
-        label: selectedRouteName,
-        meta: 'Ruta activa',
-        skill: activeRouteSkills[0] || null,
-        kind: 'route',
-        x: 200,
-        y: 385,
+      radialBranches.push({
+        label: `Ruta: ${selectedRouteName}`,
+        skill: null,
         color: '#d8b27f',
-        width: 82,
-        height: 62,
+        starter: false,
+        route: true,
+        children: activeRouteSkills,
       });
-      connections.push({ from: characterRoot, to: routeNode, color: '#d8b27f' });
     }
 
-    const branchCount = radialBranches.length;
-    const branchStep = selectedRouteName
-      ? 270 / Math.max(1, branchCount - 1)
-      : 360 / Math.max(1, branchCount);
+    const layout = getSkillTreeLayout(radialBranches.map(branch => branch.children.length));
+    const layoutWidth = layout.width;
+    const layoutHeight = layout.height;
+    radialMap.style.width = `${layoutWidth}px`;
+    radialMap.style.height = `${layoutHeight}px`;
+    connectorSvg.setAttribute('viewBox', `0 0 ${layoutWidth} ${layoutHeight}`);
+    characterRoot.x = layout.root.x;
+    characterRoot.y = layout.root.y;
+    characterRoot.element.style.left = `${characterRoot.x}px`;
+    characterRoot.element.style.top = `${characterRoot.y}px`;
+
     radialBranches.forEach((branch, branchIndex) => {
-      const angle = (selectedRouteName
-        ? branchCount === 1 ? 270 : 135 + branchIndex * branchStep
-        : -90 + branchIndex * branchStep) * Math.PI / 180;
+      const branchLayout = layout.branches[branchIndex];
       const parent = addNode({
         label: branch.label,
         meta: branch.starter ? 'Base · Nv. 1' : `${branch.children.length} habilidades`,
         skill: branch.skill,
-        kind: branch.starter ? 'base' : 'category',
-        x: 200 + Math.cos(angle) * 140,
-        y: 300 + Math.sin(angle) * 165,
+        kind: branch.starter ? 'base' : branch.route ? 'route' : 'category',
+        x: branchLayout.category.x,
+        y: branchLayout.category.y,
         color: branch.color,
-        width: branch.starter ? 74 : 78,
-        height: 68,
+        width: branchLayout.category.width,
+        height: branchLayout.category.height,
         interactive: branch.starter,
         disabled: branch.starter && currentTier !== 0,
         hint: currentTier === 0 ? `Clic: equipar en el espacio ${inventorySkillSlot + 1}` : 'Técnica base ya evolucionada',
@@ -3695,16 +3730,8 @@ export const Game = (() => {
       }
       connections.push({ from: characterRoot, to: parent, color: branch.color });
 
-      const spread = Math.min(34, (360 / Math.max(1, branchCount)) * .4);
       branch.children.forEach((skill, childIndex) => {
-        const offset = branch.children.length <= 1
-          ? 0
-          : ((childIndex / (branch.children.length - 1)) - .5) * 2 * spread;
-        const childAngle = angle + offset * Math.PI / 180;
-        const point = {
-          x: 200 + Math.cos(childAngle) * 190,
-          y: 300 + Math.sin(childAngle) * 240,
-        };
+        const point = branchLayout.skills[childIndex];
         const tier = skill.tier;
         const current = branch.starter && tier === currentTier;
         const acquired = branch.starter ? tier <= currentTier : true;
@@ -3721,8 +3748,8 @@ export const Game = (() => {
           x: point.x,
           y: point.y,
           color: branch.color,
-          width: 68,
-          height: 62,
+          width: point.width,
+          height: point.height,
           interactive: true,
           disabled: branch.starter && !current,
           locked: branch.starter && !acquired,
@@ -3741,31 +3768,6 @@ export const Game = (() => {
       });
     });
 
-    if (selectedRouteName) {
-      const routeNode = radialMap.querySelector('.skill-tree-radial-node--route');
-      activeRouteSkills.forEach((skill, index) => {
-        const angle = (72 + index * (216 / Math.max(1, activeRouteSkills.length - 1))) * Math.PI / 180;
-        const point = {
-          x: 200 + Math.cos(angle) * 190,
-          y: 300 + Math.sin(angle) * 240,
-        };
-        const node = addNode({
-          label: skill.n,
-          skill,
-          meta: `Nv. ${skill.minLevel || 1} · MP ${skill.c}`,
-          kind: 'skill',
-          x: point.x,
-          y: point.y,
-          color: '#d8b27f',
-          width: 68,
-          height: 62,
-          interactive: true,
-          onSelect: () => equipTreeSkill(skill, status),
-        });
-        connections.push({ from: routeNode, to: node, color: '#d8b27f' });
-      });
-    }
-
     connections.forEach(({ from, to, color, opacity = 1 }) => {
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
       line.setAttribute('x1', String(from.x));
@@ -3780,6 +3782,8 @@ export const Game = (() => {
     });
     const radialCanvas = document.createElement('div');
     radialCanvas.className = 'skill-tree-canvas';
+    radialCanvas.style.width = `${layoutWidth}px`;
+    radialCanvas.style.height = `${layoutHeight}px`;
     radialCanvas.append(radialMap);
     tree.append(radialCanvas);
     if (!learned.length) {
@@ -3817,18 +3821,18 @@ export const Game = (() => {
     viewport.append(controls);
 
     const state = { scale: 1, x: 0, y: 0 };
-    const minScale = .55;
+    const minScale = .3;
     const maxScale = 2.5;
     const applyTransform = () => {
       canvas.style.transform = `translate(${state.x}px, ${state.y}px) scale(${state.scale})`;
     };
     const fitScale = () => Math.min(
       1,
-      Math.max(minScale, (viewport.clientWidth - 32) / 680),
+      Math.max(minScale, (viewport.clientWidth - 32) / canvas.offsetWidth),
     );
     const resetView = () => {
       state.scale = fitScale();
-      state.x = Math.max(8, (viewport.clientWidth - 680 * state.scale) / 2);
+      state.x = Math.max(8, (viewport.clientWidth - canvas.offsetWidth * state.scale) / 2);
       state.y = 10;
       applyTransform();
     };
@@ -4173,8 +4177,8 @@ export const Game = (() => {
     const playerName = getCharacterName();
     await typeMessage(`¡${playerName} usó ${skill.n}!`, 250);
     playAnimation(getElementById('kw'), 'lunge');
-    playCombatEffect(skill);
-    await waitForDelay(380);
+    const effectImpactDelay = playCombatEffect(skill);
+    await waitForDelay(Math.max(380, effectImpactDelay || 0));
 
     if (skill.form) {
       const form = transformVanitas(skill.form);
@@ -4870,25 +4874,58 @@ export const Game = (() => {
     return item;
   }
 
-  async function chooseCombatReward(shareWithParty) {
+  async function chooseCombatReward() {
     const rewards = chooseWeightedItems(
-      shareWithParty
-        ? REWARDS.filter(reward => !reward.character && reward.partyEffect)
-        : REWARDS.filter(isAvailableToCurrentCharacter),
+      REWARDS.filter(isAvailableToCurrentCharacter),
       3,
     );
-    setCombatMessage(shareWithParty ? 'Elige una recompensa para todo el equipo.' : '¡Elige una recompensa!');
+    setCombatMessage(party
+      ? `${party.players[party.activeIndex].name}, elige tu recompensa.`
+      : '¡Elige una recompensa!');
     await new Promise(resolve => {
       renderActionMenu(rewards.map(reward => ({
         t: reward.name,
         s: reward.description,
         f: () => {
           reward.apply();
-          if (shareWithParty) applyRewardToOtherPartyMembers(reward);
           resolve();
         },
       })));
     });
+  }
+
+  async function beginPartyRewardQueue(isBoss, lootDrop) {
+    party.rewardQueue = {
+      remainingPlayerIds: getPartyRewardOrder(party.players, party.activeIndex),
+      isBoss,
+      lootDrop: lootDrop ? { name: lootDrop.name, description: lootDrop.description } : null,
+    };
+    await advancePartyTurn();
+  }
+
+  async function handlePartyRewardTurn() {
+    if (!party || !partyInputEnabled || !party.rewardQueue || partyRewardPromptOpen) return;
+    const activePlayer = party.players[party.activeIndex];
+    if (party.rewardQueue.remainingPlayerIds[0] !== activePlayer.id) return;
+
+    partyRewardPromptOpen = true;
+    lockCombatControls();
+    try {
+      await chooseCombatReward();
+      party.rewardQueue.remainingPlayerIds.shift();
+      partyRewardPromptOpen = false;
+      partyInputEnabled = false;
+      if (party.rewardQueue.remainingPlayerIds.length) {
+        await advancePartyTurn();
+        return;
+      }
+
+      const { isBoss, lootDrop } = party.rewardQueue;
+      party.rewardQueue = null;
+      await finishPartyVictory(isBoss, lootDrop);
+    } finally {
+      partyRewardPromptOpen = false;
+    }
   }
 
   function recordEnemyDefeat(defeatedEnemy) {
@@ -4959,6 +4996,11 @@ export const Game = (() => {
       renderInterface();
     }
 
+    if (party) {
+      await beginPartyRewardQueue(isBoss, lootDrop);
+      return;
+    }
+
     if (level >= 100) {
       if (party) await chooseCombatReward(true);
       if (isBoss) {
@@ -4990,7 +5032,72 @@ export const Game = (() => {
     await typeMessage(recoveryMessage, 400);
     if (lootDrop) await typeFastMessage(`${lootDrop.name}: ${lootDrop.description}`);
 
-    await chooseCombatReward(party && isBoss);
+    await chooseCombatReward();
+
+    lockCombatControls();
+    const previousZoneIndex = getZoneIndex();
+    const previousMaxHealth = getMaxHealth();
+    level++;
+    hp = Math.min(getMaxHealth(), hp + getMaxHealth() - previousMaxHealth);
+    if (isBoss) hp = getMaxHealth();
+    best = Math.max(best, level);
+    saveBestScore();
+    spawnEnemy();
+    updateZone();
+    const witchBarrier = createJeanneBarrier();
+
+    if (getZoneIndex() !== previousZoneIndex) {
+      playAnimation(getElementById('bgc'), 'fade');
+      playAnimation(getElementById('bg'), 'fade');
+      renderInterface();
+      await typeMessage(`Desciendes más profundo...\n${ZONES[getZoneIndex()].z}`, 900);
+    }
+
+    const skillUpgrades = [...upgradeEquippedSkills(), ...evolveJeanneSkills()];
+    if (skillUpgrades.length) {
+      renderInterface();
+      await typeMessage(`¡Tus técnicas mejoran!\n${skillUpgrades.join('\n')}`, 1200);
+    }
+
+    renderInterface();
+    const encounterMessage = enemy.b
+      ? `¡Ronda ${level}! Un jefe bloquea el paso: ${enemy.n}.`
+      : `¡Ronda ${level}! Aparece ${enemy.n}.`;
+    await typeMessage(encounterMessage);
+    const nextStageBoss = getStageBossByName(enemy.n);
+    if (nextStageBoss) {
+      await typeBossMessage(localizeStageBossText(nextStageBoss.intro, getDialogueSettings().language), 900);
+    }
+    if (hasBossCounterEffects(enemy.counterBuild)) {
+      await typeBossMessage(describeBossCounterBuild(enemy.counterBuild), 900);
+    }
+    if (witchBarrier) await typeMessage(`Jeanne alza una barrera mágica de ${witchBarrier} PV.`);
+    await offerVanitasPathUpgrade();
+    await advancePartyTurn();
+  }
+
+  async function finishPartyVictory(isBoss, lootDrop) {
+    if (level >= 100) {
+      if (isBoss) {
+        await typeMessage('Todo el equipo recupera toda la vida y el maná.', 400);
+        await typeFastMessage('¡El jefe entrega un pergamino extra a cada miembro del equipo!');
+      }
+      if (lootDrop) await typeFastMessage(`${lootDrop.name}: ${lootDrop.description}`);
+      best = 100;
+      saveBestScore();
+      await typeMessage('¡Has derrotado al Tarrasque!\n¡Superaste las 100 rondas!', 0, false, true, { fast: true });
+      party.finished = true;
+      await advancePartyTurn();
+      return;
+    }
+
+    await typeMessage(
+      isBoss
+        ? 'Todo el equipo descansa junto al fuego y recupera toda la vida y el maná.'
+        : 'Te preparas para seguir avanzando.',
+      400,
+    );
+    if (lootDrop) await typeFastMessage(`${lootDrop.name}: ${lootDrop.description}`);
 
     lockCombatControls();
     const previousZoneIndex = getZoneIndex();
@@ -5213,7 +5320,7 @@ export const Game = (() => {
   }
 
   function offerPartyVanitasCalamityRoute() {
-    if (!party || !partyInputEnabled) return Promise.resolve();
+    if (!party || !partyInputEnabled || party.rewardQueue) return Promise.resolve();
     return offerVanitasCalamityRoute();
   }
 
@@ -5314,6 +5421,7 @@ export const Game = (() => {
       loadPartySnapshot,
       loadSaveData,
       setPartyInputEnabled,
+      handlePartyRewardTurn,
       offerPartyVanitasCalamityRoute,
       setPartyStateListener,
       setPartyActionListener,

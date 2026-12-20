@@ -4,6 +4,7 @@ import {
   getBarPercentage,
   getCriticalParadoxHealing,
   getEnemyCombatStats,
+  getPartyRewardOrder,
   getKarmaEchoDamage,
   getMirrorAttackStats,
   getInitialRouteState,
@@ -22,11 +23,14 @@ import {
   shouldSpawnDoubleEncounter,
   shouldMimicHealing,
   shouldTickStatusDamage,
+  scalePartyEnemyStats,
   restorePartyMemberAfterBoss,
   tickStatusDuration,
   tickStatusDurations,
 } from '../js/data/combat-rules.js?test-suite=v9';
 import { createRunTracker } from '../js/run-tracker.js?test-suite=v1';
+import { getSkillTreeLayout } from '../js/data/skill-tree-layout.js?test-suite=v1';
+import { getVanitasEffectKind } from '../js/vanitas-fx.js?test-suite=v1';
 import { restoreSaveStatuses } from '../js/data/save-rules.js?test-suite=v1';
 import {
   JEANNE_SKILLS,
@@ -93,6 +97,62 @@ test('bosses retain their health and attack multipliers', () => {
   const boss = getEnemyCombatStats(100, true);
   near(boss.mx / regular.mx, 2.5, .001);
   near(boss.attack / regular.attack, 1.4);
+});
+
+test('enemy health and attack scale directly with cooperative party size', () => {
+  const solo = getEnemyCombatStats(20, false);
+  const duo = getEnemyCombatStats(20, false, 2);
+  const fullParty = getEnemyCombatStats(20, true, 4);
+  equal(duo.mx, solo.mx * 2);
+  near(duo.attack, solo.attack * 2);
+  equal(fullParty.mx, getEnemyCombatStats(20, true).mx * 4);
+  near(fullParty.attack, getEnemyCombatStats(20, true).attack * 4);
+});
+
+test('initial cooperative enemies scale current and maximum health exactly once', () => {
+  const enemy = { mx: 100, hp: 45, attack: 12 };
+  const scaled = scalePartyEnemyStats(enemy, 3);
+  equal(scaled.mx, 300);
+  equal(scaled.hp, 135);
+  equal(scaled.attack, 36);
+  equal(enemy.mx, 100);
+});
+
+test('cooperative rewards rotate through every player and let the killer choose last', () => {
+  const players = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  equal(getPartyRewardOrder(players, 0).join(','), 'b,c,a');
+  equal(getPartyRewardOrder(players, 2).join(','), 'a,b,c');
+});
+
+test('skill tree layout expands branches and separates every skill node', () => {
+  const layout = getSkillTreeLayout([1, 24, 5, 0, 17, 8, 31]);
+  equal(layout.branches.length, 7);
+  if (layout.width <= 680 || layout.height <= 600) {
+    throw new Error('Expected the layout canvas to expand for its branches and skills.');
+  }
+  const nodes = layout.branches.flatMap(branch => [branch.category, ...branch.skills]);
+  for (let first = 0; first < nodes.length; first++) {
+    for (let second = first + 1; second < nodes.length; second++) {
+      const a = nodes[first];
+      const b = nodes[second];
+      const overlaps = Math.abs(a.x - b.x) < (a.width + b.width) / 2
+        && Math.abs(a.y - b.y) < (a.height + b.height) / 2;
+      if (overlaps) throw new Error(`Tree nodes ${first} and ${second} overlap.`);
+    }
+  }
+});
+
+test('Vanitas skills select their tailored effects and preserve cinematic fallbacks', () => {
+  equal(getVanitasEffectKind({ t: 'book', book: true, dt: 'Veneno' }), 'constellation');
+  equal(getVanitasEffectKind({ t: 'book', book: true, dt: 'Sangre', ls: 1 }), 'crimson');
+  equal(getVanitasEffectKind({ t: 'book', book: true, rewrite: true }), 'rewrite');
+  equal(getVanitasEffectKind({ t: 'fis', bleed: 2 }), 'barbs');
+  equal(getVanitasEffectKind({ t: 'fis', smoke: 1 }), 'smoke');
+  equal(getVanitasEffectKind({ t: 'fis', dt: 'Corte' }), 'bachi');
+  equal(getVanitasEffectKind({ t: 'book', form: 'shadow' }), 'form');
+  equal(getVanitasEffectKind({ t: 'book', book: true, cinematic: true }), null);
+  equal(getVanitasEffectKind({ t: 'mag', isomorphicCell: 'entropy' }), null);
+  equal(getVanitasEffectKind({ t: 'fis', meteor: true }), null);
 });
 
 test('health bars remain visible while a high-health enemy has any HP left', () => {
