@@ -6,6 +6,8 @@ import {
   getEnemyCombatStats,
   getPartyRewardOrder,
   mapPartyMemberStates,
+  upgradeEquippedSkillsForTier,
+  normalizeDefeatedEnemyForRewardQueue,
   getKarmaEchoDamage,
   getMirrorAttackStats,
   getInitialRouteState,
@@ -139,6 +141,36 @@ test('co-op member states stay with their selected characters even when state or
   equal(members['host-id'].hp, 60);
   equal(members['guest-id'].currentCharacter, 'jeanne');
   equal(members['guest-id'].hp, 30);
+});
+
+test('co-op level-ups upgrade equipped starter skills for every character tier', () => {
+  const members = [
+    { line: 0, tier: 0, n: 'Solaris I', dt: 'Corte' },
+    { line: 0, tier: 0, n: 'Varek I', dt: 'Sangre' },
+    { id: 'unlocked-skill', n: 'No starter line' },
+  ];
+  const solarisLines = [[{ n: 'Solaris I' }, { n: 'Solaris II' }]];
+  const varekLines = [Array.from({ length: 10 }, (_, tier) => ({ n: `Varek ${tier + 1}` }))];
+  const solaris = upgradeEquippedSkillsForTier([members[0], members[2]], solarisLines, 1);
+  const varek = upgradeEquippedSkillsForTier([members[1]], varekLines, 2);
+
+  equal(solaris.skills[0].n, 'Solaris II');
+  equal(solaris.skills[0].tier, 1);
+  equal(solaris.skills[1].id, 'unlocked-skill');
+  equal(varek.skills[0].n, 'Varek 3');
+  equal(varek.skills[0].tier, 2);
+  equal(solaris.upgrades.length, 1);
+  equal(varek.upgrades.length, 1);
+});
+
+test('party reward handoffs keep defeated enemies loadable without changing combat state', () => {
+  const defeatedEnemy = { n: 'Murciélago', hp: 0, mx: 20 };
+  const rewardEnemy = normalizeDefeatedEnemyForRewardQueue(defeatedEnemy, { remainingPlayerIds: ['guest'] });
+
+  equal(defeatedEnemy.hp, 0);
+  equal(rewardEnemy.hp, 1);
+  equal(rewardEnemy.mx, 20);
+  equal(normalizeDefeatedEnemyForRewardQueue(defeatedEnemy, null), defeatedEnemy);
 });
 
 test('skill tree layout expands branches and separates every skill node', () => {

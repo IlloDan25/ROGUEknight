@@ -73,6 +73,7 @@ class RoomStore:
                 for player in room["players"]
             ],
             "state": room["state"],
+            "endedReason": room.get("endedReason"),
             "chat": room["chat"][-MAX_CHAT_MESSAGES:],
         }
 
@@ -185,7 +186,57 @@ class RoomStore:
         with self.lock:
             room = self._get_room(code)
             self._authenticate(room, player_id, token)
+            self._remove_timed_out_active_player(room)
             return self._public_room(room)
+
+    def _remove_running_player(self, room, player):
+        state = room["state"]
+        players = room["players"]
+        removed_index = players.index(player)
+        old_active_index = state["activeIndex"]
+        players.remove(player)
+        remaining_ids = [member["id"] for member in players]
+
+        if room["hostId"] == player["id"] and players:
+            room["hostId"] = players[0]["id"]
+
+        room["revision"] += 1
+        if len(players) < 2:
+            room["status"] = "ended"
+            room["activePlayerId"] = None
+            room["endedReason"] = (
+                f"{player['name']} salió de la partida. Se necesitan al menos dos jugadores "
+                "para continuar."
+            )
+            return
+
+        state["players"] = [
+            member for member in state["players"] if member["id"] != player["id"]
+        ]
+        state["members"].pop(player["id"], None)
+        if removed_index < old_active_index:
+            state["activeIndex"] = old_active_index - 1
+        elif removed_index == old_active_index:
+            state["activeIndex"] = removed_index % len(players)
+
+        reward_queue = state.get("rewardQueue")
+        if reward_queue:
+            reward_queue["remainingPlayerIds"] = [
+                member_id for member_id in reward_queue["remainingPlayerIds"]
+                if member_id != player["id"]
+            ]
+
+        room["activePlayerId"] = remaining_ids[state["activeIndex"]]
+
+    def _remove_timed_out_active_player(self, room):
+        if room["status"] != "running":
+            return
+        active_player = next(
+            (player for player in room["players"] if player["id"] == room["activePlayerId"]),
+            None,
+        )
+        if active_player and time.time() - active_player["lastSeen"] > PLAYER_TIMEOUT_SECONDS:
+            self._remove_running_player(room, active_player)
 
     def publish_action(self, code, player_id, token, kind, name):
         if not isinstance(kind, str) or kind not in {"skill", "item"}:
@@ -297,17 +348,17 @@ class RoomStore:
         with self.lock:
             room = self._get_room(code)
             player = self._authenticate(room, player_id, token)
+            if room["status"] == "running":
+                self._remove_running_player(room, player)
+                return {"closed": False, "room": self._public_room(room)}
             if player["id"] == room["hostId"]:
                 del self.rooms[room["code"]]
                 return {"closed": True}
-            old_ids = [member["id"] for member in room["players"]]
-            old_active = room["activePlayerId"]
-            removed_index = old_ids.index(player["id"])
             room["players"].remove(player)
-            remaining_ids = [member["id"] for member in room["players"]]
-            if old_active == player["id"]:
-                room["activePlayerId"] = remaining_ids[removed_index % len(remaining_ids)]
             room["revision"] += 1
+            if room["status"] == "ended" and not room["players"]:
+                del self.rooms[room["code"]]
+                return {"closed": True}
             return {"closed": False, "room": self._public_room(room)}
 
 

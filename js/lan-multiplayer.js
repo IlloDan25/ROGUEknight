@@ -91,7 +91,11 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     }
 
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || `El anfitrión respondió con el código ${response.status}.`);
+    if (!response.ok) {
+      const error = new Error(result.error || `El anfitrión respondió con el código ${response.status}.`);
+      error.status = response.status;
+      throw error;
+    }
     return result;
   }
 
@@ -108,7 +112,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
 
     const signature = JSON.stringify({
       selected: selectedCharacterId,
-      locked: started || room?.status === 'running',
+      locked: started || Boolean(room && room.status !== 'lobby'),
       players: players.map(player => [player.id, player.name, player.character, player.online]),
     });
     if (signature === pickerSignature) return;
@@ -123,7 +127,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       button.dataset.character = character.id;
       button.setAttribute('role', 'radio');
       button.setAttribute('aria-checked', String(selectedCharacterId === character.id));
-      button.disabled = Boolean(takenBy) || started || room?.status === 'running';
+      button.disabled = Boolean(takenBy) || started || Boolean(room && room.status !== 'lobby');
       button.classList.toggle('is-selected', selectedCharacterId === character.id);
       button.setAttribute('aria-label', takenBy
         ? `${character.name}, elegido por ${takenBy.name}`
@@ -249,6 +253,33 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     renderCharacterPicker();
   }
 
+  function returnToWelcome(message) {
+    Game.setPartyInputEnabled(false);
+    clearCredentials();
+    Game.setPartyInputEnabled(false);
+    welcomePanel.hidden = false;
+    difficultyPanel.hidden = true;
+    lanPanel.hidden = true;
+    gameRoot.hidden = true;
+    titleScreen.hidden = false;
+    titleScreen.dataset.view = 'welcome';
+    gameChat.hidden = true;
+    report(message, true);
+  }
+
+  function showEndedRoom(nextRoom) {
+    started = true;
+    Game.setPartyInputEnabled(false);
+    gameRoot.hidden = true;
+    titleScreen.hidden = false;
+    titleScreen.dataset.view = 'lan';
+    welcomePanel.hidden = true;
+    difficultyPanel.hidden = true;
+    lanPanel.hidden = false;
+    gameChat.hidden = true;
+    report(nextRoom.endedReason || 'La partida cooperativa ha terminado.', true);
+  }
+
   function showPanel() {
     titleScreen.dataset.view = 'lan';
     welcomePanel.hidden = true;
@@ -289,7 +320,9 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     startButton.disabled = room.players.length < 2;
     leaveButton.hidden = false;
     roomPanel.hidden = false;
-    if (room.status === 'running') {
+    if (room.status === 'ended') {
+      turnStatus.textContent = room.endedReason || 'Partida finalizada.';
+    } else if (room.status === 'running') {
       const active = room.players.find(player => player.id === room.activePlayerId);
       turnStatus.textContent = room.state?.finished
         ? 'Partida completada.'
@@ -373,7 +406,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     Game.setPartyInputEnabled(canAct);
     if (canAct) {
       Game.handlePartyRewardTurn().catch(error => report(error.message, true));
-      Game.offerPartyVanitasCalamityRoute().catch(error => report(error.message, true));
+      Game.offerPartyProgression().catch(error => report(error.message, true));
     }
     if (!started) showGame();
   }
@@ -387,10 +420,17 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       });
       observePartyAction(nextRoom);
       if (nextRoom.status === 'running') updateGameFromRoom(nextRoom);
-      else renderRoom(nextRoom);
+      else {
+        renderRoom(nextRoom);
+        if (nextRoom.status === 'ended') showEndedRoom(nextRoom);
+      }
       if (!started) report('Conectado a la sala.');
     } catch (error) {
-      report(error.message, true);
+      if (error.status === 403 || error.status === 404) {
+        returnToWelcome('La sala ya no está disponible. Puedes crear o unirte a otra partida.');
+      } else {
+        report(error.message, true);
+      }
     } finally {
       polling = false;
     }

@@ -57,6 +57,35 @@ export function mapPartyMemberStates(players, states) {
   }));
 }
 
+export function upgradeEquippedSkillsForTier(skills, skillLines, skillTier) {
+  if (!Array.isArray(skills) || !Array.isArray(skillLines)
+    || !Number.isInteger(skillTier) || skillTier < 0) {
+    throw new Error('La mejora de habilidades no es válida.');
+  }
+
+  const upgrades = [];
+  const upgradedSkills = skills.map(skill => {
+    if (skill.line === undefined || skill.tier >= skillTier) return skill;
+
+    const upgradedSkill = skillLines[skill.line]?.[skillTier];
+    if (!upgradedSkill) throw new Error('Una habilidad inicial no tiene esa mejora.');
+    upgrades.push(`${skill.n} → ${upgradedSkill.n}`);
+    return {
+      ...upgradedSkill,
+      line: skill.line,
+      tier: skillTier,
+      dt: skill.dt,
+    };
+  });
+
+  return { skills: upgradedSkills, upgrades };
+}
+
+export function normalizeDefeatedEnemyForRewardQueue(enemy, rewardQueue) {
+  if (!enemy || !rewardQueue || enemy.hp > 0) return enemy;
+  return { ...enemy, hp: 1 };
+}
+
 export function scalePartyEnemyStats(enemy, playerCount) {
   if (!enemy) return enemy;
   const multiplier = Number.isInteger(playerCount)

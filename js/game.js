@@ -25,6 +25,8 @@ import {
   getEnemyCombatStats,
   getPartyRewardOrder,
   mapPartyMemberStates,
+  upgradeEquippedSkillsForTier,
+  normalizeDefeatedEnemyForRewardQueue,
   getBarPercentage,
   getCorruptedSkillName,
   getCriticalParadoxHealing,
@@ -659,18 +661,22 @@ export const Game = (() => {
   }
 
   function getSkillTier() {
-    if (currentCharacter === 'varek') return Math.min(10, Math.floor(level / 10));
-    if (level >= 45) return 3;
-    if (level >= 25) return 2;
-    if (level >= 10) return 1;
+    return getSkillTierForCharacter(currentCharacter, level);
+  }
+
+  function getSkillTierForCharacter(character, currentLevel) {
+    if (character === 'varek') return Math.min(10, Math.floor(currentLevel / 10));
+    if (currentLevel >= 45) return 3;
+    if (currentLevel >= 25) return 2;
+    if (currentLevel >= 10) return 1;
     return 0;
   }
 
-  function getStarterSkillLines() {
-    if (currentCharacter === 'vanitas') return VANITAS_SKILL_LINES;
-    if (currentCharacter === 'jeanne') return JEANNE_SKILL_LINES;
-    if (currentCharacter === 'varek') return VAREK_SKILL_LINES;
-    if (currentCharacter === 'shooter') return SHOOTER_SKILL_LINES;
+  function getStarterSkillLines(character = currentCharacter) {
+    if (character === 'vanitas') return VANITAS_SKILL_LINES;
+    if (character === 'jeanne') return JEANNE_SKILL_LINES;
+    if (character === 'varek') return VAREK_SKILL_LINES;
+    if (character === 'shooter') return SHOOTER_SKILL_LINES;
     return SOLARIS_SKILL_LINES;
   }
 
@@ -715,24 +721,24 @@ export const Game = (() => {
   let activeSkills = createStarterSkills();
 
   function upgradeEquippedSkills() {
-    const skillTier = getSkillTier();
-    const upgrades = [];
-    const skillLines = getStarterSkillLines();
+    const result = upgradeEquippedSkillsForTier(activeSkills, getStarterSkillLines(), getSkillTier());
+    activeSkills = result.skills;
+    return result.upgrades;
+  }
 
-    activeSkills = activeSkills.map(skill => {
-      if (skill.line === undefined || skill.tier >= skillTier) return skill;
-
-      const upgradedSkill = {
-        ...skillLines[skill.line][skillTier],
-        line: skill.line,
-        tier: skillTier,
-        dt: skill.dt,
-      };
-      upgrades.push(`${skill.n} → ${upgradedSkill.n}`);
-      return upgradedSkill;
-    });
-
-    return upgrades;
+  function upgradeOtherPartyMemberSkills() {
+    if (!party) return;
+    const activePlayerId = party.players[party.activeIndex].id;
+    for (const player of party.players) {
+      if (player.id === activePlayerId) continue;
+      const memberState = party.members[player.id];
+      const result = upgradeEquippedSkillsForTier(
+        memberState.activeSkills,
+        getStarterSkillLines(player.character),
+        getSkillTierForCharacter(player.character, level),
+      );
+      memberState.activeSkills = result.skills;
+    }
   }
 
   function evolveJeanneSkills() {
@@ -997,6 +1003,7 @@ export const Game = (() => {
   let party = null;
   let partyInputEnabled = true;
   let partyRewardPromptOpen = false;
+  let partyProgressionPromptOpen = false;
   let partyStateListener = null;
   let partyActionListener = null;
   try {
@@ -1344,6 +1351,7 @@ export const Game = (() => {
 
     const completedPlayer = party.players[party.activeIndex];
     const currentState = getCurrentSaveState();
+    currentState.enemy = normalizeDefeatedEnemyForRewardQueue(currentState.enemy, party.rewardQueue);
     party.members[completedPlayer.id] = { ...currentState };
     for (const key of PARTY_WORLD_STATE_KEYS) delete party.members[completedPlayer.id][key];
     party.world = Object.fromEntries(PARTY_WORLD_STATE_KEYS.map(key => [key, currentState[key]]));
@@ -2508,7 +2516,7 @@ export const Game = (() => {
     return code;
   }
 
-  function renderActionMenu(items, menuVariant = '') {
+  function renderActionMenu(items, menuVariant = '', { allowWhenPartyTurnLocked = false } = {}) {
     const grid = getElementById('grid');
     grid.classList.toggle('grimoire-menu', menuVariant === 'grimoire');
     let menuItems = [...items];
@@ -2536,7 +2544,8 @@ export const Game = (() => {
       button.innerHTML = `${label}${subtitle ? `<small>${subtitle}</small>` : ''}`;
       const sabotaged = isCounterBuildActionJammed(sabotageKind, sabotageId);
       button.dataset.actionDisabled = String(Boolean(isDisabled) && !sabotaged);
-      button.disabled = button.dataset.actionDisabled === 'true' || !partyInputEnabled;
+      button.disabled = button.dataset.actionDisabled === 'true'
+        || (!partyInputEnabled && !allowWhenPartyTurnLocked);
       if (sabotaged) {
         button.classList.add('is-sabotaged');
         button.setAttribute('aria-label', `${button.textContent}. Infectado: límpialo para gastar un turno.`);
@@ -4907,6 +4916,19 @@ export const Game = (() => {
 
   async function handlePartyRewardTurn() {
     if (!party || !partyInputEnabled || !party.rewardQueue || partyRewardPromptOpen) return;
+    if (!party.rewardQueue.remainingPlayerIds.length) {
+      partyRewardPromptOpen = true;
+      partyInputEnabled = false;
+      setPartyInputEnabled(false);
+      try {
+        const { isBoss, lootDrop } = party.rewardQueue;
+        party.rewardQueue = null;
+        await finishPartyVictory(isBoss, lootDrop);
+      } finally {
+        partyRewardPromptOpen = false;
+      }
+      return;
+    }
     const activePlayer = party.players[party.activeIndex];
     if (party.rewardQueue.remainingPlayerIds[0] !== activePlayer.id) return;
 
@@ -5056,6 +5078,7 @@ export const Game = (() => {
     }
 
     const skillUpgrades = [...upgradeEquippedSkills(), ...evolveJeanneSkills()];
+    upgradeOtherPartyMemberSkills();
     if (skillUpgrades.length) {
       renderInterface();
       await typeMessage(`¡Tus técnicas mejoran!\n${skillUpgrades.join('\n')}`, 1200);
@@ -5121,6 +5144,7 @@ export const Game = (() => {
     }
 
     const skillUpgrades = [...upgradeEquippedSkills(), ...evolveJeanneSkills()];
+    upgradeOtherPartyMemberSkills();
     if (skillUpgrades.length) {
       renderInterface();
       await typeMessage(`¡Tus técnicas mejoran!\n${skillUpgrades.join('\n')}`, 1200);
@@ -5186,7 +5210,7 @@ export const Game = (() => {
             s: '+10% Defensa. Desbloquea Bastión del Señor: inmunidad a todo daño durante 3 turnos, consume 10 MP.',
             f: () => choosePath('warden', 'Solaris jura protegerse tras el Bastión del Señor.'),
           },
-        ]);
+        ], '', { allowWhenPartyTurnLocked: true });
       }).then(message => typeMessage(message, 500));
 
       renderInterface();
@@ -5215,7 +5239,7 @@ export const Game = (() => {
             s: 'Sanación, escudos, bendiciones y magia de luz. +10% al daño de estados elementales. Desbloquea hechizos combinados, Sagrados y Cósmicos.',
             f: () => choosePath('star', 'Jeanne sigue la luz de la Estrella.'),
           },
-        ]);
+        ], '', { allowWhenPartyTurnLocked: true });
       }).then(message => typeMessage(message, 500));
 
       renderInterface();
@@ -5248,7 +5272,7 @@ export const Game = (() => {
             s: '+2 Atq. Físico y +10% daño de sangrado por rango. Malicious Spear Qliphoth y Breath of Doom.',
             f: () => choosePath('baskerville', 'La sangre de Baskerville despierta en Varek.'),
           },
-        ]);
+        ], '', { allowWhenPartyTurnLocked: true });
       }).then(message => typeMessage(message, 500));
 
       renderInterface();
@@ -5280,7 +5304,7 @@ export const Game = (() => {
           s: 'El Libro gana poder, los aliados reescritos golpean más fuerte y los críticos absorben vida.',
           f: () => choosePath('curse', 'La Maldición deja que el Libro escriba contigo.'),
         },
-      ]);
+      ], '', { allowWhenPartyTurnLocked: true });
     }).then(message => typeMessage(message, 500));
 
     renderInterface();
@@ -5321,9 +5345,20 @@ export const Game = (() => {
     }
   }
 
-  function offerPartyVanitasCalamityRoute() {
-    if (!party || !partyInputEnabled || party.rewardQueue) return Promise.resolve();
-    return offerVanitasCalamityRoute();
+  async function offerPartyProgression() {
+    if (!party || !partyInputEnabled || party.rewardQueue || partyRewardPromptOpen
+      || partyProgressionPromptOpen) return;
+    partyProgressionPromptOpen = true;
+    try {
+      await offerVanitasPathUpgrade();
+      if (currentCharacter === 'vanitas' && level >= VANITAS_FORMS.isomorphic.unlockLevel) {
+        await offerVanitasCalamityRoute();
+      }
+      showCombatActions();
+      setPartyInputEnabled(true);
+    } finally {
+      partyProgressionPromptOpen = false;
+    }
   }
 
   function start(characterId = 'solaris') {
@@ -5424,7 +5459,7 @@ export const Game = (() => {
       loadSaveData,
       setPartyInputEnabled,
       handlePartyRewardTurn,
-      offerPartyVanitasCalamityRoute,
+      offerPartyProgression,
       setPartyStateListener,
       setPartyActionListener,
       playPartyAction,

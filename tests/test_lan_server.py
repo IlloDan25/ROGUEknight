@@ -12,18 +12,21 @@ class RoomStoreTests(unittest.TestCase):
     def join_guest(self):
         return self.rooms.join(self.code, "Invitado", "jeanne")
 
-    def party_snapshot(self, guest, active_index, level):
-        players = [
+    def party_snapshot(self, guest, active_index, level, players=None, reward_queue=None):
+        players = players or [
             {"id": self.host["playerId"], "name": "Host", "character": "solaris"},
             {"id": guest["playerId"], "name": "Invitado", "character": "jeanne"},
         ]
-        return {
+        state = {
             "version": 1,
             "players": players,
             "activeIndex": active_index,
             "world": {"level": level},
             "members": {player["id"]: {} for player in players},
         }
+        if reward_queue is not None:
+            state["rewardQueue"] = reward_queue
+        return state
 
     def test_create_and_join_room(self):
         guest = self.join_guest()
@@ -166,6 +169,146 @@ class RoomStoreTests(unittest.TestCase):
                 self.host["token"],
                 self.party_snapshot(guest, 0, 3),
             )
+
+    def test_running_player_leave_updates_roster_and_hands_off_turn(self):
+        guest = self.join_guest()
+        third = self.rooms.join(self.code, "Tercero", "vanitas")
+        players = [
+            {"id": self.host["playerId"], "name": "Host", "character": "solaris"},
+            {"id": guest["playerId"], "name": "Invitado", "character": "jeanne"},
+            {"id": third["playerId"], "name": "Tercero", "character": "vanitas"},
+        ]
+        self.rooms.start(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            self.party_snapshot(guest, 0, 1, players),
+        )
+        self.rooms.sync(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            self.party_snapshot(
+                guest,
+                1,
+                2,
+                players,
+                {
+                    "remainingPlayerIds": [guest["playerId"], third["playerId"], self.host["playerId"]],
+                    "isBoss": False,
+                    "lootDrop": None,
+                },
+            ),
+        )
+
+        updated = self.rooms.leave(self.code, guest["playerId"], guest["token"])["room"]
+        self.assertEqual(updated["status"], "running")
+        self.assertEqual(updated["activePlayerId"], third["playerId"])
+        self.assertEqual([player["id"] for player in updated["state"]["players"]], [
+            self.host["playerId"],
+            third["playerId"],
+        ])
+        self.assertEqual(updated["state"]["activeIndex"], 1)
+        self.assertEqual(set(updated["state"]["members"]), {
+            self.host["playerId"],
+            third["playerId"],
+        })
+        self.assertEqual(
+            updated["state"]["rewardQueue"]["remainingPlayerIds"],
+            [third["playerId"], self.host["playerId"]],
+        )
+
+        synced = self.rooms.sync(
+            self.code,
+            third["playerId"],
+            third["token"],
+            self.party_snapshot(
+                guest,
+                0,
+                3,
+                [players[0], players[2]],
+                {
+                    **updated["state"]["rewardQueue"],
+                    "remainingPlayerIds": [self.host["playerId"]],
+                },
+            ),
+        )
+        self.assertEqual(synced["activePlayerId"], self.host["playerId"])
+
+    def test_running_host_leave_transfers_room_owner_and_removes_reward_turn(self):
+        guest = self.join_guest()
+        third = self.rooms.join(self.code, "Tercero", "vanitas")
+        players = [
+            {"id": self.host["playerId"], "name": "Host", "character": "solaris"},
+            {"id": guest["playerId"], "name": "Invitado", "character": "jeanne"},
+            {"id": third["playerId"], "name": "Tercero", "character": "vanitas"},
+        ]
+        self.rooms.start(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            self.party_snapshot(
+                guest,
+                0,
+                1,
+                players,
+                {
+                    "remainingPlayerIds": [self.host["playerId"]],
+                    "isBoss": False,
+                    "lootDrop": None,
+                },
+            ),
+        )
+        updated = self.rooms.leave(self.code, self.host["playerId"], self.host["token"])["room"]
+
+        self.assertEqual(updated["hostId"], guest["playerId"])
+        self.assertEqual(updated["activePlayerId"], guest["playerId"])
+        self.assertEqual(updated["state"]["activeIndex"], 0)
+        self.assertEqual(updated["state"]["rewardQueue"]["remainingPlayerIds"], [])
+        self.assertEqual([player["id"] for player in updated["state"]["players"]], [
+            guest["playerId"],
+            third["playerId"],
+        ])
+
+    def test_leaving_below_minimum_players_ends_running_room(self):
+        guest = self.join_guest()
+        self.rooms.start(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            self.party_snapshot(guest, 0, 1),
+        )
+        updated = self.rooms.leave(self.code, guest["playerId"], guest["token"])["room"]
+
+        self.assertEqual(updated["status"], "ended")
+        self.assertIsNone(updated["activePlayerId"])
+        self.assertIn("al menos dos jugadores", updated["endedReason"])
+
+    def test_stale_active_player_is_removed_and_the_turn_continues(self):
+        guest = self.join_guest()
+        third = self.rooms.join(self.code, "Tercero", "vanitas")
+        players = [
+            {"id": self.host["playerId"], "name": "Host", "character": "solaris"},
+            {"id": guest["playerId"], "name": "Invitado", "character": "jeanne"},
+            {"id": third["playerId"], "name": "Tercero", "character": "vanitas"},
+        ]
+        self.rooms.start(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            self.party_snapshot(guest, 0, 1, players),
+        )
+        self.rooms.rooms[self.code]["players"][0]["lastSeen"] = 0
+
+        updated = self.rooms.read(self.code, guest["playerId"], guest["token"])
+
+        self.assertEqual(updated["status"], "running")
+        self.assertEqual(updated["activePlayerId"], guest["playerId"])
+        self.assertEqual(updated["hostId"], guest["playerId"])
+        self.assertEqual([player["id"] for player in updated["state"]["players"]], [
+            guest["playerId"],
+            third["playerId"],
+        ])
 
     def test_finished_party_snapshot_is_validated_and_locks_the_room(self):
         guest = self.join_guest()
