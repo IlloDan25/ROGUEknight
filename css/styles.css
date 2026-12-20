@@ -2529,13 +2529,17 @@ button small {
 
 #isomorphic-cinematic[hidden],
 #isomorphic-character-animation[hidden],
-#isomorphic-hypercube-animation[hidden] {
+#isomorphic-hypercube-animation[hidden],
+#isomorphic-cell-effect-animation[hidden],
+#isomorphic-flash-animation[hidden],
+#isomorphic-sfx-animation[hidden],
+#isomorphic-turn-counter[hidden] {
   display: none;
 }
 
 #isomorphic-cinematic {
   position: absolute;
-  z-index: 4;
+  z-index: 7;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
@@ -2597,14 +2601,48 @@ button small {
   filter: drop-shadow(0 0 1rem rgba(235, 248, 255, .9));
 }
 
-.isomorphic-frame--hypercube[data-cell="retrocausality"] { filter: drop-shadow(0 0 1rem #c7d8ff) hue-rotate(25deg); }
-.isomorphic-frame--hypercube[data-cell="simultaneity"] { filter: drop-shadow(0 0 1rem #fff) brightness(1.3); }
-.isomorphic-frame--hypercube[data-cell="entropy"] { filter: drop-shadow(0 0 .7rem #adb2c2) grayscale(.7); }
-.isomorphic-frame--hypercube[data-cell="dilation"] { filter: drop-shadow(0 0 1.1rem #b9c9ff) hue-rotate(45deg); }
-.isomorphic-frame--hypercube[data-cell="superposition"] { filter: drop-shadow(0 0 1rem #fff) contrast(1.35); }
-.isomorphic-frame--hypercube[data-cell="event-horizon"] { filter: drop-shadow(0 0 1rem #c4b8ff) hue-rotate(75deg) brightness(.8); }
-.isomorphic-frame--hypercube[data-cell="causality-loop"] { filter: drop-shadow(0 0 1rem #d3e2ff) hue-rotate(-35deg); }
-.isomorphic-frame--hypercube[data-cell="void-decay"] { filter: drop-shadow(0 0 .8rem #b9c0cf) grayscale(1) brightness(.8); }
+.isomorphic-frame--cell-effect {
+  right: 7%;
+  bottom: 30%;
+  width: min(27%, 180px);
+  aspect-ratio: 1;
+  animation: isomorphic-cell-frames var(--isomorphic-frame-duration) steps(var(--isomorphic-frame-count), end) both;
+  filter: drop-shadow(0 0 .8rem rgba(235, 248, 255, .85));
+}
+
+.isomorphic-frame--flash {
+  inset: 18%;
+  width: 64%;
+  height: 64%;
+  animation: isomorphic-cell-frames var(--isomorphic-frame-duration) steps(var(--isomorphic-frame-count), end) both;
+  filter: drop-shadow(0 0 1rem rgba(255, 255, 255, .75));
+}
+
+.isomorphic-frame--sfx_activation,
+.isomorphic-frame--sfx_cut,
+.isomorphic-frame--sfx_exhaustion {
+  left: 29%;
+  bottom: 30%;
+  width: min(9%, 64px);
+  aspect-ratio: 1;
+  animation: isomorphic-cell-frames var(--isomorphic-frame-duration) steps(var(--isomorphic-frame-count), end) both;
+  filter: drop-shadow(0 0 .35rem #fff);
+}
+
+#isomorphic-turn-counter {
+  position: absolute;
+  z-index: 8;
+  left: 3%;
+  bottom: 3%;
+  width: min(20%, 160px);
+  height: auto;
+  image-rendering: pixelated;
+}
+
+@keyframes isomorphic-cell-frames {
+  from { background-position: 0 0; }
+  to { background-position: 100% 0; }
+}
 
 @keyframes isomorphic-activation-frames {
   from { background-position: 0 0; }

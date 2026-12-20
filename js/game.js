@@ -459,10 +459,95 @@ export const Game = (() => {
     hypercube: { element: 'hypercube', duration: 1200 },
   };
 
+  const ISOMORPHIC_CELL_EFFECTS = {
+    retrocausality: { frames: 10, accessible: true },
+    retrocausality_depth2: { frames: 10 },
+    retrocausality_depth3: { frames: 10 },
+    simultaneity: { frames: 10, accessible: true },
+    entropy: { frames: 12, accessible: true },
+    entropy_resist: { frames: 8, accessible: true },
+    dilation: { frames: 12, accessible: true },
+    superposition_1: { frames: 10, accessible: true },
+    superposition_2: { frames: 10, accessible: true },
+    superposition_3: { frames: 10, accessible: true },
+    event_horizon: { frames: 12, accessible: true },
+    event_horizon_absorb: { frames: 12, accessible: true },
+    causality_loop: { frames: 10, accessible: true },
+    causality_loop_ghost: { frames: 7, accessible: true },
+    void_decay: { frames: 12, accessible: true },
+  };
+
   function setIsomorphicFrame(element, animation, cell = '') {
     element.className = `isomorphic-frame isomorphic-frame--${animation}`;
     if (cell) element.dataset.cell = cell;
     else delete element.dataset.cell;
+  }
+
+  function playIsomorphicSprite(element, asset, frames, {
+    folder = 'cells',
+    duration = frames * 65,
+    accessible = false,
+  } = {}) {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const frameDuration = reducedMotion ? 80 : duration;
+    const accessibleAsset = reducedMotion && accessible ? `${asset}_accessible` : asset;
+    const run = Number(element.dataset.animationRun || 0) + 1;
+    element.dataset.animationRun = String(run);
+    element.hidden = false;
+    element.className = `isomorphic-frame isomorphic-frame--${folder === 'fx' ? asset : 'cell-effect'}`;
+    element.style.backgroundImage = `url("./sprites/forms/isomorphic/${folder}/${accessibleAsset}.png")`;
+    element.style.backgroundSize = `${frames * 100}% 100%`;
+    element.style.setProperty('--isomorphic-frame-count', frames);
+    element.style.setProperty('--isomorphic-frame-duration', `${frameDuration}ms`);
+    element.style.animation = 'none';
+    void element.offsetWidth;
+    element.style.animation = '';
+
+    return waitForDelay(frameDuration + 80).then(() => {
+      if (element.dataset.animationRun === String(run)) element.hidden = true;
+    });
+  }
+
+  function playIsomorphicCellEffect(asset) {
+    const effect = ISOMORPHIC_CELL_EFFECTS[asset];
+    if (!effect) throw new Error(`Animación de celda isomorfa desconocida: ${asset}`);
+    return playIsomorphicSprite(
+      getElementById('isomorphic-cell-effect-animation'),
+      asset,
+      effect.frames,
+      { accessible: effect.accessible },
+    );
+  }
+
+  function playIsomorphicSfx(name) {
+    return playIsomorphicSprite(
+      getElementById('isomorphic-sfx-animation'),
+      `sfx_${name}`,
+      6,
+      { folder: 'fx', duration: 360 },
+    );
+  }
+
+  function playIsomorphicFlash() {
+    return playIsomorphicSprite(
+      getElementById('isomorphic-flash-animation'),
+      'flash',
+      4,
+      { folder: 'fx', duration: 240, accessible: true },
+    );
+  }
+
+  function updateIsomorphicTurnCounter() {
+    const counter = getElementById('isomorphic-turn-counter');
+    if (activeTransformation !== 'isomorphic' || transformationTurns < 1) {
+      counter.hidden = true;
+      return;
+    }
+
+    const turns = Math.min(4, transformationTurns);
+    const spent = isomorphicFormUsed ? '_spent' : '';
+    counter.src = `./sprites/forms/isomorphic/counter_${turns}of4${spent}.png`;
+    counter.hidden = false;
   }
 
   function startIsomorphicIdle() {
@@ -473,13 +558,17 @@ export const Game = (() => {
     scene.classList.remove('isomorphic-cinematic-playing');
     getElementById('isomorphic-hypercube-animation').hidden = true;
     setIsomorphicFrame(getElementById('isomorphic-character-animation'), 'idle');
+    updateIsomorphicTurnCounter();
   }
 
   function hideIsomorphicCinematic() {
     const scene = document.querySelector('.scene');
     scene.classList.remove('isomorphic-form-active', 'isomorphic-cinematic-playing', 'isomorphic-cell-playing');
-    getElementById('isomorphic-cinematic').hidden = true;
-    getElementById('isomorphic-hypercube-animation').hidden = true;
+    const cinematic = getElementById('isomorphic-cinematic');
+    cinematic.hidden = true;
+    cinematic.querySelectorAll('[id$="-animation"], #isomorphic-turn-counter').forEach(element => {
+      element.hidden = true;
+    });
   }
 
   async function playIsomorphicCinematic(animation, cell = '') {
@@ -493,7 +582,18 @@ export const Game = (() => {
       scene.classList.add('isomorphic-cell-playing');
       const hypercube = getElementById('isomorphic-hypercube-animation');
       hypercube.hidden = false;
-      setIsomorphicFrame(hypercube, animation, cell);
+      setIsomorphicFrame(hypercube, animation);
+      const effect = ISOMORPHIC_CELL_EFFECTS[cell];
+      const animations = [
+        waitForDelay(definition.duration + 100),
+        playIsomorphicSfx('cut'),
+        playIsomorphicFlash(),
+      ];
+      if (effect) animations.push(playIsomorphicCellEffect(cell));
+      await Promise.all(animations);
+      hypercube.hidden = true;
+      scene.classList.remove('isomorphic-cell-playing');
+      return;
     } else {
       scene.classList.add('isomorphic-cinematic-playing');
       const character = getElementById('isomorphic-character-animation');
@@ -503,13 +603,13 @@ export const Game = (() => {
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const duration = reducedMotion ? 80 : definition.duration;
-    if (duration) await waitForDelay(duration + 100);
-
-    if (animation === 'hypercube') {
-      getElementById('isomorphic-hypercube-animation').hidden = true;
-      scene.classList.remove('isomorphic-cell-playing');
-      return;
+    const animations = [duration ? waitForDelay(duration + 100) : Promise.resolve()];
+    if (animation === 'activation') {
+      animations.push(playIsomorphicSfx('activation'), playIsomorphicFlash());
+    } else if (animation === 'finish') {
+      animations.push(playIsomorphicSfx('exhaustion'), playIsomorphicFlash());
     }
+    await Promise.all(animations);
 
     if (animation === 'activation') {
       startIsomorphicIdle();
@@ -2847,13 +2947,9 @@ export const Game = (() => {
     lockCombatControls();
     RunTracker.recordSkillUse({ type: skill.t, setup: false, name: skill.n });
     await partyActionListener?.({ kind: 'skill', name: skill.n });
-    const cellCinematic = playIsomorphicCinematic('hypercube', skill.isomorphicCell);
-    await typeMessage(`¡Vanitas rota hacia ${skill.n}!`, 220);
-    playAnimation(getElementById('kw'), 'isomorphic-cut');
-    playCombatEffect(skill);
-    await cellCinematic;
 
     if (isomorphicEchoDamage > 0) {
+      await playIsomorphicCellEffect('causality_loop_ghost');
       const echoDamage = isomorphicEchoDamage;
       isomorphicEchoDamage = 0;
       const echoResult = dealEnemyDamage(echoDamage, {
@@ -2872,6 +2968,15 @@ export const Game = (() => {
     isomorphicRetrocausalChain = cell === 'retrocausality'
       ? repeatsRetrocausality ? Math.min(3, isomorphicRetrocausalChain + 1) : 0
       : 0;
+    const cellAnimation = cell === 'retrocausality'
+      ? `retrocausality${isomorphicRetrocausalChain ? `_depth${isomorphicRetrocausalChain + 1}` : ''}`
+      : cell === 'superposition' || cell === 'entropy' ? '' : cell.replace(/-/g, '_');
+    const cellCinematic = playIsomorphicCinematic('hypercube', cellAnimation);
+    await typeMessage(`¡Vanitas rota hacia ${skill.n}!`, 220);
+    playAnimation(getElementById('kw'), 'isomorphic-cut');
+    playCombatEffect(skill);
+    await cellCinematic;
+
     const guaranteedHit = cell === 'simultaneity';
     if (!guaranteedHit && Math.random() * 100 >= skill.a) {
       await typeMessage(`${enemy.n} evita el corte.`);
@@ -2888,7 +2993,9 @@ export const Game = (() => {
       if (cell === 'superposition') {
         const parallelCuts = 1 + Math.floor(Math.random() * 3);
         damageMultiplier += .3 * (parallelCuts - 1);
+        const superpositionAnimation = playIsomorphicCellEffect(`superposition_${parallelCuts}`);
         await typeMessage(`El corte se superpone en ${parallelCuts} trayectoria${parallelCuts === 1 ? '' : 's'}.`);
+        await superpositionAnimation;
       }
       const damage = Math.max(1, Math.round(baseDamage * damageMultiplier * affinity));
       const result = dealEnemyDamage(damage, {
@@ -2900,12 +3007,13 @@ export const Game = (() => {
       await typeMessage(`El corte espacial inflige ${result.damage} de daño.`);
 
       if (enemy.hp > 0 && cell === 'entropy') {
-        const roll = 1 + Math.floor(Math.random() * 20);
-        if (roll <= 7) {
+        const entropyRoll = 1 + Math.floor(Math.random() * 20);
+        await playIsomorphicCellEffect(entropyRoll <= 7 ? 'entropy' : 'entropy_resist');
+        if (entropyRoll <= 7) {
           enemy.attack = Math.max(1, Math.round(enemy.attack * .8));
-          await typeMessage(`Entropía ${roll}/20: el equipo del enemigo se fractura y su ataque baja un 20%.`);
+          await typeMessage(`Entropía ${entropyRoll}/20: el equipo del enemigo se fractura y su ataque baja un 20%.`);
         } else {
-          await typeMessage(`Entropía ${roll}/20: el equipo resiste el desgaste.`);
+          await typeMessage(`Entropía ${entropyRoll}/20: el equipo resiste el desgaste.`);
         }
       } else if (enemy.hp > 0 && cell === 'dilation') {
         stun = 1;
@@ -2920,6 +3028,7 @@ export const Game = (() => {
 
     isomorphicLastCell = cell;
     transformationTurns--;
+    updateIsomorphicTurnCounter();
     if (enemy.hp > 0) {
       await enemyTurn();
       const expiredForm = await expireIsomorphicForm();
@@ -4552,6 +4661,9 @@ export const Game = (() => {
       counterBuild.mirrorIndex++;
       const mirrorAttack = getMirrorAttackStats(enemy.attack, mp, getMaxMana());
       const result = applyIncomingDamage(mirrorAttack.damage, false, 'magical');
+      if (result.recipient === 'singularity') {
+        await playIsomorphicCellEffect('event_horizon_absorb');
+      }
       if (result.recipient !== 'singularity') mp -= mirrorAttack.manaBurn;
       playAnimation(getElementById('kw'), 'shake');
       renderInterface();
@@ -4566,6 +4678,9 @@ export const Game = (() => {
         calculateIncomingDamage(1) * (bossAttack?.damageMultiplier || 1),
       ));
       const damageResult = applyIncomingDamage(incomingDamage, true, incomingAttackKind);
+      if (damageResult.recipient === 'singularity') {
+        await playIsomorphicCellEffect('event_horizon_absorb');
+      }
       const bossEffectMessage = applyBossAttackEffect(bossAttack, damageResult);
       playAnimation(getElementById('kw'), 'shake');
       setCombatMessage(`${frenzyTurns ? 'Frenesí: ' : ''}${getIncomingDamageMessage(damageResult)}`);
@@ -4620,6 +4735,9 @@ export const Game = (() => {
             skill: 'Parry exitoso',
           }).damage;
           const damageResult = applyIncomingDamage(Math.ceil(incomingDamage / 2), true, incomingAttackKind);
+          if (damageResult.recipient === 'singularity') {
+            await playIsomorphicCellEffect('event_horizon_absorb');
+          }
           if (!bossAttackEffectApplied && damageResult.recipient === 'player' && damageResult.damage > 0) {
             bossEffectMessage = applyBossAttackEffect(bossAttack, damageResult);
             bossAttackEffectApplied = true;
@@ -4636,6 +4754,9 @@ export const Game = (() => {
           ));
         } else {
           const damageResult = applyIncomingDamage(incomingDamage, true, incomingAttackKind);
+          if (damageResult.recipient === 'singularity') {
+            await playIsomorphicCellEffect('event_horizon_absorb');
+          }
           if (!bossAttackEffectApplied && damageResult.recipient === 'player' && damageResult.damage > 0) {
             bossEffectMessage = applyBossAttackEffect(bossAttack, damageResult);
             bossAttackEffectApplied = true;
