@@ -24,6 +24,7 @@ import {
   chooseWeightedItems,
   getEnemyCombatStats,
   getPartyRewardOrder,
+  mapPartyMemberStates,
   getBarPercentage,
   getCorruptedSkillName,
   getCriticalParadoxHealing,
@@ -1250,10 +1251,10 @@ export const Game = (() => {
 
     const firstState = saves[0];
     const world = Object.fromEntries(PARTY_WORLD_STATE_KEYS.map(key => [key, firstState[key]]));
-    const members = Object.fromEntries(players.map((player, index) => {
-      const state = { ...saves[index] };
-      for (const key of PARTY_WORLD_STATE_KEYS) delete state[key];
-      return [player.id, state];
+    const members = Object.fromEntries(Object.entries(mapPartyMemberStates(players, saves)).map(([id, state]) => {
+      const memberState = { ...state };
+      for (const key of PARTY_WORLD_STATE_KEYS) delete memberState[key];
+      return [id, memberState];
     }));
     party = {
       players: players.map(({ id, name, character }) => ({ id, name, character })),
@@ -1309,13 +1310,14 @@ export const Game = (() => {
       throw new Error('La cola de recompensas cooperativas no es válida.');
     }
 
+    const memberStates = mapPartyMemberStates(snapshot.players, Object.values(snapshot.members));
     const activePlayer = snapshot.players[snapshot.activeIndex];
     const nextParty = {
       players: snapshot.players.map(({ id, name, character }) => ({ id, name, character })),
       activeIndex: snapshot.activeIndex,
       finished: snapshot.finished === true,
       world: JSON.parse(JSON.stringify(snapshot.world)),
-      members: JSON.parse(JSON.stringify(snapshot.members)),
+      members: JSON.parse(JSON.stringify(memberStates)),
       rewardQueue: rewardQueue ? JSON.parse(JSON.stringify(rewardQueue)) : null,
     };
     const previousParty = party;

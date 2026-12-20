@@ -24,6 +24,39 @@ export function getPartyRewardOrder(players, activeIndex) {
   );
 }
 
+export function mapPartyMemberStates(players, states) {
+  if (!Array.isArray(players) || players.length < 2 || players.length > 4
+    || !Array.isArray(states) || states.length !== players.length) {
+    throw new Error('Los estados de los personajes cooperativos no son válidos.');
+  }
+
+  const playerIds = new Set();
+  const playerCharacters = new Set();
+  for (const player of players) {
+    if (!player?.id || !player.character || playerIds.has(player.id)
+      || playerCharacters.has(player.character)) {
+      throw new Error('La lista de jugadores cooperativos no es válida.');
+    }
+    playerIds.add(player.id);
+    playerCharacters.add(player.character);
+  }
+
+  const statesByCharacter = new Map();
+  for (const state of states) {
+    if (!state || typeof state.currentCharacter !== 'string'
+      || statesByCharacter.has(state.currentCharacter)) {
+      throw new Error('Los estados de los personajes cooperativos no son válidos.');
+    }
+    statesByCharacter.set(state.currentCharacter, state);
+  }
+
+  return Object.fromEntries(players.map(player => {
+    const state = statesByCharacter.get(player.character);
+    if (!state) throw new Error(`Falta el estado de ${player.character} en la partida cooperativa.`);
+    return [player.id, state];
+  }));
+}
+
 export function scalePartyEnemyStats(enemy, playerCount) {
   if (!enemy) return enemy;
   const multiplier = Number.isInteger(playerCount)
