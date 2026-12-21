@@ -79,18 +79,48 @@ export function createCombatHud(getElementById, getContext) {
     }));
   }
 
-  // Ancla el abanico (y su tooltip) a la derecha del sprite del jugador.
-  function positionSkillFan() {
-    const sprite = getElementById('kimg').getBoundingClientRect();
-    if (!sprite.width) return;
-    const dock = document.querySelector('.coop-action-dock');
-    const maxLeft = window.innerWidth - 615;
-    const left = Math.max(8, Math.min(sprite.left + sprite.width * .78, maxLeft));
-    const top = Math.max(170, Math.min(sprite.top + sprite.height * .5, window.innerHeight - 220));
-    dock.style.setProperty('--fan-x', `${left}px`);
-    dock.style.setProperty('--fan-y', `${top}px`);
+  const boundsCache = new Map();
+  function getVisibleBounds(image) {
+    if (!boundsCache.has(image.src)) {
+      const width = 120;
+      const height = Math.max(1, Math.round(width * image.naturalHeight / image.naturalWidth));
+      const canvas = Object.assign(document.createElement('canvas'), { width, height });
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      context.drawImage(image, 0, 0, width, height);
+      const { data } = context.getImageData(0, 0, width, height);
+      let right = 0;
+      let top = height;
+      let bottom = 0;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if (data[(y * width + x) * 4 + 3] < 40) continue;
+          // Las armas que sobresalen por abajo no cuentan para el borde.
+          if (y < height * .65) right = Math.max(right, x + 1);
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y + 1);
+        }
+      }
+      boundsCache.set(image.src, { right: right / width, middle: (top + bottom) / 2 / height });
+    }
+    return boundsCache.get(image.src);
   }
 
+  // Ancla el abanico (y su tooltip) justo a la derecha del jugador activo.
+  function positionSkillFan() {
+    const image = getElementById('kimg');
+    const box = image.getBoundingClientRect();
+    if (!box.width || !image.complete || !image.naturalWidth) return;
+    const { right, middle } = getVisibleBounds(image);
+    const x = box.left + box.width * right + 14;
+    const enemyLeft = getElementById('eimg').getBoundingClientRect().left || window.innerWidth;
+    const width = Math.max(210, Math.min(285, window.innerWidth - x - 24, enemyLeft - x - 14));
+    const left = Math.max(8, Math.min(x, window.innerWidth - width - 24));
+    const y = Math.max(190, Math.min(box.top + box.height * middle, window.innerHeight - 230));
+    const dock = document.querySelector('.coop-action-dock');
+    dock.style.setProperty('--fan-x', `${left}px`);
+    dock.style.setProperty('--fan-y', `${y}px`);
+    dock.style.setProperty('--fan-width', `${width}px`);
+  }
   window.addEventListener('resize', positionSkillFan);
   getElementById('kimg').addEventListener('load', positionSkillFan);
 
@@ -183,11 +213,20 @@ export function createCombatHud(getElementById, getContext) {
       resources.className = 'coop-member-resources';
       resources.setAttribute('aria-label', `${resource.value} de ${resource.maximum} ${resource.label}`);
       const filledPips = Math.round(Math.max(0, resource.value) / resource.maximum * 5);
-      for (let index = 0; index < 5; index++) {
-        const pip = document.createElement('i');
-        pip.className = `coop-resource-pip${index < filledPips ? ' is-filled' : ''}`;
-        pip.setAttribute('aria-hidden', 'true');
-        resources.append(pip);
+      if (resource.label === 'MP') {
+        const track = document.createElement('span');
+        track.className = 'coop-member-mana-track';
+        const fill = document.createElement('i');
+        fill.style.width = `${Math.max(0, Math.min(1, resource.value / resource.maximum)) * 100}%`;
+        track.append(fill);
+        resources.append(track);
+      } else {
+        for (let index = 0; index < 5; index++) {
+          const pip = document.createElement('i');
+          pip.className = `coop-resource-pip${index < filledPips ? ' is-filled' : ''}`;
+          pip.setAttribute('aria-hidden', 'true');
+          resources.append(pip);
+        }
       }
       const resourceValue = document.createElement('span');
       resourceValue.className = 'coop-resource-value';
