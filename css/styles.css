@@ -3032,6 +3032,35 @@ button small {
     left: 42%;
     width: 15%;
   }
+  .scene.has-party.has-companion .party-members {
+    width: 28%;
+  }
+  .scene.has-party.has-companion #kw,
+  .scene.has-party.has-companion .sh {
+    left: 30%;
+    width: 14%;
+  }
+  .scene.has-party.has-companion .ally-companion {
+    left: 45%;
+    bottom: 2%;
+    width: 22%;
+    min-width: 0;
+    grid-template-areas: "sprite caption" "sprite health";
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+    gap: .1rem;
+  }
+  .scene.has-party.has-companion .ally-caption {
+    padding: .1rem .15rem;
+    font-size: .58rem;
+    line-height: 1.2;
+  }
+  .scene.has-party.has-companion .ally-health {
+    font-size: .58rem;
+  }
+  .scene.has-party.has-companion .ally-health-bar {
+    height: .25rem;
+    min-height: 4px;
+  }
   .scene.has-final-boss #rb {
     bottom: 42%;
     width: 24%;

@@ -1149,7 +1149,9 @@ export const Game = (() => {
 
   const SAVE_DATA_FORMAT = 'rogueknight-save';
   const SAVE_DATA_VERSION = 8;
-  const PARTY_WORLD_STATE_KEYS = ['level', 'enemy', 'additionalEnemy', 'stun', 'bossTurnCount', 'best', 'runTracker'];
+  const PARTY_WORLD_STATE_KEYS = [
+    'level', 'enemy', 'additionalEnemy', 'stun', 'bossTurnCount', 'best', 'runTracker', 'companion',
+  ];
   const SAVE_BAG_KEYS = ['pot', 'sup', 'eter', 'fen', 'scrolls', 'smoke', 'trap', 'bladeOil', 'bookInk', 'bloodLetter', 'ammoBox'];
   const SAVE_BONUS_KEYS = ['hp', 'attack', 'def', 'vamp', 'crit', 'mp', 'bookPower'];
   const SAVE_PLAYER_STATUS_IDS = ['frenzy', 'smoke', 'barrier', 'witch-barrier', 'invulnerable', 'crit-next', 'roulette-attack', 'gambler-luck', 'poison', 'bleed'];
@@ -1498,14 +1500,23 @@ export const Game = (() => {
       throw new Error('La cola de recompensas cooperativas no es válida.');
     }
 
-    const memberStates = mapPartyMemberStates(snapshot.players, Object.values(snapshot.members));
+    const memberStates = Object.fromEntries(
+      Object.entries(mapPartyMemberStates(snapshot.players, Object.values(snapshot.members)))
+        .map(([id, state]) => [id, { ...state }]),
+    );
+    const world = JSON.parse(JSON.stringify(snapshot.world));
+    if (!Object.hasOwn(world, 'companion')) {
+      const vanitasPlayer = snapshot.players.find(player => player.character === 'vanitas');
+      world.companion = vanitasPlayer ? memberStates[vanitasPlayer.id].companion ?? null : null;
+    }
+    for (const memberState of Object.values(memberStates)) delete memberState.companion;
     const activePlayer = snapshot.players[snapshot.activeIndex];
     const nextParty = {
       players: snapshot.players.map(({ id, name, character }) => ({ id, name, character })),
       activeIndex: snapshot.activeIndex,
       finished: snapshot.finished === true,
       defeated: snapshot.defeated === true,
-      world: JSON.parse(JSON.stringify(snapshot.world)),
+      world,
       members: JSON.parse(JSON.stringify(memberStates)),
       rewardQueue: rewardQueue ? JSON.parse(JSON.stringify(rewardQueue)) : null,
     };
@@ -1692,7 +1703,10 @@ export const Game = (() => {
         const companionMonster = Object.values(ZONES)
           .flatMap(zone => [...zone.m, ...zone.b])
           .find(candidate => candidate.n === savedCompanion.name);
-        if (!companionMonster || characterId !== 'vanitas') throw new Error('El aliado guardado no es válido.');
+        const partyHasVanitas = party?.players.some(player => player.character === 'vanitas');
+        if (!companionMonster || (characterId !== 'vanitas' && !partyHasVanitas)) {
+          throw new Error('El aliado guardado no es válido.');
+        }
         const maximumCompanionHealth = requireSaveNumber(savedCompanion.mx, 'PV máximos del aliado', 1, 1_000_000_000_000);
         return {
           name: companionMonster.n,
@@ -3088,7 +3102,7 @@ export const Game = (() => {
       isomorphicSingularityReady = false;
       return { recipient: 'singularity', damage: 0, absorbed: 0 };
     }
-    if (routeToCompanion && companion) {
+    if (routeToCompanion && companion && isCompanionOwnerTurn()) {
       const companionName = companion.name;
       companion.hp -= damage;
       const defeated = companion.hp <= 0;
@@ -3133,6 +3147,10 @@ export const Game = (() => {
       barrierBroken: Boolean(barrier && barrier.shield <= 0),
       witchBarrierBroken: Boolean(witchBarrier && witchBarrier.shield <= 0),
     };
+  }
+
+  function isCompanionOwnerTurn() {
+    return !party || party.players[party.activeIndex]?.character === 'vanitas';
   }
 
   function applyBossAttackEffect(attack, damageResult) {
@@ -5092,7 +5110,7 @@ export const Game = (() => {
       await typeMessage(`Jeanne recupera ${restoredJeanneMana} MP.`);
     }
 
-    if (companion && !deferBossTurn) await companionAttack();
+    if (companion && isCompanionOwnerTurn()) await companionAttack();
     if (enemy.hp <= 0) {
       await finishPlayerTurn();
       const expiredForm = await expireIsomorphicForm();
