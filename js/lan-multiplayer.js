@@ -381,18 +381,19 @@ export function createLanMultiplayer({ Game, onGameStart }) {
   }
 
   function showPartyAction(action) {
-    if (!action || action.playerId === credentials?.playerId) return;
-    if (action.kind === 'boss') {
-      Game.playPartyAction(action);
-      return;
-    }
+    if (!action) return;
+    const isLocalAction = action.playerId === credentials?.playerId;
+    const isBossAction = action.kind === 'boss';
     const character = CHARACTERS.find(item => item.id === action.character);
-    if (!character) return;
-
-    Game.playPartyAction(action);
-    partyActionImage.src = character.sprite;
-    partyActionPlayer.textContent = `${action.playerName} · ${CHARACTER_NAMES[action.character]}`;
-    partyActionName.textContent = `Usa ${action.name}`;
+    if (!isLocalAction) Game.playPartyAction(action);
+    partyActionImage.src = isBossAction
+      ? document.getElementById('eimg').currentSrc || document.getElementById('eimg').src
+      : character?.sprite || '';
+    partyActionImage.hidden = !isBossAction && !character;
+    partyActionPlayer.textContent = isBossAction
+      ? room?.state?.world?.enemy?.n || 'Jefe'
+      : `${action.playerName || 'Jugador'} · ${CHARACTER_NAMES[action.character] || action.character}`;
+    partyActionName.textContent = `${isBossAction ? 'Ataca' : 'Usa'}: ${action.name}`;
     partyActionToast.hidden = false;
     partyActionToast.classList.remove('is-visible');
     void partyActionToast.offsetWidth;
@@ -402,7 +403,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       partyActionToast.classList.remove('is-visible');
       partyActionToast.hidden = true;
       actionToastTimer = null;
-    }, 4000);
+    }, 1800);
   }
 
   function observePartyAction(nextRoom) {
@@ -515,7 +516,10 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       lastRevision = Math.max(lastRevision, nextRoom.revision);
     }
     const canAct = nextRoom.activePlayerId === credentials.playerId;
-    if (shouldUpdatePartyInput(canAct, activePlayerChanged)) Game.setPartyInputEnabled(canAct);
+    if (shouldUpdatePartyInput(canAct, activePlayerChanged)) {
+      const activePlayer = nextRoom.players.find(player => player.id === nextRoom.activePlayerId);
+      Game.setPartyInputEnabled(canAct, canAct ? null : `Turno de ${activePlayer?.name || 'otro jugador'}...`);
+    }
     lastActivePlayerId = nextRoom.activePlayerId;
     if (canAct) {
       Game.handlePartyRewardTurn().catch(error => report(error.message, true));
@@ -536,12 +540,12 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       const nextRoom = await request(path, {
         authenticated: true,
       });
-      observePartyAction(nextRoom);
       if (nextRoom.status === 'running') updateGameFromRoom(nextRoom);
       else {
         renderRoom(nextRoom);
         if (nextRoom.status === 'ended') showEndedRoom(nextRoom);
       }
+      observePartyAction(nextRoom);
       if (!started) report('Conectado a la sala.');
     } catch (error) {
       nextPollDelay = 1000;
@@ -568,6 +572,13 @@ export function createLanMultiplayer({ Game, onGameStart }) {
   function handlePartyAction(action) {
     if (!credentials || !room) return;
     const { code, playerId } = credentials;
+    const currentPlayer = room.players.find(player => player.id === playerId);
+    showPartyAction({
+      ...action,
+      playerId,
+      playerName: currentPlayer?.name,
+      character: currentPlayer?.character,
+    });
     partyActionRequest = partyActionRequest.then(async () => {
       if (credentials?.code !== code || credentials.playerId !== playerId) return;
       try {
@@ -609,7 +620,9 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       lastRevision = nextRoom.revision;
       lastActivePlayerId = nextRoom.activePlayerId;
       renderRoom(nextRoom);
-      Game.setPartyInputEnabled(nextRoom.activePlayerId === credentials.playerId);
+      const canAct = nextRoom.activePlayerId === credentials.playerId;
+      const activePlayer = nextRoom.players.find(player => player.id === nextRoom.activePlayerId);
+      Game.setPartyInputEnabled(canAct, canAct ? null : `Turno de ${activePlayer?.name || 'otro jugador'}...`);
       if (nextRoom.activePlayerId === credentials.playerId) {
         Game.handlePartyRewardTurn().catch(error => report(error.message, true));
       }
@@ -720,7 +733,8 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       Game.setPartyStateListener(handlePartyTurn);
       Game.setPartyLiveStateListener(schedulePartyLiveState);
       Game.setPartyActionListener(handlePartyAction);
-      Game.setPartyInputEnabled(startedRoom.activePlayerId === credentials.playerId);
+      const canAct = startedRoom.activePlayerId === credentials.playerId;
+      Game.setPartyInputEnabled(canAct, canAct ? null : `Turno de ${startedRoom.players.find(player => player.id === startedRoom.activePlayerId)?.name || 'otro jugador'}...`);
       showGame();
       report('Partida iniciada.');
     } catch (error) {
