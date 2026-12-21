@@ -24,9 +24,9 @@ import {
   chooseWeightedItems,
   getEnemyCombatStats,
   getPartyRewardOrder,
+  canRestoreDefeatedPartyEnemy,
   mapPartyMemberStates,
   upgradeEquippedSkillsForTier,
-  normalizeDefeatedEnemyForRewardQueue,
   getBarPercentage,
   getCorruptedSkillName,
   getCriticalParadoxHealing,
@@ -1212,7 +1212,7 @@ export const Game = (() => {
     return savedSkills.map(skill => restoreSaveSkill(skill, characterId));
   }
 
-  function restoreSavedEnemy(savedEnemy, savedLevel, version, label) {
+  function restoreSavedEnemy(savedEnemy, savedLevel, version, label, allowDefeated = false) {
     requireSaveRecord(savedEnemy, label);
     const monster = Object.values(ZONES)
       .flatMap(zone => [...zone.m, ...zone.b])
@@ -1233,7 +1233,12 @@ export const Game = (() => {
       : null;
     const monsterClass = stageBoss?.cl || MONSTER_CLASSES[monster.n] || 'Bestia';
     const savedMaximumHealth = requireSaveNumber(savedEnemy.mx, 'PV máximos del enemigo', 1, 1_000_000_000_000);
-    const savedHealth = requireSaveNumber(savedEnemy.hp, 'PV del enemigo', 1, savedMaximumHealth);
+    const savedHealth = requireSaveNumber(
+      savedEnemy.hp,
+      'PV del enemigo',
+      allowDefeated ? 0 : 1,
+      savedMaximumHealth,
+    );
     const savedAttack = requireSaveNumber(savedEnemy.attack, 'Ataque del enemigo', .1, 1_000_000_000_000);
     const currentStats = scaleStageBossStats(
       stageBoss,
@@ -1482,7 +1487,13 @@ export const Game = (() => {
       loadSaveData(createSaveData(mergePartyState(
         nextParty.members[activePlayer.id],
         nextParty.world,
-      )));
+      )), {
+        allowDefeatedEnemy: canRestoreDefeatedPartyEnemy(
+          nextParty.world.enemy,
+          nextParty.rewardQueue,
+          nextParty.finished,
+        ),
+      });
       setPartyInputEnabled(partyInputEnabled);
       if (nextParty.finished) showPartyVictory();
     } catch (error) {
@@ -1501,14 +1512,19 @@ export const Game = (() => {
     setPartyInputEnabled(false);
     const completedPlayer = party.players[party.activeIndex];
     const currentState = getCurrentSaveState();
-    currentState.enemy = normalizeDefeatedEnemyForRewardQueue(currentState.enemy, party.rewardQueue);
     party.members[completedPlayer.id] = { ...currentState };
     for (const key of PARTY_WORLD_STATE_KEYS) delete party.members[completedPlayer.id][key];
     party.world = Object.fromEntries(PARTY_WORLD_STATE_KEYS.map(key => [key, currentState[key]]));
     party.activeIndex = (party.activeIndex + 1) % party.players.length;
 
     const nextPlayer = party.players[party.activeIndex];
-    loadSaveData(createSaveData(mergePartyState(party.members[nextPlayer.id], party.world)));
+    loadSaveData(createSaveData(mergePartyState(party.members[nextPlayer.id], party.world)), {
+      allowDefeatedEnemy: canRestoreDefeatedPartyEnemy(
+        party.world.enemy,
+        party.rewardQueue,
+        party.finished,
+      ),
+    });
     setPartyInputEnabled(partyInputEnabled);
     if (party.finished) showPartyVictory();
     await partyStateListener?.(createPartySnapshot(), completedPlayer.id);
@@ -1572,7 +1588,7 @@ export const Game = (() => {
     setPartyInputEnabled(false);
   }
 
-  function loadSaveData(saveData) {
+  function loadSaveData(saveData, { allowDefeatedEnemy = false } = {}) {
     requireSaveRecord(saveData, 'El archivo');
     if (saveData.format !== SAVE_DATA_FORMAT || ![1, 2, 3, 4, 5, 6, 7, SAVE_DATA_VERSION].includes(saveData.version)) {
       throw new Error('El archivo no es una partida compatible de RogueKnight.');
@@ -1615,7 +1631,13 @@ export const Game = (() => {
       throw new Error('La munición guardada no pertenece a este personaje.');
     }
 
-    const restoredEnemy = restoreSavedEnemy(savedState.enemy, savedLevel, saveData.version, 'El enemigo');
+    const restoredEnemy = restoreSavedEnemy(
+      savedState.enemy,
+      savedLevel,
+      saveData.version,
+      'El enemigo',
+      allowDefeatedEnemy,
+    );
     const restoredAdditionalEnemy = savedState.additionalEnemy == null
       ? null
       : restoreSavedEnemy(savedState.additionalEnemy, savedLevel, saveData.version, 'El segundo enemigo');
@@ -2928,7 +2950,7 @@ export const Game = (() => {
     getElementById('pfe').style.background = isBoss
       ? 'radial-gradient(rgba(255,0,0,0.4) 20%,transparent 70%)'
       : 'radial-gradient(rgba(0,0,0,0.7) 20%,transparent 70%)';
-    enemyElement.classList.remove('faint');
+    enemyElement.classList.toggle('faint', enemy.hp <= 0);
   }
 
   function swapEnemyTarget() {

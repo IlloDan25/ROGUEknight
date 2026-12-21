@@ -81,9 +81,8 @@ export function upgradeEquippedSkillsForTier(skills, skillLines, skillTier) {
   return { skills: upgradedSkills, upgrades };
 }
 
-export function normalizeDefeatedEnemyForRewardQueue(enemy, rewardQueue) {
-  if (!enemy || !rewardQueue || enemy.hp > 0) return enemy;
-  return { ...enemy, hp: 1 };
+export function canRestoreDefeatedPartyEnemy(enemy, rewardQueue, partyFinished = false) {
+  return Boolean(enemy && enemy.hp === 0 && (rewardQueue || partyFinished));
 }
 
 export function scalePartyEnemyStats(enemy, playerCount) {

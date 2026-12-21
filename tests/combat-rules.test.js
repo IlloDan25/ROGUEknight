@@ -4,10 +4,10 @@ import {
   getBarPercentage,
   getCriticalParadoxHealing,
   getEnemyCombatStats,
+  canRestoreDefeatedPartyEnemy,
   getPartyRewardOrder,
   mapPartyMemberStates,
   upgradeEquippedSkillsForTier,
-  normalizeDefeatedEnemyForRewardQueue,
   getKarmaEchoDamage,
   getMirrorAttackStats,
   getInitialRouteState,
@@ -30,7 +30,7 @@ import {
   restorePartyMemberAfterBoss,
   tickStatusDuration,
   tickStatusDurations,
-} from '../js/data/combat-rules.js?test-suite=v9';
+} from '../js/data/combat-rules.js?test-suite=v10';
 import { createRunTracker } from '../js/run-tracker.js?test-suite=v1';
 import { shouldUpdatePartyInput } from '../js/lan-multiplayer.js?test-suite=v1';
 import { getSkillTreeLayout } from '../js/data/skill-tree-layout.js?test-suite=v1';
@@ -174,14 +174,13 @@ test('co-op level-ups upgrade equipped starter skills for every character tier',
   equal(varek.upgrades.length, 1);
 });
 
-test('party reward handoffs keep defeated enemies loadable without changing combat state', () => {
+test('only defeated enemies in a party reward or completed state may load with zero health', () => {
   const defeatedEnemy = { n: 'Murciélago', hp: 0, mx: 20 };
-  const rewardEnemy = normalizeDefeatedEnemyForRewardQueue(defeatedEnemy, { remainingPlayerIds: ['guest'] });
-
-  equal(defeatedEnemy.hp, 0);
-  equal(rewardEnemy.hp, 1);
-  equal(rewardEnemy.mx, 20);
-  equal(normalizeDefeatedEnemyForRewardQueue(defeatedEnemy, null), defeatedEnemy);
+  const rewardQueue = { remainingPlayerIds: ['guest'] };
+  equal(canRestoreDefeatedPartyEnemy(defeatedEnemy, rewardQueue), true);
+  equal(canRestoreDefeatedPartyEnemy(defeatedEnemy, null, true), true);
+  equal(canRestoreDefeatedPartyEnemy({ ...defeatedEnemy, hp: 5 }, rewardQueue), false);
+  equal(canRestoreDefeatedPartyEnemy(defeatedEnemy, null), false);
 });
 
 test('skill tree layout expands branches and separates every skill node', () => {
