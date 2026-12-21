@@ -3,8 +3,10 @@ const CARD_SUITS = ['', 'picas', 'corazones', 'diamantes', 'treboles'];
 const CARD_SUIT_LABELS = ['', 'Picas', 'Corazones', 'Diamantes', 'Tréboles'];
 
 export function getVarekSkillAnimation(skill) {
-  const { prefix, frameCount, element } = skill?.fx || {};
+  const { prefix, layers = [prefix], frameCount, element } = skill?.fx || {};
   if (!/^[a-z][a-z0-9_]*$/.test(prefix || '')
+    || !Array.isArray(layers) || !layers.length
+    || layers.some(layer => !/^[a-z][a-z0-9_]*$/.test(layer))
     || !Number.isInteger(frameCount) || frameCount < 1 || frameCount > 16
     || !['fk', 'fx'].includes(element)) {
     return null;
@@ -13,6 +15,7 @@ export function getVarekSkillAnimation(skill) {
   const phase = {
     element,
     prefix,
+    layers,
     frameCount,
     frameMs: 52,
     scale: 0.55,

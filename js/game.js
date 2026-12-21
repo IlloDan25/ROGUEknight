@@ -425,38 +425,121 @@ export const Game = (() => {
     };
   }
 
-  function playCombatSpriteSequence(animation) {
-    const run = ++combatSpriteRun;
-    const playPhase = phaseIndex => {
-      if (run !== combatSpriteRun) return;
-      const phase = animation.phases[phaseIndex];
-      const effectElement = getElementById(phase.element);
-      const frameRun = Number(effectElement.dataset.frameRun || 0) + 1;
-      effectElement.dataset.frameRun = String(frameRun);
-      effectElement.classList.remove('fxon', 'fxspr');
-      const frameImage = document.createElement('img');
-      frameImage.className = 'combat-effect-sprite combat-effect-pixel';
-      frameImage.alt = '';
-      effectElement.replaceChildren(frameImage);
-      effectElement.style.setProperty('--fx-glow', phase.glow);
-      effectElement.style.setProperty('--fx-scale', phase.scale ?? 1);
-      effectElement.style.setProperty('--fx-total', `${phase.frameCount * phase.frameMs}ms`);
+  const combatSpriteFrameCache = new Map();
+  function loadCombatSpriteFrame(prefix, frameIndex) {
+    const src = `${COMBAT_EFFECT_BASE_URL}${prefix}_${frameIndex}.png`;
+    const cachedFrame = combatSpriteFrameCache.get(src);
+    if (cachedFrame) return cachedFrame;
 
-      let frameIndex = 0;
-      const showNextFrame = () => {
-        if (run !== combatSpriteRun || effectElement.dataset.frameRun !== String(frameRun)) return;
-        frameImage.src = `${COMBAT_EFFECT_BASE_URL}${phase.prefix}_${frameIndex}.png`;
-        frameIndex++;
-        if (frameIndex < phase.frameCount) setTimeout(showNextFrame, phase.frameMs);
+    const image = new Image();
+    image.alt = '';
+    const loaded = new Promise(resolve => {
+      image.addEventListener('load', async () => {
+        if (typeof image.decode === 'function') {
+          try {
+            await image.decode();
+          } catch (error) {
+            console.error(`Could not decode combat sprite frame: ${src}`, error);
+          }
+        }
+        resolve(image);
+      }, { once: true });
+      image.addEventListener('error', () => {
+        console.error(`Could not load combat sprite frame: ${src}`);
+        if (combatSpriteFrameCache.get(src) === loaded) combatSpriteFrameCache.delete(src);
+        resolve(image);
+      }, { once: true });
+    });
+    combatSpriteFrameCache.set(src, loaded);
+    image.src = src;
+    return loaded;
+  }
+
+  function preloadCombatSpriteAnimation(animation) {
+    if (!animation) return;
+    const framePromises = animation.phases.flatMap(phase => {
+      const prefixes = phase.layers?.length > 1 ? phase.layers : [phase.prefix];
+      return prefixes.flatMap(prefix =>
+        Array.from({ length: phase.frameCount }, (_, index) =>
+          loadCombatSpriteFrame(prefix, index),
+        ),
+      );
+    });
+    void Promise.all(framePromises);
+  }
+
+  function preloadEquippedCombatSpriteAnimations() {
+    const getAnimation = currentCharacter === 'varek'
+      ? getVarekSkillAnimation
+      : currentCharacter === 'vanitas' ? getVanitasSpriteAnimation : null;
+    if (!getAnimation) return;
+    activeSkills.forEach(skill => preloadCombatSpriteAnimation(getAnimation(skill)));
+  }
+
+  async function playCombatSpriteSequence(animation) {
+    const run = ++combatSpriteRun;
+    const phases = await Promise.all(animation.phases.map(async phase => {
+      const prefixes = phase.layers?.length > 1 ? phase.layers : [phase.prefix];
+      const frames = await Promise.all(prefixes.map(prefix =>
+        Promise.all(Array.from({ length: phase.frameCount }, (_, index) =>
+          loadCombatSpriteFrame(prefix, index),
+        )),
+      ));
+      return { phase, prefixes, frames };
+    }));
+    if (run !== combatSpriteRun) return;
+
+    return new Promise(resolve => {
+      const playPhase = phaseIndex => {
+        if (run !== combatSpriteRun) {
+          resolve();
+          return;
+        }
+        const { phase, prefixes, frames } = phases[phaseIndex];
+        const effectElement = getElementById(phase.element);
+        const frameRun = Number(effectElement.dataset.frameRun || 0) + 1;
+        effectElement.dataset.frameRun = String(frameRun);
+        effectElement.classList.remove('fxon', 'fxspr');
+        const frameStack = prefixes.length > 1 ? document.createElement('span') : null;
+        if (frameStack) {
+          frameStack.className = 'combat-effect-sprite combat-effect-pixel combat-effect-sprite-stack';
+          effectElement.replaceChildren(frameStack);
+        }
+        effectElement.style.setProperty('--fx-glow', phase.glow);
+        effectElement.style.setProperty('--fx-scale', phase.scale ?? 1);
+        effectElement.style.setProperty('--fx-total', `${phase.frameCount * phase.frameMs}ms`);
+
+        let frameIndex = 0;
+        const showNextFrame = () => {
+          if (run !== combatSpriteRun || effectElement.dataset.frameRun !== String(frameRun)) {
+            resolve();
+            return;
+          }
+          const currentFrames = frames.map(layerFrames => layerFrames[frameIndex]);
+          currentFrames.forEach(image => {
+            image.className = frameStack
+              ? 'combat-effect-sprite-layer'
+              : 'combat-effect-sprite combat-effect-pixel';
+          });
+          if (frameStack) {
+            frameStack.replaceChildren(...currentFrames);
+          } else {
+            effectElement.replaceChildren(currentFrames[0]);
+          }
+          frameIndex++;
+          if (frameIndex < phase.frameCount) {
+            setTimeout(showNextFrame, phase.frameMs);
+          } else if (phaseIndex + 1 < phases.length) {
+            setTimeout(() => playPhase(phaseIndex + 1), phase.frameMs);
+          } else {
+            setTimeout(resolve, phase.frameMs);
+          }
+        };
+        showNextFrame();
+        playAnimation(effectElement, 'fxspr');
       };
-      showNextFrame();
-      playAnimation(effectElement, 'fxspr');
-      if (phaseIndex + 1 < animation.phases.length) {
-        setTimeout(() => playPhase(phaseIndex + 1), phase.frameCount * phase.frameMs);
-      }
-    };
-    playPhase(0);
-    return animation.impactDelay;
+      playPhase(0);
+    });
   }
 
   function playCombatEffect(skill, character = currentCharacter) {
@@ -1263,7 +1346,9 @@ export const Game = (() => {
       const animation = getVarekCardAnimation(action.suit, action.value);
       if (!animation) return;
       playAnimation(getElementById('kw'), 'lunge');
-      playCombatSpriteSequence(animation);
+      void playCombatSpriteSequence(animation).catch(error => {
+        console.error('Party card animation failed.', error);
+      });
       return;
     }
     if (action?.kind !== 'skill') return;
@@ -1271,7 +1356,14 @@ export const Game = (() => {
       ? [...VAREK_SKILLS, ...VAREK_SKILL_LINES.flat()].find(candidate => candidate.n === action.name)
       : activeSkills.find(candidate => candidate.n === action.name);
     playAnimation(getElementById('kw'), 'lunge');
-    if (skill) playCombatEffect(skill, action.character);
+    if (skill) {
+      const playback = playCombatEffect(skill, action.character);
+      if (playback instanceof Promise) {
+        void playback.catch(error => {
+          console.error('Party skill animation failed.', error);
+        });
+      }
+    }
   }
 
   function setPartyInputEnabled(enabled) {
@@ -3087,8 +3179,11 @@ export const Game = (() => {
     const cellCinematic = playIsomorphicCinematic('hypercube', cellAnimation);
     await typeMessage(`¡Vanitas rota hacia ${skill.n}!`, 220);
     playAnimation(getElementById('kw'), 'isomorphic-cut');
-    playCombatEffect(skill);
-    await cellCinematic;
+    const combatEffectPlayback = playCombatEffect(skill);
+    await Promise.all([
+      cellCinematic,
+      combatEffectPlayback instanceof Promise ? combatEffectPlayback : Promise.resolve(),
+    ]);
 
     const guaranteedHit = cell === 'simultaneity';
     if (!guaranteedHit && Math.random() * 100 >= skill.a) {
@@ -3160,6 +3255,7 @@ export const Game = (() => {
   }
 
   function showCombatActions() {
+    preloadEquippedCombatSpriteAnimations();
     additionalEnemyActedThisTurn = false;
     if (!getElementById('log').classList.contains('is-corrupted')) setCombatMessage('');
     showActionDetails(
@@ -4139,7 +4235,7 @@ export const Game = (() => {
       suit,
       value,
     });
-    await waitForDelay(playCombatSpriteSequence(cardAnimation));
+    await playCombatSpriteSequence(cardAnimation);
     const cardMultiplier = (1 + (skill.cardBonus || 0)) * getSkillProgressionMultiplier(skill);
     let resultMessage = `La carta ${face} de ${cards[suit]} `;
 
@@ -4251,8 +4347,12 @@ export const Game = (() => {
     const playerName = getCharacterName();
     await typeMessage(`¡${playerName} usó ${skill.n}!`, 250);
     playAnimation(getElementById('kw'), 'lunge');
-    const effectImpactDelay = playCombatEffect(skill);
-    await waitForDelay(Math.max(380, effectImpactDelay || 0));
+    const effectPlayback = playCombatEffect(skill);
+    if (effectPlayback instanceof Promise) {
+      await effectPlayback;
+    } else {
+      await waitForDelay(Math.max(380, effectPlayback || 0));
+    }
 
     if (skill.form) {
       const form = transformVanitas(skill.form);
