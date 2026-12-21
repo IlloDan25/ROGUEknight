@@ -14,9 +14,10 @@ const CHARACTERS = [
   { id: 'shooter', name: 'Durzum', role: 'Tirador', image: './sprites/shooterfront.png', sprite: './sprites/shooterback.png' },
 ];
 const LOBBY_POLL_INTERVAL_MS = 500;
+const LIVE_STATE_DEBOUNCE_MS = 60;
 
-export function shouldUpdatePartyInput(canAct, roomChanged) {
-  return roomChanged || !canAct;
+export function shouldUpdatePartyInput(canAct, turnChanged) {
+  return turnChanged || !canAct;
 }
 
 export function createLanMultiplayer({ Game, onGameStart }) {
@@ -56,6 +57,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
   let credentials = null;
   let room = null;
   let lastRevision = -1;
+  let lastActivePlayerId = null;
   let pollTimer = null;
   let polling = false;
   let started = false;
@@ -66,6 +68,10 @@ export function createLanMultiplayer({ Game, onGameStart }) {
   let profileChangeTimer = null;
   let actionToastTimer = null;
   let lastActionRevision = null;
+  let partyActionRequest = Promise.resolve();
+  let liveStateTimer = null;
+  let pendingLiveState = null;
+  let liveStateRequest = null;
   let pickerSignature = '';
   let availablePlayers = [];
 
@@ -222,6 +228,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       playerId: value.playerId,
       token: value.token,
     };
+    lastActivePlayerId = null;
     lastActionRevision = value.room.actionRevision ?? 0;
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(credentials));
   }
@@ -230,7 +237,11 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     credentials = null;
     room = null;
     lastRevision = -1;
+    lastActivePlayerId = null;
     lastActionRevision = null;
+    partyActionRequest = Promise.resolve();
+    pendingLiveState = null;
+    liveStateRequest = null;
     started = false;
     profileUpdating = false;
     profileUpdateQueued = false;
@@ -239,14 +250,17 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     availablePlayers = [];
     sessionStorage.removeItem(SESSION_KEY);
     if (pollTimer) window.clearTimeout(pollTimer);
+    if (liveStateTimer) window.clearTimeout(liveStateTimer);
     if (profileChangeTimer) window.clearTimeout(profileChangeTimer);
     if (actionToastTimer) window.clearTimeout(actionToastTimer);
     pollTimer = null;
+    liveStateTimer = null;
     profileChangeTimer = null;
     actionToastTimer = null;
     partyActionToast.hidden = true;
     partyActionToast.classList.remove('is-visible');
     Game.setPartyStateListener(null);
+    Game.setPartyLiveStateListener(null);
     Game.setPartyActionListener(null);
     Game.setPartyInputEnabled(true);
     roomPanel.hidden = true;
@@ -402,16 +416,107 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     showPartyAction(nextRoom.action);
   }
 
+  function schedulePartyLiveState(snapshot, activePlayerId) {
+    if (!credentials || room?.status !== 'running'
+      || credentials.playerId !== activePlayerId
+      || room.activePlayerId !== activePlayerId
+      || room.state?.activeIndex !== snapshot.activeIndex
+      || snapshot.finished) return;
+
+    const defeatedEnemy = snapshot.world.enemy?.hp <= 0
+      || snapshot.world.additionalEnemy?.hp <= 0;
+    if (defeatedEnemy && !snapshot.rewardQueue && !snapshot.finished) return;
+
+    pendingLiveState = snapshot;
+    if (liveStateTimer) window.clearTimeout(liveStateTimer);
+    liveStateTimer = window.setTimeout(() => {
+      liveStateTimer = null;
+      void publishPendingPartyState();
+    }, LIVE_STATE_DEBOUNCE_MS);
+  }
+
+  async function publishPendingPartyState() {
+    if (liveStateRequest) {
+      await liveStateRequest;
+      return;
+    }
+
+    const snapshot = pendingLiveState;
+    pendingLiveState = null;
+    if (!snapshot || !credentials || !room || room.status !== 'running') return;
+    const { code, playerId } = credentials;
+    const requestPromise = (async () => {
+      try {
+        const nextRoom = await request(`/api/rooms/${encodeURIComponent(code)}/state`, {
+          method: 'POST',
+          authenticated: true,
+          body: { state: snapshot },
+        });
+        if (credentials?.code !== code || credentials.playerId !== playerId) return;
+        lastRevision = Math.max(lastRevision, nextRoom.revision);
+        const roomIsNewer = !room || nextRoom.revision > room.revision
+          || (nextRoom.revision === room.revision
+            && nextRoom.actionRevision >= room.actionRevision);
+        if (roomIsNewer) {
+          room = nextRoom;
+          renderRoom(nextRoom);
+        }
+      } catch (error) {
+        if (error.status === 409 && credentials?.code === code
+          && credentials.playerId === playerId) {
+          try {
+            const latestRoom = await request(`/api/rooms/${encodeURIComponent(code)}`, {
+              authenticated: true,
+            });
+            if (credentials?.code !== code || credentials.playerId !== playerId) return;
+            if (latestRoom.status === 'running') {
+              if (latestRoom.activePlayerId !== playerId || latestRoom.state?.finished) {
+                updateGameFromRoom(latestRoom);
+                return;
+              }
+            } else {
+              renderRoom(latestRoom);
+              if (latestRoom.status === 'ended') showEndedRoom(latestRoom);
+              return;
+            }
+          } catch (refreshError) {
+            report(refreshError.message, true);
+            return;
+          }
+        }
+        report(`No se pudo sincronizar el combate en directo: ${error.message}`, true);
+      }
+    })();
+    liveStateRequest = requestPromise;
+    try {
+      await requestPromise;
+    } finally {
+      if (liveStateRequest === requestPromise) liveStateRequest = null;
+      if (pendingLiveState && credentials?.code === code
+        && credentials.playerId === playerId && !liveStateTimer) {
+        liveStateTimer = window.setTimeout(() => {
+          liveStateTimer = null;
+          void publishPendingPartyState();
+        }, LIVE_STATE_DEBOUNCE_MS);
+      }
+    }
+  }
+
   function updateGameFromRoom(nextRoom) {
     if (nextRoom.status !== 'running' || !nextRoom.state) return;
-    const changed = nextRoom.revision !== lastRevision;
+    if (room && nextRoom.revision < room.revision) return;
+    const changed = nextRoom.revision > lastRevision;
+    const activePlayerChanged = lastActivePlayerId !== nextRoom.activePlayerId;
     renderRoom(nextRoom);
     if (changed) {
-      Game.loadPartySnapshot(nextRoom.state);
-      lastRevision = nextRoom.revision;
+      if (nextRoom.stateUpdatedBy !== credentials.playerId) {
+        Game.loadPartySnapshot(nextRoom.state);
+      }
+      lastRevision = Math.max(lastRevision, nextRoom.revision);
     }
     const canAct = nextRoom.activePlayerId === credentials.playerId;
-    if (shouldUpdatePartyInput(canAct, changed)) Game.setPartyInputEnabled(canAct);
+    if (shouldUpdatePartyInput(canAct, activePlayerChanged)) Game.setPartyInputEnabled(canAct);
+    lastActivePlayerId = nextRoom.activePlayerId;
     if (canAct) {
       Game.handlePartyRewardTurn().catch(error => report(error.message, true));
       Game.offerPartyProgression().catch(error => report(error.message, true));
@@ -460,18 +565,26 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     refreshRoom();
   }
 
-  async function handlePartyAction(action) {
+  function handlePartyAction(action) {
     if (!credentials || !room) return;
-    try {
-      const nextRoom = await request(`/api/rooms/${encodeURIComponent(credentials.code)}/action`, {
-        method: 'POST',
-        authenticated: true,
-        body: action,
-      });
-      lastActionRevision = nextRoom.actionRevision;
-    } catch (error) {
-      report(`No se pudo enviar la acción al resto del equipo: ${error.message}`, true);
-    }
+    const { code, playerId } = credentials;
+    partyActionRequest = partyActionRequest.then(async () => {
+      if (credentials?.code !== code || credentials.playerId !== playerId) return;
+      try {
+        const nextRoom = await request(`/api/rooms/${encodeURIComponent(code)}/action`, {
+          method: 'POST',
+          authenticated: true,
+          body: action,
+        });
+        if (credentials?.code === code && credentials.playerId === playerId) {
+          lastActionRevision = Math.max(lastActionRevision ?? 0, nextRoom.actionRevision);
+        }
+      } catch (error) {
+        if (credentials?.code === code && credentials.playerId === playerId) {
+          report(`No se pudo enviar la acción al resto del equipo: ${error.message}`, true);
+        }
+      }
+    });
   }
 
   async function handlePartyTurn(snapshot, completedPlayerId) {
@@ -479,14 +592,22 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       || credentials.playerId !== completedPlayerId) {
       return;
     }
+    if (liveStateTimer) window.clearTimeout(liveStateTimer);
+    liveStateTimer = null;
+    pendingLiveState = null;
 
     try {
+      await partyActionRequest;
+      if (liveStateRequest) await liveStateRequest;
+      if (!credentials || !room || room.activePlayerId !== completedPlayerId
+        || credentials.playerId !== completedPlayerId) return;
       const nextRoom = await request(`/api/rooms/${encodeURIComponent(credentials.code)}/sync`, {
         method: 'POST',
         authenticated: true,
         body: { state: snapshot },
       });
       lastRevision = nextRoom.revision;
+      lastActivePlayerId = nextRoom.activePlayerId;
       renderRoom(nextRoom);
       Game.setPartyInputEnabled(nextRoom.activePlayerId === credentials.playerId);
       if (nextRoom.activePlayerId === credentials.playerId) {
@@ -539,6 +660,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       renderRoom(result.room);
       report('Sala creada. Comparte el código de sala con tus amigos.');
       Game.setPartyStateListener(handlePartyTurn);
+      Game.setPartyLiveStateListener(schedulePartyLiveState);
       Game.setPartyActionListener(handlePartyAction);
       renderCharacterPicker();
       startPolling();
@@ -572,6 +694,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       renderRoom(result.room);
       report('Te has unido a la sala.');
       Game.setPartyStateListener(handlePartyTurn);
+      Game.setPartyLiveStateListener(schedulePartyLiveState);
       Game.setPartyActionListener(handlePartyAction);
       startPolling();
     } catch (error) {
@@ -592,8 +715,10 @@ export function createLanMultiplayer({ Game, onGameStart }) {
         body: { state: snapshot },
       });
       lastRevision = startedRoom.revision;
+      lastActivePlayerId = startedRoom.activePlayerId;
       renderRoom(startedRoom);
       Game.setPartyStateListener(handlePartyTurn);
+      Game.setPartyLiveStateListener(schedulePartyLiveState);
       Game.setPartyActionListener(handlePartyAction);
       Game.setPartyInputEnabled(startedRoom.activePlayerId === credentials.playerId);
       showGame();
@@ -669,6 +794,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     gameChatToggle.setAttribute('aria-label', shouldOpen ? 'Cerrar chat del equipo' : 'Abrir chat del equipo');
   });
   Game.setPartyStateListener(handlePartyTurn);
+  Game.setPartyLiveStateListener(schedulePartyLiveState);
   renderCharacterPicker();
 
   try {
@@ -677,6 +803,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       credentials = saved;
       showPanel();
       Game.setPartyStateListener(handlePartyTurn);
+      Game.setPartyLiveStateListener(schedulePartyLiveState);
       Game.setPartyActionListener(handlePartyAction);
       report('Recuperando tu conexión…');
       startPolling();

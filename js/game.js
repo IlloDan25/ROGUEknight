@@ -1135,7 +1135,9 @@ export const Game = (() => {
   let partyRewardPromptOpen = false;
   let partyProgressionPromptOpen = false;
   let partyStateListener = null;
+  let partyLiveStateListener = null;
   let partyActionListener = null;
+  let applyingPartySnapshot = false;
   let combatSpriteRun = 0;
   try {
     best = Number(localStorage.getItem('kr')) || 0;
@@ -1344,8 +1346,23 @@ export const Game = (() => {
     }));
   }
 
+  function createLivePartySnapshot() {
+    const snapshot = createPartySnapshot();
+    const activePlayer = party.players[party.activeIndex];
+    const currentState = getCurrentSaveState();
+    const memberState = { ...currentState };
+    for (const key of PARTY_WORLD_STATE_KEYS) delete memberState[key];
+    snapshot.members[activePlayer.id] = memberState;
+    snapshot.world = Object.fromEntries(PARTY_WORLD_STATE_KEYS.map(key => [key, currentState[key]]));
+    return JSON.parse(JSON.stringify(snapshot));
+  }
+
   function setPartyStateListener(listener) {
     partyStateListener = typeof listener === 'function' ? listener : null;
+  }
+
+  function setPartyLiveStateListener(listener) {
+    partyLiveStateListener = typeof listener === 'function' ? listener : null;
   }
 
   function setPartyActionListener(listener) {
@@ -1402,6 +1419,7 @@ export const Game = (() => {
 
   function setPartyInputEnabled(enabled) {
     partyInputEnabled = Boolean(enabled) && !party?.finished;
+    getElementById('ps').classList.toggle('is-party-turn', Boolean(party) && partyInputEnabled);
     getElementById('bagb').disabled = !partyInputEnabled || !saveAvailable;
     for (const button of getElementById('grid').querySelectorAll('button')) {
       button.disabled = button.dataset.actionDisabled === 'true' || !partyInputEnabled;
@@ -1523,6 +1541,7 @@ export const Game = (() => {
     const previousParty = party;
     party = nextParty;
     try {
+      applyingPartySnapshot = true;
       loadSaveData(createSaveData(mergePartyState(
         nextParty.members[activePlayer.id],
         nextParty.world,
@@ -1538,6 +1557,8 @@ export const Game = (() => {
     } catch (error) {
       party = previousParty;
       throw error;
+    } finally {
+      applyingPartySnapshot = false;
     }
     return createPartySnapshot();
   }
@@ -2599,6 +2620,14 @@ export const Game = (() => {
     renderCombatStatuses();
     renderCompanion();
     renderPartyFormation();
+    if (party && partyInputEnabled && !applyingPartySnapshot && partyLiveStateListener) {
+      const snapshot = createLivePartySnapshot();
+      const defeatedEnemy = snapshot.world.enemy?.hp <= 0
+        || snapshot.world.additionalEnemy?.hp <= 0;
+      if (!snapshot.finished && (!defeatedEnemy || snapshot.rewardQueue)) {
+        void partyLiveStateListener(snapshot, party.players[party.activeIndex].id);
+      }
+    }
   }
   function createJeanneBarrier() {
     if (currentCharacter !== 'jeanne' || level % 10 !== 0) return 0;
@@ -3070,7 +3099,27 @@ export const Game = (() => {
         image.src = memberState.activeTransformation
           ? VANITAS_FORMS[memberState.activeTransformation]?.sprite || baseSprites[player.character]
           : baseSprites[player.character];
-        wrapper.append(image);
+        const memberMaxHealth = getPartyMemberMaxHealth(memberState, player.character);
+        const name = document.createElement('span');
+        name.className = 'party-member-name';
+        name.textContent = player.name;
+        const health = document.createElement('div');
+        health.className = 'party-member-health';
+        const healthBar = document.createElement('div');
+        healthBar.className = 'bar party-member-health-bar';
+        healthBar.setAttribute('role', 'progressbar');
+        healthBar.setAttribute('aria-label', `${player.name} PV`);
+        healthBar.setAttribute('aria-valuemin', '0');
+        healthBar.setAttribute('aria-valuemax', String(memberMaxHealth));
+        healthBar.setAttribute('aria-valuenow', String(Math.max(0, memberState.hp)));
+        const healthFill = document.createElement('i');
+        healthFill.style.width = `${Math.max(0, Math.min(1, memberState.hp / memberMaxHealth)) * 100}%`;
+        healthBar.append(healthFill);
+        const healthValue = document.createElement('span');
+        healthValue.className = 'party-member-health-value';
+        healthValue.textContent = `${Math.max(0, memberState.hp)}/${memberMaxHealth}`;
+        health.append(healthBar, healthValue);
+        wrapper.append(image, name, health);
         return wrapper;
       }));
   }
@@ -5988,6 +6037,7 @@ export const Game = (() => {
       handlePartyRewardTurn,
       offerPartyProgression,
       setPartyStateListener,
+      setPartyLiveStateListener,
       setPartyActionListener,
       playPartyAction,
     };

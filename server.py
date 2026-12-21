@@ -63,6 +63,7 @@ class RoomStore:
             "hostId": room["hostId"],
             "activePlayerId": room["activePlayerId"],
             "revision": room["revision"],
+            "stateUpdatedBy": room.get("stateUpdatedBy"),
             "actionRevision": room["actionRevision"],
             "action": room["action"],
             "players": [
@@ -131,6 +132,7 @@ class RoomStore:
                 "activePlayerId": player["id"],
                 "players": [player],
                 "revision": 0,
+                "stateUpdatedBy": None,
                 "actionRevision": 0,
                 "action": None,
                 "state": None,
@@ -237,6 +239,7 @@ class RoomStore:
             room["hostId"] = players[0]["id"]
 
         room["revision"] += 1
+        room["stateUpdatedBy"] = None
         self.changed.notify_all()
         if len(players) < 2:
             room["status"] = "ended"
@@ -370,6 +373,27 @@ class RoomStore:
             room["state"] = state
             room["status"] = "running"
             room["activePlayerId"] = room["hostId"]
+            room["stateUpdatedBy"] = player["id"]
+            room["revision"] += 1
+            self.changed.notify_all()
+            return self._public_room(room)
+
+    def publish_state(self, code, player_id, token, state):
+        if len(json.dumps(state, separators=(",", ":")).encode("utf-8")) > MAX_REQUEST_BYTES:
+            raise RoomError("El estado de la partida supera el tamaño permitido.", 413)
+        with self.lock:
+            room = self._get_room(code)
+            player = self._authenticate(room, player_id, token)
+            if room["status"] != "running":
+                raise RoomError("La partida todavía no ha comenzado.", 409)
+            if room["state"].get("finished"):
+                raise RoomError("La partida cooperativa ya ha terminado.", 409)
+            if player["id"] != room["activePlayerId"]:
+                raise RoomError("No es el turno de este jugador.", 409)
+            expected_index = room["state"]["activeIndex"]
+            self._validate_party_snapshot(room, state, expected_index)
+            room["state"] = state
+            room["stateUpdatedBy"] = player["id"]
             room["revision"] += 1
             self.changed.notify_all()
             return self._public_room(room)
@@ -391,6 +415,7 @@ class RoomStore:
             self._validate_party_snapshot(room, state, expected_index)
             room["state"] = state
             room["activePlayerId"] = player_ids[expected_index]
+            room["stateUpdatedBy"] = player["id"]
             room["revision"] += 1
             self.changed.notify_all()
             return self._public_room(room)
@@ -542,6 +567,9 @@ class RequestHandler(BaseHTTPRequestHandler):
                     return
                 if action == "sync":
                     self._send_json(200, ROOMS.sync(code, player_id, token, data.get("state")))
+                    return
+                if action == "state":
+                    self._send_json(200, ROOMS.publish_state(code, player_id, token, data.get("state")))
                     return
                 if action == "chat":
                     self._send_json(200, ROOMS.send_chat(code, player_id, token, data.get("message")))

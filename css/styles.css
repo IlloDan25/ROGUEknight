@@ -1439,6 +1439,109 @@ button small {
     padding: 1rem;
     font-size: clamp(.875rem, 1vw, 1rem);
   }
+
+  .scene.has-party .party-members {
+    top: 20%;
+    bottom: auto;
+    left: 2%;
+    width: min(28%, 26rem);
+    height: 30%;
+    gap: .45rem;
+    align-items: stretch;
+  }
+
+  .scene.has-party .party-member-sprite {
+    position: relative;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: stretch;
+    gap: .15rem;
+    padding: .25rem;
+    overflow: hidden;
+    border: 1px solid rgba(231, 207, 151, .52);
+    border-bottom: 2px solid rgba(231, 207, 151, .8);
+    border-radius: .35rem;
+    background: linear-gradient(160deg, rgba(20, 19, 23, .8), rgba(11, 12, 16, .94));
+    box-shadow: 0 .35rem .8rem rgba(0, 0, 0, .45), inset 0 0 1rem rgba(215, 183, 101, .08);
+    filter: none;
+  }
+
+  .scene.has-party .party-member-sprite .spr {
+    position: absolute;
+    inset: 0 0 2.7rem;
+    width: 100%;
+    height: calc(100% - 2.7rem);
+    padding: .1rem .5rem 0;
+    object-position: center bottom;
+    opacity: .88;
+    filter: drop-shadow(0 .3rem .35rem rgba(0, 0, 0, .75));
+  }
+
+  .scene.has-party .party-member-name,
+  .scene.has-party .party-member-health {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+    padding: .12rem .25rem;
+    background: rgba(11, 12, 16, .84);
+  }
+
+  .scene.has-party .party-member-name {
+    overflow: hidden;
+    color: #fff1d2;
+    font-size: .72rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .scene.has-party .party-member-health {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .3rem;
+    color: #e7dfce;
+    font-size: .6rem;
+    line-height: 1.2;
+  }
+
+  .scene.has-party .party-member-health-bar {
+    height: .42rem;
+    min-height: 0;
+    border: 1px solid rgba(231, 223, 206, .68);
+  }
+
+  .scene.has-party #ps {
+    width: min(25%, 18rem);
+    gap: .3rem;
+    padding: .55rem;
+    border: 1px solid rgba(231, 207, 151, .45);
+    border-radius: .4rem;
+    background: linear-gradient(145deg, rgba(16, 17, 21, .94), rgba(30, 28, 27, .9));
+    box-shadow: 0 .35rem 1rem rgba(0, 0, 0, .42), inset 0 0 0 1px rgba(255, 255, 255, .04);
+    transition: border-color .2s ease, box-shadow .2s ease;
+  }
+
+  .scene.has-party #ps #pl::after {
+    content: "· EN ESPERA";
+    display: inline-block;
+    margin-left: .35rem;
+    color: #c9c0ad;
+    font-size: .68em;
+    letter-spacing: .04em;
+  }
+
+  .scene.has-party #ps.is-party-turn {
+    border-color: rgba(255, 220, 122, .9);
+    box-shadow: 0 0 .8rem rgba(240, 190, 83, .2), inset 0 0 0 1px rgba(255, 255, 255, .06);
+  }
+
+  .scene.has-party #ps.is-party-turn #pl::after {
+    content: "· TU TURNO";
+    color: #ffdf85;
+  }
 }
 
 @media(max-width:640px) {

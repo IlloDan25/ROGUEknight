@@ -171,6 +171,42 @@ class RoomStoreTests(unittest.TestCase):
                 self.party_snapshot(guest, 0, 3),
             )
 
+    def test_active_player_can_publish_live_state_without_advancing_turn(self):
+        guest = self.join_guest()
+        started = self.rooms.start(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            self.party_snapshot(guest, 0, 1),
+        )
+
+        updated = self.rooms.publish_state(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            self.party_snapshot(guest, 0, 2),
+        )
+
+        self.assertEqual(updated["revision"], started["revision"] + 1)
+        self.assertEqual(updated["activePlayerId"], self.host["playerId"])
+        self.assertEqual(updated["state"]["activeIndex"], 0)
+        self.assertEqual(updated["state"]["world"]["level"], 2)
+        self.assertEqual(updated["stateUpdatedBy"], self.host["playerId"])
+        with self.assertRaisesRegex(RoomError, "No es el turno"):
+            self.rooms.publish_state(
+                self.code,
+                guest["playerId"],
+                guest["token"],
+                self.party_snapshot(guest, 0, 3),
+            )
+        with self.assertRaisesRegex(RoomError, "orden de jugadores"):
+            self.rooms.publish_state(
+                self.code,
+                self.host["playerId"],
+                self.host["token"],
+                self.party_snapshot(guest, 1, 3),
+            )
+
     def test_running_player_leave_updates_roster_and_hands_off_turn(self):
         guest = self.join_guest()
         third = self.rooms.join(self.code, "Tercero", "vanitas")
@@ -482,6 +518,45 @@ class RoomStoreTests(unittest.TestCase):
         self.assertFalse(sync_worker.is_alive())
         self.assertEqual(results[1]["state"]["world"]["level"], 2)
         self.assertEqual(results[1]["activePlayerId"], guest["playerId"])
+
+    def test_room_event_wait_returns_after_live_state_is_published(self):
+        guest = self.join_guest()
+        started = self.rooms.start(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            self.party_snapshot(guest, 0, 1),
+        )
+        waiting = threading.Event()
+        results = []
+        original_wait_for = self.rooms.changed.wait_for
+
+        def wait_for_update(predicate, timeout=None):
+            waiting.set()
+            return original_wait_for(predicate, timeout)
+
+        self.rooms.changed.wait_for = wait_for_update
+        worker = threading.Thread(target=lambda: results.append(self.rooms.wait_for_update(
+            self.code,
+            guest["playerId"],
+            guest["token"],
+            started["revision"],
+            started["actionRevision"],
+            timeout=1,
+        )))
+        worker.start()
+        self.assertTrue(waiting.wait(1))
+        self.rooms.publish_state(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            self.party_snapshot(guest, 0, 2),
+        )
+        worker.join(1)
+
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["state"]["world"]["level"], 2)
 
     def test_active_varek_player_can_publish_a_validated_card_draw(self):
         self.rooms.update_profile(self.code, self.host["playerId"], self.host["token"], "Host", "varek")
