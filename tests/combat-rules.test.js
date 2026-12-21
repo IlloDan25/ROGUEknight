@@ -75,7 +75,8 @@ import {
   TARRASQUE_BOSS,
 } from '../js/data/stage-bosses.js?test-suite=v2';
 
-const results = document.querySelector('#test-results');
+// En el navegador pinta en la página; en Node escribe en consola.
+const results = globalThis.document?.querySelector('#test-results');
 const tests = [];
 
 function test(name, run) {
@@ -889,6 +890,12 @@ const lines = tests.map(({ name, run }) => {
   }
 });
 
-results.dataset.status = failures ? 'fail' : 'pass';
-results.textContent = `${tests.length - failures}/${tests.length} tests passed\n\n${lines.join('\n')}`;
-document.title = failures ? 'Combat rules tests failed' : 'Combat rules tests passed';
+const report = `${tests.length - failures}/${tests.length} tests passed\n\n${lines.join('\n')}`;
+if (results) {
+  results.dataset.status = failures ? 'fail' : 'pass';
+  results.textContent = report;
+  document.title = failures ? 'Combat rules tests failed' : 'Combat rules tests passed';
+} else {
+  console.log(report);
+  if (failures) process.exitCode = 1;
+}

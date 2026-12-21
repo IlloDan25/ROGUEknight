@@ -75,28 +75,7 @@ body {
   position: relative;
   z-index: 2
 }
-#rb {
-  position: absolute;
-  left: 2%;
-  top: 4%;
-  width: 26%
-}
-#zn {
-  display: block;
-  font-size: .9em;
-  color: var(--hi);
-  margin-top: .4em
-}
-#return-menu {
-  display: block;
-  margin-top: .35rem;
-  padding: .2rem .45rem;
-  font-size: .85rem;
-}
-#return-menu:hover:not(:disabled)::before,
-#return-menu:focus-visible::before {
-  content: none;
-}
+
 #log {
   position: absolute;
   z-index: 8;
@@ -122,59 +101,7 @@ body {
   90% { transform: translateX(calc(-50% - .12rem)) }
   94% { transform: translateX(calc(-50% + .12rem)) }
 }
-#ie {
-  position: absolute;
-  right: 2%;
-  top: 4%;
-  width: 26%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.35rem;
-  z-index: 2
-}
-.enemy-target {
-  display: grid;
-  width: 100%;
-  min-width: 0;
-  gap: .25rem;
-  border: 2px solid #827b6e;
-  padding: .3rem;
-  background: #17181b;
-  color: #f5ead6;
-  font-family: var(--font-display);
-  font-size: .9rem;
-  line-height: 1.15;
-  box-shadow: inset 0 0 0 1px #302c27, 0 2px #090a0d;
-  text-align: left;
-}
-.enemy-target.is-active {
-  border-color: #e0c787;
-  box-shadow: inset 0 0 0 1px #8f7040, 0 2px #090a0d, 0 0 8px rgba(224, 199, 135, .3);
-}
-.enemy-target .nv {
-  align-self: stretch;
-  margin: 0;
-  padding: .12rem .25rem;
-  font-size: .82rem;
-  text-align: center;
-}
-.enemy-target .bar {
-  width: 100%;
-  margin: 0;
-}
-.enemy-target .box {
-  display: block;
-  width: 100%;
-  padding: .2rem .35rem;
-  font-family: var(--font-display);
-  font-size: .88rem;
-  line-height: 1.2;
-  text-align: center;
-}
-#enm {
-  width: 100%
-}
+
 #pfe {
   position: absolute;
   right: 6%;
@@ -339,21 +266,7 @@ body {
   pointer-events: none;
   animation: stage-boss-phase-aura 1.1s ease-in-out infinite alternate;
 }
-.scene.has-stage-boss #rb {
-  top: auto;
-  bottom: 3%;
-  width: auto;
-}
-.scene.has-stage-boss #rn,
-.scene.has-stage-boss #zn {
-  display: none;
-}
-.scene.has-stage-boss #return-menu {
-  margin-top: 0;
-}
-.scene.has-stage-boss #ie {
-  display: none;
-}
+
 .final-boss-hud-heading {
   display: flex;
   align-items: baseline;
@@ -678,16 +591,7 @@ body {
   transform: translateY(40%);
   opacity: 0
 }
-#ps {
-  position: absolute;
-  left: 2%;
-  bottom: 4%;
-  width: 26%;
-  display: flex;
-  flex-direction: column;
-  gap: 0.18rem;
-  z-index: 2
-}
+
 .nv {
   align-self: flex-start;
   background: var(--w);
@@ -695,9 +599,7 @@ body {
   border-radius: 0;
   padding: 0.24rem 0.54rem
 }
-#ie .enemy-target .nv {
-  align-self: stretch
-}
+
 .r {
   display: flex;
   justify-content: space-between;
@@ -738,97 +640,14 @@ body {
 .witch-barrier-bar i {
   background: #58d6c2;
 }
-.ui {
-  flex: 0 0 30%;
-  display: flex;
-  gap: 0.6rem;
-  padding: 0.6rem;
-  background: #111215;
-  border-top: 3px solid #898174;
-  box-shadow: inset 0 3px #27272a;
-  font-size: clamp(.875rem, 1vw, 1rem);
-  position: relative;
-  z-index: 5
-}
-#grid {
-  flex: 1.3;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.42rem;
-  overflow-y: auto;
-  max-height: 100%
-}
-#info {
-  min-height: 0;
-  flex: 1;
-  position: relative;
-  background: #191a1d;
-  border: 3px solid #827b6e;
-  border-radius: 0;
-  padding: 0.45rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  box-shadow: inset 0 0 0 2px #302c27, inset 0 0 0 4px #b3955c, 0 3px 0 #090a0d
-}
-#grid::before,
-#info::before {
-  display: flex;
-  min-height: 1.9rem;
-  align-items: center;
-  justify-content: center;
-  padding: .12rem .45rem;
-  border: 2px solid #c09b56;
-  background: #742d32;
-  box-shadow: inset 0 2px #a84c4a, inset 0 -3px #4b1d22;
-  color: #fff0cf;
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 800;
-  letter-spacing: .07em;
-  line-height: 1.3;
-  text-shadow: 1px 1px #32171a;
-  text-align: center;
-}
-#grid::before {
-  grid-column: 1 / -1;
-  content: "HABILIDADES";
-}
-#info::before {
-  flex: 0 0 auto;
-  content: "DETALLES";
-}
-#dsc {
-  min-height: 0;
-  flex: 1;
-  border: 2px solid #514c43;
-  border-radius: 0;
-  padding: 0.48rem;
-  background: #111215;
-  color: #f0e7d5;
-  font-family: var(--font-reading);
-  line-height: 1.35;
-  font-size: 1.05rem;
-  white-space: pre-line;
-  overflow: hidden
-}
+
 .description-cascade-content {
   display: block;
 }
-#dsc.description-cascade .description-cascade-content {
-  animation: description-cascade var(--cascade-duration) ease-in-out infinite alternate;
-}
+
 @keyframes description-cascade {
   0%, 12% { transform: translateY(0); }
   88%, 100% { transform: translateY(calc(0px - var(--cascade-distance))); }
-}
-@media (prefers-reduced-motion: reduce) {
-  #dsc.description-cascade {
-    overflow-y: auto;
-  }
-  #dsc.description-cascade .description-cascade-content {
-    animation: none;
-  }
 }
 
 .lan-panel {
@@ -1073,72 +892,7 @@ button:disabled {
   opacity: .48;
   cursor: default
 }
-#grid button {
-  min-height: 3.35rem;
-  padding: .45rem .65rem .45rem 3.35rem;
-  border: 2px solid #837967;
-  border-left: 4px solid var(--skill-rarity-color, #a88750);
-  background: #26272a;
-  font-family: var(--font-display);
-  font-size: .98rem;
-  font-weight: 700;
-  line-height: 1.2;
-  text-transform: uppercase;
-  overflow: hidden;
-  box-shadow: inset 0 2px #3a3b3e, inset 0 -3px #161719, 0 2px #090a0c;
-}
-#grid button:hover:not(:disabled) {
-  background: #37373a;
-  transform: translateY(1px);
-}
-#grid button:hover:not(:disabled)::before {
-  content: none;
-}
-#grid button .ic {
-  position: absolute;
-  top: 50%;
-  left: .72rem;
-  display: grid;
-  width: 2.5rem;
-  height: 2.5rem;
-  place-items: center;
-  padding: .12rem;
-  border: 2px solid #a68c58;
-  border-radius: 0;
-  background: #151619;
-  box-shadow: inset 0 0 0 1px #4b463d;
-  transform: translateY(-50%);
-}
-#grid button .ic img,
-#grid button .ic svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  object-fit: contain;
-}
-#grid button small {
-  display: block;
-  margin-top: .2rem;
-  color: #d5c7ac;
-  font-family: var(--font-ui);
-  font-size: .8rem;
-  font-weight: 600;
-  letter-spacing: .02em;
-  text-transform: none;
-}
-#bagb {
-  border-radius: 0;
-  padding-inline: .8rem;
-  text-align: center;
-}
-#bagb:hover:not(:disabled)::before {
-  content: none;
-}
-#return-menu {
-  border-radius: 0;
-  padding-inline: .8rem;
-}
+
 button.is-sabotaged {
   border-color: #ff355e;
   color: #ffd3da;
@@ -1167,9 +921,7 @@ button small {
   color: var(--hi);
   margin-top: .4em
 }
-#bagb {
-  padding: 0.3rem 0.6rem 0.3rem 1.44rem
-}
+
 .back {
   grid-column: 1/-1;
   text-align: center;
@@ -1434,12 +1186,6 @@ button small {
     font-size: clamp(.875rem, 1vw, 1rem);
   }
 
-  .ui {
-    gap: 1rem;
-    padding: 1rem;
-    font-size: clamp(.875rem, 1vw, 1rem);
-  }
-
   .scene.has-party .party-members {
     top: 20%;
     bottom: auto;
@@ -1513,60 +1259,13 @@ button small {
     border: 1px solid rgba(231, 223, 206, .68);
   }
 
-  .scene.has-party #ps {
-    width: min(25%, 18rem);
-    gap: .3rem;
-    padding: .55rem;
-    border: 1px solid rgba(231, 207, 151, .45);
-    border-radius: .4rem;
-    background: linear-gradient(145deg, rgba(16, 17, 21, .94), rgba(30, 28, 27, .9));
-    box-shadow: 0 .35rem 1rem rgba(0, 0, 0, .42), inset 0 0 0 1px rgba(255, 255, 255, .04);
-    transition: border-color .2s ease, box-shadow .2s ease;
-  }
-
-  .scene.has-party #ps #pl::after {
-    content: "· EN ESPERA";
-    display: inline-block;
-    margin-left: .35rem;
-    color: #c9c0ad;
-    font-size: .68em;
-    letter-spacing: .04em;
-  }
-
-  .scene.has-party #ps.is-party-turn {
-    border-color: rgba(255, 220, 122, .9);
-    box-shadow: 0 0 .8rem rgba(240, 190, 83, .2), inset 0 0 0 1px rgba(255, 255, 255, .06);
-  }
-
-  .scene.has-party #ps.is-party-turn #pl::after {
-    content: "· TU TURNO";
-    color: #ffdf85;
-  }
 }
 
 @media(max-width:640px) {
   #c {
     height: min(100%,680px)
   }
-  .ui {
-    flex: 0 0 48%;
-    flex-direction: column
-  }
-  #grid {
-    flex: 1.4
-  }
-  #info {
-    flex: 1
-  }
-  #rb {
-    width: 38%
-  }
-  #ie {
-    width: 44%
-  }
-  #ps {
-    width: 40%
-  }
+
   #log {
     top: 22%;
     max-width: 70%
@@ -1623,20 +1322,7 @@ button small {
     width: 32%
   }
 }
-@media (max-width: 640px) and (max-height: 500px) {
-  .ui {
-    flex-basis: 54%;
-    gap: .35rem;
-    padding: .45rem;
-  }
-  #grid button {
-    min-height: 2.7rem;
-    font-size: .88rem;
-  }
-  #grid button small {
-    font-size: .72rem;
-  }
-}
+
 @media(prefers-reduced-motion:reduce) {
   * {
     animation: none!important;
@@ -2197,9 +1883,6 @@ button small {
   flex: 1;
   min-width: 0;
 }
-#ie .bar-status-row > .bar {
-  width: auto;
-}
 
 .effect-indicators {
   z-index: 4;
@@ -2285,22 +1968,6 @@ button small {
 
 #corruption-value {
   color: #efb8e4;
-}
-
-#grid.grimoire-menu {
-  display: block;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-color: #a8c0e0 #1a2230;
-  scrollbar-width: thin;
-}
-
-#grid.grimoire-menu button {
-  display: block;
-  width: 100%;
-  margin-bottom: .4rem;
 }
 
 .inventory-overlay {
@@ -3052,17 +2719,10 @@ button small {
   }
 }
 
-.scene.has-final-boss #ie {
-  display: none;
-}
 .scene.has-stage-boss #enemy-target-primary .enemy-bar-row > .bar {
   display: none;
 }
-.scene.has-final-boss #rb {
-  top: auto;
-  bottom: 42%;
-  width: min(24%, 14rem);
-}
+
 #c.has-final-boss #log {
   top: 20%;
   left: 27%;
@@ -3164,10 +2824,7 @@ button small {
     height: .25rem;
     min-height: 4px;
   }
-  .scene.has-final-boss #rb {
-    bottom: 42%;
-    width: 24%;
-  }
+
   #c.has-final-boss #log {
     top: 22%;
     left: 27%;
