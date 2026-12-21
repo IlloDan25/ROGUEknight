@@ -238,17 +238,24 @@ class RoomStore:
         if active_player and time.time() - active_player["lastSeen"] > PLAYER_TIMEOUT_SECONDS:
             self._remove_running_player(room, active_player)
 
-    def publish_action(self, code, player_id, token, kind, name):
-        if not isinstance(kind, str) or kind not in {"skill", "item"}:
+    def publish_action(self, code, player_id, token, kind, name, suit=None, value=None):
+        if not isinstance(kind, str) or kind not in {"skill", "item", "card"}:
             raise RoomError("El tipo de acción no es válido.")
         if not isinstance(name, str):
             raise RoomError("El nombre de la acción no es válido.")
         clean_name = " ".join(name.split()).strip()
         if not clean_name or len(clean_name) > 80:
             raise RoomError("El nombre de la acción debe tener entre 1 y 80 caracteres.")
+        if kind == "card":
+            if type(suit) is not int or not 1 <= suit <= 4 or type(value) is not int or not 1 <= value <= 13:
+                raise RoomError("La carta jugada no es válida.")
+        elif suit is not None or value is not None:
+            raise RoomError("Los datos de carta solo se admiten para acciones de carta.")
         with self.lock:
             room = self._get_room(code)
             player = self._authenticate(room, player_id, token)
+            if kind == "card" and player["character"] != "varek":
+                raise RoomError("Solo Varek puede enviar una carta.")
             if room["status"] != "running":
                 raise RoomError("La partida todavía no ha comenzado.", 409)
             if room["state"].get("finished"):
@@ -265,6 +272,9 @@ class RoomStore:
                 "name": clean_name,
                 "timestamp": int(time.time() * 1000),
             }
+            if kind == "card":
+                room["action"]["suit"] = suit
+                room["action"]["value"] = value
             return self._public_room(room)
 
     def update_profile(self, code, player_id, token, name, character):
@@ -449,6 +459,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                         token,
                         data.get("kind"),
                         data.get("name"),
+                        data.get("suit"),
+                        data.get("value"),
                     ))
                     return
                 if action == "profile":

@@ -66,6 +66,7 @@ import {
 import { restoreSaveStatuses } from './data/save-rules.js';
 import { getSkillTreeLayout } from './data/skill-tree-layout.js';
 import { getVanitasSpriteAnimation, playVanitasEffect } from './vanitas-fx.js';
+import { getVarekCardAnimation } from './varek-fx.js';
 import { getDialogueSettings, translateDialogue } from './dialogue-settings.js';
 import {
   MONSTER_CLASSES,
@@ -424,43 +425,45 @@ export const Game = (() => {
     };
   }
 
+  function playCombatSpriteSequence(animation) {
+    const run = ++combatSpriteRun;
+    const playPhase = phaseIndex => {
+      if (run !== combatSpriteRun) return;
+      const phase = animation.phases[phaseIndex];
+      const effectElement = getElementById(phase.element);
+      const frameRun = Number(effectElement.dataset.frameRun || 0) + 1;
+      effectElement.dataset.frameRun = String(frameRun);
+      effectElement.classList.remove('fxon', 'fxspr');
+      const frameImage = document.createElement('img');
+      frameImage.className = 'combat-effect-sprite combat-effect-pixel';
+      frameImage.alt = '';
+      effectElement.replaceChildren(frameImage);
+      effectElement.style.setProperty('--fx-glow', phase.glow);
+      effectElement.style.setProperty('--fx-scale', 1);
+      effectElement.style.setProperty('--fx-total', `${phase.frameCount * phase.frameMs}ms`);
+
+      let frameIndex = 0;
+      const showNextFrame = () => {
+        if (run !== combatSpriteRun || effectElement.dataset.frameRun !== String(frameRun)) return;
+        frameImage.src = `${COMBAT_EFFECT_BASE_URL}${phase.prefix}_${frameIndex}.png`;
+        frameIndex++;
+        if (frameIndex < phase.frameCount) setTimeout(showNextFrame, phase.frameMs);
+      };
+      showNextFrame();
+      playAnimation(effectElement, 'fxspr');
+      if (phaseIndex + 1 < animation.phases.length) {
+        setTimeout(() => playPhase(phaseIndex + 1), phase.frameCount * phase.frameMs);
+      }
+    };
+    playPhase(0);
+    return animation.impactDelay;
+  }
+
   function playCombatEffect(skill) {
+    if (currentCharacter === 'varek' && skill.baraja) return 0;
     if (currentCharacter === 'vanitas') {
       const spriteAnimation = getVanitasSpriteAnimation(skill);
-      if (spriteAnimation) {
-        const run = ++vanitasSpriteRun;
-        const playPhase = phaseIndex => {
-          if (run !== vanitasSpriteRun) return;
-          const phase = spriteAnimation.phases[phaseIndex];
-          const effectElement = getElementById(phase.element);
-          const frameRun = Number(effectElement.dataset.frameRun || 0) + 1;
-          effectElement.dataset.frameRun = String(frameRun);
-          effectElement.classList.remove('fxon', 'fxspr');
-          const frameImage = document.createElement('img');
-          frameImage.className = 'combat-effect-sprite combat-effect-pixel';
-          frameImage.alt = '';
-          effectElement.replaceChildren(frameImage);
-          effectElement.style.setProperty('--fx-glow', phase.glow);
-          effectElement.style.setProperty('--fx-scale', 1);
-          effectElement.style.setProperty('--fx-total', `${phase.frameCount * phase.frameMs}ms`);
-
-          let frameIndex = 0;
-          const showNextFrame = () => {
-            if (run !== vanitasSpriteRun || effectElement.dataset.frameRun !== String(frameRun)) return;
-            frameImage.src = `${COMBAT_EFFECT_BASE_URL}${phase.prefix}_${frameIndex}.png`;
-            frameIndex++;
-            if (frameIndex < phase.frameCount) setTimeout(showNextFrame, phase.frameMs);
-          };
-          showNextFrame();
-          playAnimation(effectElement, 'fxspr');
-          if (phaseIndex + 1 < spriteAnimation.phases.length) {
-            setTimeout(() => playPhase(phaseIndex + 1), phase.frameCount * phase.frameMs);
-          }
-        };
-        playPhase(0);
-        return spriteAnimation.impactDelay;
-      }
-
+      if (spriteAnimation) return playCombatSpriteSequence(spriteAnimation);
       const impactDelay = playVanitasEffect(skill, {
         caster: getElementById('fk'),
         target: getElementById('fx'),
@@ -1041,7 +1044,7 @@ export const Game = (() => {
   let partyProgressionPromptOpen = false;
   let partyStateListener = null;
   let partyActionListener = null;
-  let vanitasSpriteRun = 0;
+  let combatSpriteRun = 0;
   try {
     best = Number(localStorage.getItem('kr')) || 0;
   } catch {}
@@ -1250,7 +1253,16 @@ export const Game = (() => {
   }
 
   function playPartyAction(action) {
-    if (!party || action?.kind !== 'skill') return;
+    if (!party) return;
+    if (action?.kind === 'card') {
+      if (action.character !== 'varek') return;
+      const animation = getVarekCardAnimation(action.suit, action.value);
+      if (!animation) return;
+      playAnimation(getElementById('kw'), 'lunge');
+      playCombatSpriteSequence(animation);
+      return;
+    }
+    if (action?.kind !== 'skill') return;
     const skill = activeSkills.find(candidate => candidate.n === action.name);
     playAnimation(getElementById('kw'), 'lunge');
     if (skill) playCombatEffect(skill);
@@ -4113,6 +4125,15 @@ export const Game = (() => {
     const value = 1 + Math.floor(Math.random() * 13);
     const cards = ['', 'Picas', 'Corazones', 'Diamantes', 'Tréboles'];
     const face = value === 1 ? 'As' : value === 11 ? 'J' : value === 12 ? 'Q' : value === 13 ? 'K' : String(value);
+    const cardAnimation = getVarekCardAnimation(suit, value);
+    if (!cardAnimation) throw new Error('La carta de Varek no es válida.');
+    await partyActionListener?.({
+      kind: 'card',
+      name: cardAnimation.cardName,
+      suit,
+      value,
+    });
+    await waitForDelay(playCombatSpriteSequence(cardAnimation));
     const cardMultiplier = (1 + (skill.cardBonus || 0)) * getSkillProgressionMultiplier(skill);
     let resultMessage = `La carta ${face} de ${cards[suit]} `;
 
@@ -4220,7 +4241,7 @@ export const Game = (() => {
     const manaCost = skill.allManaCost ? mp : skill.book && frenzyTurns > 0 ? 0 : skill.c;
     mp -= manaCost;
     renderInterface();
-    await partyActionListener?.({ kind: 'skill', name: skill.n });
+    if (!skill.baraja) await partyActionListener?.({ kind: 'skill', name: skill.n });
     const playerName = getCharacterName();
     await typeMessage(`¡${playerName} usó ${skill.n}!`, 250);
     playAnimation(getElementById('kw'), 'lunge');

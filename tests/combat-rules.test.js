@@ -37,6 +37,7 @@ import {
   getVanitasEffectKind,
   getVanitasSpriteAnimation,
 } from '../js/vanitas-fx.js?test-suite=v1';
+import { getVarekCardAnimation } from '../js/varek-fx.js?test-suite=v1';
 import { restoreSaveStatuses } from '../js/data/save-rules.js?test-suite=v1';
 import {
   JEANNE_SKILLS,
@@ -228,6 +229,26 @@ test('Vanitas starter lines use their tiered sprite frames and staged cast effec
   equal(rewrite.phases[0].frameCount, 12);
   equal(getVanitasSpriteAnimation({ line: 4, tier: 0 }), null);
   equal(getVanitasSpriteAnimation({ line: 0 }), null);
+});
+
+test('Varek card draws select the matching suit, value, and effect sequence', () => {
+  const spade = getVarekCardAnimation(1, 1);
+  equal(spade.cardName, 'As de Picas');
+  equal(spade.phases.map(phase => phase.prefix).join(','), 'baraja_picas_A,baraja_picas_A_hit,baraja_picas_drain');
+  equal(spade.phases.map(phase => phase.element).join(','), 'fk,fx,fk');
+  equal(spade.impactDelay, 1352);
+
+  const heart = getVarekCardAnimation(2, 12);
+  equal(heart.cardName, 'Q de Corazones');
+  equal(heart.phases[0].prefix, 'baraja_corazones_Q');
+  equal(heart.phases[0].frameCount, 16);
+
+  equal(getVarekCardAnimation(3, 10).phases[0].prefix, 'baraja_diamantes_10');
+  const club = getVarekCardAnimation(4, 13);
+  equal(club.phases[0].prefix, 'baraja_treboles_K');
+  equal(club.cardName, 'K de Tréboles');
+  equal(getVarekCardAnimation(0, 1), null);
+  equal(getVarekCardAnimation(1, 14), null);
 });
 
 test('health bars remain visible while a high-health enemy has any HP left', () => {

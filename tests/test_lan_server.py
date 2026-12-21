@@ -375,6 +375,17 @@ class RoomStoreTests(unittest.TestCase):
         self.assertEqual(room["action"]["name"], "Tiro certero")
         self.assertEqual(room["action"]["character"], "solaris")
 
+        with self.assertRaisesRegex(RoomError, "Solo Varek"):
+            self.rooms.publish_action(
+                self.code,
+                self.host["playerId"],
+                self.host["token"],
+                "card",
+                "As de Picas",
+                1,
+                1,
+            )
+
         with self.assertRaisesRegex(RoomError, "No es el turno"):
             self.rooms.publish_action(
                 self.code,
@@ -390,6 +401,40 @@ class RoomStoreTests(unittest.TestCase):
                 self.host["token"],
                 [],
                 "Acción inválida",
+            )
+
+    def test_active_varek_player_can_publish_a_validated_card_draw(self):
+        self.rooms.update_profile(self.code, self.host["playerId"], self.host["token"], "Host", "varek")
+        guest = self.join_guest()
+        players = [
+            {"id": self.host["playerId"], "name": "Host", "character": "varek"},
+            {"id": guest["playerId"], "name": "Invitado", "character": "jeanne"},
+        ]
+        state = self.party_snapshot(guest, 0, 1, players=players)
+        self.rooms.start(self.code, self.host["playerId"], self.host["token"], state)
+
+        room = self.rooms.publish_action(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            "card",
+            "As de Picas",
+            1,
+            1,
+        )
+        self.assertEqual(room["action"]["kind"], "card")
+        self.assertEqual(room["action"]["suit"], 1)
+        self.assertEqual(room["action"]["value"], 1)
+
+        with self.assertRaisesRegex(RoomError, "carta jugada"):
+            self.rooms.publish_action(
+                self.code,
+                self.host["playerId"],
+                self.host["token"],
+                "card",
+                "Carta inválida",
+                True,
+                14,
             )
 
     def test_invalid_credentials_cannot_read_or_change_room(self):
