@@ -1283,16 +1283,19 @@ export const VAREK_STARTER_SKILLS = [
   {
     id: 'varek-starter-cut', starter: true, t: 'fis', n: 'Corte Sangriento', dt: 'Corte',
     p: 11, a: 95, c: 1, cbonus: 10, bleed: 4, bleedChance: .5, sprite: 'enchantment/spectral_weapon',
+    fx: { prefix: 'vkcut', frameCount: 12, element: 'fx' },
     d: 'Un tajo con +10% de crítico y probabilidad de causar sangrado.',
   },
   {
     id: 'varek-starter-dart', starter: true, t: 'mag', n: 'Dardo de Sangre', dt: 'Arcano',
     p: 13, a: 94, c: 5, bleed: 5, bleedChance: .65, sprite: 'necromancy/agony',
+    fx: { prefix: 'vkdart', frameCount: 12, element: 'fx' },
     d: 'Un proyectil arcano que puede abrir una herida sangrante.',
   },
   {
     id: 'varek-starter-rift', starter: true, t: 'sup', n: 'Grieta Oscura', dt: 'Vacío',
     p: 0, a: 100, c: 6, sleep: 3, sleepChance: .4, sprite: 'translocation/dispersal',
+    fx: { prefix: 'vkrift', frameCount: 12, element: 'fx' },
     d: 'Tiene un 40% de probabilidad de dormir al enemigo durante 3 turnos.',
   },
 ].map((skill, line) => ({ ...skill, line, tier: 0 }));
@@ -1440,6 +1443,12 @@ export const VAREK_SHARED_SKILLS = VAREK_SHARED_SKILL_NAMES.map(([name, effectNa
   const effect = VAREK_SKILL_EFFECTS[effectName];
   const skill = {
     id: `varek-${String(index + 1).padStart(2, '0')}`,
+    fx: {
+      prefix: `vk${String(index + 1).padStart(2, '0')}`,
+      frameCount: ['critical', 'stun'].includes(effectName) ? 10
+        : ['heal', 'barrier', 'luck'].includes(effectName) ? 14 : 12,
+      element: ['heal', 'barrier', 'luck'].includes(effectName) ? 'fk' : 'fx',
+    },
     minLevel: VAREK_SKILL_BANDS[band],
     t: effect.t,
     n: name,
@@ -1463,24 +1472,28 @@ export const VAREK_ROUTE_SKILLS = [
     id: 'varek-ludopata-judgment', route: 'ludopata', minLevel: 11,
     t: 'mag', n: 'Juicio de la Milicia', dt: 'Sagrado', p: 28, a: 94, c: 10,
     st: 1, stChance: .55, sprite: 'conjuration/searing_ray',
+    fx: { prefix: 'vkjudg', frameCount: 12, element: 'fx' },
     d: 'Daño sagrado con probabilidad de aturdir.',
   },
   {
     id: 'varek-ludopata-breath', route: 'ludopata', minLevel: 25,
     t: 'sup', n: 'Aliento del Viajero', dt: 'Sangre', p: 0, a: 100, c: 0,
     allManaCost: true, fullHeal: true, sprite: 'necromancy/vampiric_draining',
+    fx: { prefix: 'vkbreath', frameCount: 14, element: 'fk' },
     d: 'Recupera toda la vida a cambio de todo el MP actual.',
   },
   {
     id: 'varek-baskerville-spear', route: 'baskerville', minLevel: 11,
     t: 'fis', n: 'Malicious Spear Qliphoth', dt: 'Vacío', p: 20, a: 88, c: 12,
     directMultiplier: 2, bleed: 12, bleedChance: .6, sprite: 'translocation/dispersal',
+    fx: { prefix: 'vkspear', frameCount: 14, element: 'fx' },
     d: 'Invoca una lanza abisal que inflige 200% del ataque físico y puede causar sangrado.',
   },
   {
     id: 'varek-baskerville-breath', route: 'baskerville', minLevel: 25,
     t: 'sup', n: 'Breath of Doom', dt: 'Vacío', p: 0, a: 100, c: 20,
     healPercent: .3, cleanse: true, sprite: 'translocation/dispersal',
+    fx: { prefix: 'vkdoom', frameCount: 14, element: 'fk' },
     d: 'Regenera 30% de los PV máximos y elimina todos los estados alterados. Cuesta mucho MP.',
   },
 ];

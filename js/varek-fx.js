@@ -2,6 +2,27 @@ const CARD_VALUES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q'
 const CARD_SUITS = ['', 'picas', 'corazones', 'diamantes', 'treboles'];
 const CARD_SUIT_LABELS = ['', 'Picas', 'Corazones', 'Diamantes', 'Tréboles'];
 
+export function getVarekSkillAnimation(skill) {
+  const { prefix, frameCount, element } = skill?.fx || {};
+  if (!/^vk[a-z0-9]+$/.test(prefix || '')
+    || !Number.isInteger(frameCount) || frameCount < 1 || frameCount > 14
+    || !['fk', 'fx'].includes(element)) {
+    return null;
+  }
+
+  const phase = {
+    element,
+    prefix,
+    frameCount,
+    frameMs: 52,
+    glow: element === 'fk' ? '#5fe08a' : '#e02a3c',
+  };
+  return {
+    phases: [phase],
+    impactDelay: phase.frameCount * phase.frameMs,
+  };
+}
+
 export function getVarekCardAnimation(suit, value) {
   if (!Number.isInteger(suit) || suit < 1 || suit > 4
     || !Number.isInteger(value) || value < 1 || value > 13) {

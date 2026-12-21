@@ -66,7 +66,7 @@ import {
 import { restoreSaveStatuses } from './data/save-rules.js';
 import { getSkillTreeLayout } from './data/skill-tree-layout.js';
 import { getVanitasSpriteAnimation, playVanitasEffect } from './vanitas-fx.js';
-import { getVarekCardAnimation } from './varek-fx.js';
+import { getVarekCardAnimation, getVarekSkillAnimation } from './varek-fx.js';
 import { getDialogueSettings, translateDialogue } from './dialogue-settings.js';
 import {
   MONSTER_CLASSES,
@@ -459,9 +459,13 @@ export const Game = (() => {
     return animation.impactDelay;
   }
 
-  function playCombatEffect(skill) {
-    if (currentCharacter === 'varek' && skill.baraja) return 0;
-    if (currentCharacter === 'vanitas') {
+  function playCombatEffect(skill, character = currentCharacter) {
+    if (character === 'varek' && skill.baraja) return 0;
+    if (character === 'varek') {
+      const spriteAnimation = getVarekSkillAnimation(skill);
+      if (spriteAnimation) return playCombatSpriteSequence(spriteAnimation);
+    }
+    if (character === 'vanitas') {
       const spriteAnimation = getVanitasSpriteAnimation(skill);
       if (spriteAnimation) return playCombatSpriteSequence(spriteAnimation);
       const impactDelay = playVanitasEffect(skill, {
@@ -1263,9 +1267,11 @@ export const Game = (() => {
       return;
     }
     if (action?.kind !== 'skill') return;
-    const skill = activeSkills.find(candidate => candidate.n === action.name);
+    const skill = action.character === 'varek'
+      ? [...VAREK_SKILLS, ...VAREK_SKILL_LINES.flat()].find(candidate => candidate.n === action.name)
+      : activeSkills.find(candidate => candidate.n === action.name);
     playAnimation(getElementById('kw'), 'lunge');
-    if (skill) playCombatEffect(skill);
+    if (skill) playCombatEffect(skill, action.character);
   }
 
   function setPartyInputEnabled(enabled) {

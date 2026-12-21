@@ -37,7 +37,7 @@ import {
   getVanitasEffectKind,
   getVanitasSpriteAnimation,
 } from '../js/vanitas-fx.js?test-suite=v1';
-import { getVarekCardAnimation } from '../js/varek-fx.js?test-suite=v1';
+import { getVarekCardAnimation, getVarekSkillAnimation } from '../js/varek-fx.js?test-suite=v1';
 import { restoreSaveStatuses } from '../js/data/save-rules.js?test-suite=v1';
 import {
   JEANNE_SKILLS,
@@ -249,6 +249,26 @@ test('Varek card draws select the matching suit, value, and effect sequence', ()
   equal(club.cardName, 'K de Tréboles');
   equal(getVarekCardAnimation(0, 1), null);
   equal(getVarekCardAnimation(1, 14), null);
+});
+
+test('Varek skills select their individual sprite frames and target layer', () => {
+  const skillsWithSprites = VAREK_SKILLS.filter(skill => skill.fx);
+  equal(skillsWithSprites.length, 62);
+  equal(skillsWithSprites.every(skill => getVarekSkillAnimation(skill)), true);
+  equal(VAREK_SKILL_LINES.flat().filter(skill => skill.fx)
+    .every(skill => getVarekSkillAnimation(skill)), true);
+  equal(VAREK_STARTER_SKILLS.filter(skill => skill.fx).length, 3);
+
+  const bleed = getVarekSkillAnimation(VAREK_SKILLS[0]);
+  equal(bleed.phases[0].prefix, 'vk01');
+  equal(bleed.phases[0].frameCount, 12);
+  equal(bleed.phases[0].element, 'fx');
+
+  const heal = getVarekSkillAnimation(VAREK_SKILLS.find(skill => skill.id === 'varek-06'));
+  equal(heal.phases[0].prefix, 'vk06');
+  equal(heal.phases[0].frameCount, 14);
+  equal(heal.phases[0].element, 'fk');
+  equal(getVarekSkillAnimation({ fx: { prefix: '../bad', frameCount: 12, element: 'fx' } }), null);
 });
 
 test('health bars remain visible while a high-health enemy has any HP left', () => {
