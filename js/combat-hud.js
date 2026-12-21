@@ -321,5 +321,25 @@ export function createCombatHud(getElementById, getContext) {
     order.replaceChildren(...nodes);
   }
 
-  return { renderActionMenu, renderPartyFormation, renderPartyTurnOrder };
+  // Número flotante sobre el enemigo golpeado.
+  function showDamageNumber(amount) {
+    const box = getElementById('eimg').getBoundingClientRect();
+    const number = document.createElement('span');
+    number.className = 'damage-number';
+    number.textContent = `-${amount}`;
+    number.style.left = `${box.left + box.width / 2}px`;
+    number.style.top = `${box.top + box.height * .25}px`;
+    getElementById('c').append(number);
+    const rise = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 48;
+    number.animate(
+      [
+        { transform: 'translate(-50%, 0)', opacity: 1 },
+        { transform: `translate(-50%, -${rise * .7}px)`, opacity: 1, offset: .7 },
+        { transform: `translate(-50%, -${rise}px)`, opacity: 0 },
+      ],
+      900,
+    ).onfinish = () => number.remove();
+  }
+
+  return { renderActionMenu, renderPartyFormation, renderPartyTurnOrder, showDamageNumber };
 }

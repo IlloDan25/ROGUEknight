@@ -102,7 +102,7 @@ export const Game = (() => {
     return document.getElementById(elementId);
   }
 
-  const { renderActionMenu, renderPartyFormation, renderPartyTurnOrder } = createCombatHud(getElementById, () => ({
+  const { renderActionMenu, renderPartyFormation, renderPartyTurnOrder, showDamageNumber } = createCombatHud(getElementById, () => ({
     get party() { return party; },
     get enemy() { return enemy; },
     get additionalEnemy() { return additionalEnemy; },
@@ -2209,6 +2209,7 @@ export const Game = (() => {
     if (damage > 0) enemy.damageEvents = (enemy.damageEvents || 0) + 1;
     enemy.overkillDamage = (enemy.overkillDamage || 0) + overkill;
     RunTracker.recordDamage({ amount: damage, types, skill });
+    if (damage > 0) showDamageNumber(damage);
     return { damage, overkill };
   }
 
