@@ -1063,7 +1063,7 @@ button:disabled {
 #c #ps .gauge-track i { display: block; height: 100%; background: #9b6bd6; }
 #c #ps .corruption-meter.is-frenzied .gauge-track i { background: #e0414f; }
 
-#c #bagb { box-sizing: border-box; width: 130px; height: 66px; color: #f4ead2; font: 700 14px 'Roboto Condensed', sans-serif; cursor: pointer; }
+#c #bagb { box-sizing: border-box; display: grid; width: 130px; height: 66px; place-items: center; padding: 0; text-align: center; color: #f4ead2; font: 700 14px 'Roboto Condensed', sans-serif; line-height: 1; cursor: pointer; }
 #c #bagb:hover:not(:disabled), #c #bagb:focus-visible { border-color: #e6c677; }
 #c #bagb:disabled { opacity: .5; cursor: default; }
 #c .coop-action-dock .lan-game-chat:not([hidden]) { position: absolute; right: 0; bottom: 150px; }
