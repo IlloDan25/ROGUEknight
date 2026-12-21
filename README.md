@@ -88,6 +88,45 @@ python3 -m http.server 8000
 - Desde la pantalla principal puedes importar ese archivo con **Importar partida**.
 - El modo cooperativo necesita que todos los jugadores permanezcan conectados al anfitrión mientras dura la partida.
 
+## Aplicación para Windows, Linux y Android
+
+La aplicación de escritorio y Android usa Tauri 2 y empaqueta el mismo HTML,
+CSS, JavaScript y sprites del juego. La versión web de GitHub Pages sigue
+disponible por separado.
+
+Para desarrollar la aplicación de escritorio, instala Node.js, Rust y los
+requisitos nativos de Tauri para tu sistema. En Linux también se necesitan los
+paquetes de desarrollo de GTK y WebKitGTK:
+
+```bash
+npm ci
+npm run tauri:dev
+```
+
+Para generar instaladores de escritorio:
+
+```bash
+npm run tauri:build
+```
+
+Para Android, instala Android Studio, Android SDK, platform-tools, NDK y
+build-tools; configura `ANDROID_HOME` y `NDK_HOME`. Inicializa el proyecto una
+vez y compila el APK:
+
+```bash
+npm run tauri:android:init
+npm run tauri:android:build
+```
+
+El APK se genera en `src-tauri/gen/android/app/build/outputs/apk/`. También
+puedes iniciar el workflow **Build desktop and Android apps** desde la pestaña
+Actions de GitHub para generar artefactos de Windows, Linux y Android; las
+etiquetas de versión que empiezan por `v` también lo ejecutan.
+
+El empaquetado no inicia un servidor de juego local: el cooperativo LAN con
+dirección y puerto aún no está implementado. El modo cooperativo disponible
+actualmente usa salas online por código.
+
 ## Desarrollo
 
 Las reglas principales están separadas del motor visual para facilitar pruebas y ajustes:
