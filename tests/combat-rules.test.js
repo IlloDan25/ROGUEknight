@@ -32,6 +32,7 @@ import {
   tickStatusDurations,
 } from '../js/data/combat-rules.js?test-suite=v9';
 import { createRunTracker } from '../js/run-tracker.js?test-suite=v1';
+import { shouldUpdatePartyInput } from '../js/lan-multiplayer.js?test-suite=v1';
 import { getSkillTreeLayout } from '../js/data/skill-tree-layout.js?test-suite=v1';
 import {
   getVanitasEffectKind,
@@ -129,6 +130,12 @@ test('cooperative rewards rotate through every player and let the killer choose 
   const players = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
   equal(getPartyRewardOrder(players, 0).join(','), 'b,c,a');
   equal(getPartyRewardOrder(players, 2).join(','), 'a,b,c');
+});
+
+test('LAN polling preserves local turn locks until the room revision changes', () => {
+  equal(shouldUpdatePartyInput(true, false), false);
+  equal(shouldUpdatePartyInput(true, true), true);
+  equal(shouldUpdatePartyInput(false, false), true);
 });
 
 test('co-op member states stay with their selected characters even when state order differs', () => {

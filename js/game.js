@@ -1498,6 +1498,7 @@ export const Game = (() => {
       return;
     }
 
+    setPartyInputEnabled(false);
     const completedPlayer = party.players[party.activeIndex];
     const currentState = getCurrentSaveState();
     currentState.enemy = normalizeDefeatedEnemyForRewardQueue(currentState.enemy, party.rewardQueue);

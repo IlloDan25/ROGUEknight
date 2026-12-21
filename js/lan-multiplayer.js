@@ -15,6 +15,10 @@ const CHARACTERS = [
 ];
 const POLL_INTERVAL_MS = 500;
 
+export function shouldUpdatePartyInput(canAct, roomChanged) {
+  return roomChanged || !canAct;
+}
+
 export function createLanMultiplayer({ Game, onGameStart }) {
   const titleScreen = document.getElementById('title-screen');
   const welcomePanel = document.getElementById('welcome-panel');
@@ -403,7 +407,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       lastRevision = nextRoom.revision;
     }
     const canAct = nextRoom.activePlayerId === credentials.playerId;
-    Game.setPartyInputEnabled(canAct);
+    if (shouldUpdatePartyInput(canAct, changed)) Game.setPartyInputEnabled(canAct);
     if (canAct) {
       Game.handlePartyRewardTurn().catch(error => report(error.message, true));
       Game.offerPartyProgression().catch(error => report(error.message, true));
