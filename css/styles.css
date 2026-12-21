@@ -3206,6 +3206,16 @@ button small {
 .boss-attack-effect[hidden] {
   display: none;
 }
+.boss-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.boss-attack-effect.is-sheet > img {
+  display: none;
+}
 #boss-attack-sprite {
   position: absolute;
   right: 12%;

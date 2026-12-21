@@ -1,4 +1,10 @@
 const attackSprite = name => `./sprites/boss-attacks/${name}.png`;
+const attackFxSprite = name => `./sprites/boss-fx/${name}.png`;
+const bossAwakeningFxSprite = name => `./sprites/boss-fx/${name}-awakening.png`;
+const TARRASQUE_ATTACK_FX_ALIASES = {
+  'tarrasque-crushing-impact': 'tarrasque-execution-strike',
+  'tarrasque-draining-mist': 'tarrasque-soul-flare',
+};
 
 export const STAGE_BOSSES = {
   10: {
@@ -69,6 +75,7 @@ export const STAGE_BOSSES = {
     phaseTwo: {
       name: 'Sacristán del Pozo — Campana de Tres Lamentos',
       u: './sprites/monsters/bosses/round-20-phase-2.png',
+      awakeningFxSprite: bossAwakeningFxSprite('sacristan'),
       line: 'El Sacristán se arranca la campana y la hace girar sobre una cadena. «Que cada golpe diga el nombre de un muerto».',
       attacks: [
         {
@@ -223,6 +230,7 @@ export const STAGE_BOSSES = {
     phaseTwo: {
       name: 'Oráculo de los Párpados Cosidos — Ojo Desatado',
       u: './sprites/monsters/bosses/round-60-phase-2.png',
+      awakeningFxSprite: bossAwakeningFxSprite('oraculo'),
       line: 'Los hilos se rompen. «Ya no veo tu muerte. La he elegido».',
       attacks: [
         {
@@ -345,6 +353,7 @@ export const STAGE_BOSSES = {
     phaseTwo: {
       name: 'Caballero de la Vigilia Roja — Mil Testigos',
       u: './sprites/monsters/bosses/round-90-phase-2.png',
+      awakeningFxSprite: bossAwakeningFxSprite('vigilia-roja'),
       line: 'La capa se abre en decenas de pupilas. «Que cada ojo recuerde tu caída».',
       attacks: [
         {
@@ -499,7 +508,12 @@ function expandBossAttackPool(boss, attacks, phaseTwo, targetSize, templateIndex
   return [
     ...attacks.map(attack => ({ ...attack, sprite: attackSprite(attack.id) })),
     ...createSupplementalAttacks(boss, phaseTwo, templateIndexes),
-  ].slice(0, targetSize);
+  ]
+    .slice(0, targetSize)
+    .map(attack => ({
+      ...attack,
+      fxSprite: attackFxSprite(TARRASQUE_ATTACK_FX_ALIASES[attack.id] || attack.id),
+    }));
 }
 
 for (const boss of Object.values(STAGE_BOSSES)) {
@@ -519,17 +533,21 @@ for (const boss of Object.values(STAGE_BOSSES)) {
 
 export const TARRASQUE_BOSS = {
   id: 'tarrasque',
+  awakeningFxSprite: bossAwakeningFxSprite('tarrasque'),
   attacks: createSupplementalAttacks(
     { id: 'tarrasque' },
     false,
     [0, 1, 2, 3, 4, 5],
-  ),
+  ).map(attack => ({
+    ...attack,
+    fxSprite: attackFxSprite(TARRASQUE_ATTACK_FX_ALIASES[attack.id] || attack.id),
+  })),
   phaseTwo: {
     attacks: createSupplementalAttacks(
       { id: 'tarrasque' },
       true,
       [4, 5, 6, 7, 8, 9],
-    ),
+    ).map(attack => ({ ...attack, fxSprite: attackFxSprite(attack.id) })),
   },
 };
 

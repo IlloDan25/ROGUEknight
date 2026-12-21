@@ -95,6 +95,7 @@ Las reglas principales están separadas del motor visual para facilitar pruebas 
 - `js/game.js`: motor de combate y estado de partida.
 - `js/data/skills.js`: personajes y catálogo de habilidades.
 - `sprites/fx/`: efectos compartidos en la raíz y efectos exclusivos en carpetas por personaje y habilidad.
+- `sprites/boss-fx/`: hojas de sprites animadas para ataques y transformaciones de jefes.
 - `js/data/combat-rules.js`: reglas puras reutilizables.
 - `js/data/stage-bosses.js`: jefes de zona, estadísticas, ataques, fases y diálogos.
 - `js/data/save-rules.js`: restauración segura de partidas guardadas.

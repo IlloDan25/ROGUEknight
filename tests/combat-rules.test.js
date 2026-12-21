@@ -422,6 +422,25 @@ test('every custom boss has twelve attacks and each encounter selects four', () 
   }
 });
 
+test('boss attack FX sheets cover all available attacks and transformations', () => {
+  const bosses = [...Object.values(STAGE_BOSSES), TARRASQUE_BOSS];
+  const tarrasqueFxAliases = new Map([
+    ['tarrasque-crushing-impact', 'tarrasque-execution-strike'],
+    ['tarrasque-draining-mist', 'tarrasque-soul-flare'],
+  ]);
+  for (const boss of bosses) {
+    const attacks = [...boss.attacks, ...(boss.phaseTwo?.attacks || [])];
+    for (const attack of attacks) {
+      const sheet = tarrasqueFxAliases.get(attack.id) || attack.id;
+      equal(attack.fxSprite, `./sprites/boss-fx/${sheet}.png`);
+    }
+  }
+  equal(STAGE_BOSSES[20].phaseTwo.awakeningFxSprite, './sprites/boss-fx/sacristan-awakening.png');
+  equal(STAGE_BOSSES[60].phaseTwo.awakeningFxSprite, './sprites/boss-fx/oraculo-awakening.png');
+  equal(STAGE_BOSSES[90].phaseTwo.awakeningFxSprite, './sprites/boss-fx/vigilia-roja-awakening.png');
+  equal(TARRASQUE_BOSS.awakeningFxSprite, './sprites/boss-fx/tarrasque-awakening.png');
+});
+
 test('stage boss names and combat dialogue follow the selected language', () => {
   const custodia = getStageBossForRound(10);
   const sacristan = getStageBossForRound(20);

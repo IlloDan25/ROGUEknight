@@ -2055,10 +2055,17 @@ export const Game = (() => {
     renderEnemy();
     renderInterface();
     const enemyElement = getElementById('en');
+    const awakeningFxSprite = stageBoss?.phaseTwo?.awakeningFxSprite
+      || (isFinalBoss ? TARRASQUE_BOSS.awakeningFxSprite : null);
+    if (awakeningFxSprite) getElementById('boss-attack-effect').dataset.attack = 'awakening';
+    const awakeningFx = awakeningFxSprite
+      ? playBossSheet(getElementById('boss-attack-effect'), awakeningFxSprite)
+      : null;
     playAnimation(enemyElement, 'phase-reforming');
     await waitForDelay(1150);
     scene.classList.remove('shake', 'phase-awakening');
     enemyElement.classList.remove('phase-reforming');
+    if (awakeningFx) await awakeningFx;
     const phaseMessage = stageBoss?.phaseTwo?.line
       ? localizeStageBossText(stageBoss.phaseTwo.line, getDialogueSettings().language)
       : 'FASE II: El Tarrasque revela su forma verdadera. Las rondas que borraste han vuelto.';
@@ -2622,16 +2629,86 @@ export const Game = (() => {
     return typeMessage(message, milliseconds, true, true);
   }
 
+  const BOSS_FX_FRAME_WIDTH = 192;
+  const BOSS_FX_FRAME_HEIGHT = 108;
+  const BOSS_FX_FRAME_DURATION = 85;
+
   async function playBossAttackSprite(attack) {
     const effect = getElementById('boss-attack-effect');
     const image = getElementById('boss-attack-sprite');
-    image.src = attack.sprite;
     effect.dataset.attack = attack.id;
+    effect.classList.remove('is-sheet');
+    if (attack.fxSprite && await playBossSheet(effect, attack.fxSprite)) return;
+
+    image.src = attack.sprite;
     effect.hidden = false;
     playAnimation(effect, 'boss-attack');
     await waitForDelay(680);
     effect.hidden = true;
     effect.classList.remove('boss-attack');
+  }
+
+  async function playBossSheet(effect, source) {
+    const sheet = new Image();
+    const loaded = new Promise(resolve => {
+      sheet.addEventListener('load', () => resolve(true), { once: true });
+      sheet.addEventListener('error', () => resolve(false), { once: true });
+    });
+    sheet.src = source;
+    if (!await loaded) {
+      console.error(`Could not load boss FX sprite sheet: ${source}`);
+      return false;
+    }
+    if (typeof sheet.decode === 'function') {
+      try {
+        await sheet.decode();
+      } catch (error) {
+        console.error(`Could not decode boss FX sprite sheet: ${source}`, error);
+        return false;
+      }
+    }
+    if (!sheet.naturalWidth || sheet.naturalWidth % BOSS_FX_FRAME_WIDTH !== 0
+      || sheet.naturalHeight !== BOSS_FX_FRAME_HEIGHT) {
+      console.error(`Invalid boss FX sprite sheet dimensions: ${source}`);
+      return false;
+    }
+
+    const frameCount = sheet.naturalWidth / BOSS_FX_FRAME_WIDTH;
+    const canvas = document.createElement('canvas');
+    canvas.width = BOSS_FX_FRAME_WIDTH;
+    canvas.height = BOSS_FX_FRAME_HEIGHT;
+    canvas.className = 'boss-fx-canvas';
+    const context = canvas.getContext('2d');
+    if (!context) {
+      console.error(`Could not create boss FX canvas context: ${source}`);
+      return false;
+    }
+    context.imageSmoothingEnabled = false;
+    effect.append(canvas);
+    effect.classList.add('is-sheet');
+    effect.hidden = false;
+    try {
+      for (let frame = 0; frame < frameCount; frame++) {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(
+          sheet,
+          frame * canvas.width,
+          0,
+          canvas.width,
+          canvas.height,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+        await waitForDelay(BOSS_FX_FRAME_DURATION);
+      }
+    } finally {
+      canvas.remove();
+      effect.classList.remove('is-sheet');
+      effect.hidden = true;
+    }
+    return true;
   }
 
   function applySkillRarity(element, skill) {
