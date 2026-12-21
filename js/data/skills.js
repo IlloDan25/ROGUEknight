@@ -1283,19 +1283,19 @@ export const VAREK_STARTER_SKILLS = [
   {
     id: 'varek-starter-cut', starter: true, t: 'fis', n: 'Corte Sangriento', dt: 'Corte',
     p: 11, a: 95, c: 1, cbonus: 10, bleed: 4, bleedChance: .5, sprite: 'enchantment/spectral_weapon',
-    fx: { prefix: 'vkcut', frameCount: 12, element: 'fx' },
+    fx: { prefix: 'vkcut', folder: 'Corte_Sangriento', frameCount: 12, element: 'fx' },
     d: 'Un tajo con +10% de crítico y probabilidad de causar sangrado.',
   },
   {
     id: 'varek-starter-dart', starter: true, t: 'mag', n: 'Dardo de Sangre', dt: 'Arcano',
     p: 13, a: 94, c: 5, bleed: 5, bleedChance: .65, sprite: 'necromancy/agony',
-    fx: { prefix: 'vkdart', frameCount: 12, element: 'fx' },
+    fx: { prefix: 'vkdart', folder: 'Dardo_de_Sangre', frameCount: 12, element: 'fx' },
     d: 'Un proyectil arcano que puede abrir una herida sangrante.',
   },
   {
     id: 'varek-starter-rift', starter: true, t: 'sup', n: 'Grieta Oscura', dt: 'Vacío',
     p: 0, a: 100, c: 6, sleep: 3, sleepChance: .4, sprite: 'translocation/dispersal',
-    fx: { prefix: 'vkrift', frameCount: 12, element: 'fx' },
+    fx: { prefix: 'vkrift', folder: 'Grieta_Oscura', frameCount: 12, element: 'fx' },
     d: 'Tiene un 40% de probabilidad de dormir al enemigo durante 3 turnos.',
   },
 ].map((skill, line) => ({ ...skill, line, tier: 0 }));
@@ -1425,6 +1425,9 @@ const VAREK_SHARED_SKILL_NAMES = [
 ];
 
 const VAREK_SKILL_BANDS = [1, 6, 11, 16, 25, 45];
+const toVarekFxFolder = name => name.normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^a-zA-Z0-9]+/g, '_');
 const VAREK_SKILL_EFFECTS = {
   bleed: { t: 'fis', dt: 'Corte', bleed: band => 3 + band * 2, sprite: 'enchantment/spectral_weapon', d: 'Causa daño físico y puede dejar sangrando al objetivo.' },
   drain: { t: 'blood', dt: 'Sangre', ls: 1, sprite: 'necromancy/vampiric_draining', d: 'Drena vida según el daño infligido.' },
@@ -1445,6 +1448,7 @@ export const VAREK_SHARED_SKILLS = VAREK_SHARED_SKILL_NAMES.map(([name, effectNa
     id: `varek-${String(index + 1).padStart(2, '0')}`,
     fx: {
       prefix: `vk${String(index + 1).padStart(2, '0')}`,
+      folder: toVarekFxFolder(name),
       frameCount: ['critical', 'stun'].includes(effectName) ? 10
         : ['heal', 'barrier', 'luck'].includes(effectName) ? 14 : 12,
       element: ['heal', 'barrier', 'luck'].includes(effectName) ? 'fk' : 'fx',
@@ -1472,7 +1476,7 @@ export const VAREK_ROUTE_SKILLS = [
     id: 'varek-ludopata-judgment', route: 'ludopata', minLevel: 11,
     t: 'mag', n: 'Juicio de la Milicia', dt: 'Sagrado', p: 28, a: 94, c: 10,
     st: 1, stChance: .55, sprite: 'conjuration/searing_ray',
-    fx: { prefix: 'juicio_milicia', frameCount: 16, element: 'fx' },
+    fx: { prefix: 'juicio_milicia', folder: 'Juicio_de_la_Milicia', frameCount: 16, element: 'fx' },
     d: 'Daño sagrado con probabilidad de aturdir.',
   },
   {
@@ -1482,6 +1486,7 @@ export const VAREK_ROUTE_SKILLS = [
     fx: {
       prefix: 'aliento_completo',
       layers: ['aliento_detras', 'aliento_completo', 'aliento_delante'],
+      folder: 'Aliento_del_Viajero',
       frameCount: 16,
       element: 'fk',
     },
@@ -1491,14 +1496,14 @@ export const VAREK_ROUTE_SKILLS = [
     id: 'varek-baskerville-spear', route: 'baskerville', minLevel: 11,
     t: 'fis', n: 'Malicious Spear Qliphoth', dt: 'Vacío', p: 20, a: 88, c: 12,
     directMultiplier: 2, bleed: 12, bleedChance: .6, sprite: 'translocation/dispersal',
-    fx: { prefix: 'vkrelic', frameCount: 16, element: 'fx' },
+    fx: { prefix: 'vkrelic', folder: 'Malicious_Spear_Qliphoth', frameCount: 16, element: 'fx' },
     d: 'Invoca una lanza abisal que inflige 200% del ataque físico y puede causar sangrado.',
   },
   {
     id: 'varek-baskerville-breath', route: 'baskerville', minLevel: 25,
     t: 'sup', n: 'Breath of Doom', dt: 'Vacío', p: 0, a: 100, c: 20,
     healPercent: .3, cleanse: true, sprite: 'translocation/dispersal',
-    fx: { prefix: 'vkdoom', frameCount: 14, element: 'fk' },
+    fx: { prefix: 'vkdoom', folder: 'Breath_of_Doom', frameCount: 14, element: 'fk' },
     d: 'Regenera 30% de los PV máximos y elimina todos los estados alterados. Cuesta mucho MP.',
   },
 ];

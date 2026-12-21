@@ -211,21 +211,25 @@ test('Vanitas skills select their tailored effects and preserve cinematic fallba
 test('Vanitas starter lines use their tiered sprite frames and staged cast effects', () => {
   const bachi = getVanitasSpriteAnimation({ line: 0, tier: 2 });
   equal(bachi.phases[0].prefix, 'bachi2');
+  equal(bachi.phases[0].directory, 'Vanitas/Bachi_Ligera');
   equal(bachi.phases[0].element, 'fx');
   equal(bachi.phases[0].frameCount, 10);
   equal(bachi.impactDelay, 560);
 
   const book = getVanitasSpriteAnimation({ line: 1, tier: 3 });
   equal(book.phases.map(phase => phase.prefix).join(','), 'bookcast3,bookhit3');
+  equal(book.phases.every(phase => phase.directory === 'Vanitas/Nota_al_Margen'), true);
   equal(book.phases.map(phase => phase.element).join(','), 'fk,fx');
   equal(book.impactDelay, 620);
 
   const requiem = getVanitasSpriteAnimation({ line: 2, tier: 3 });
   equal(requiem.phases.map(phase => phase.prefix).join(','), 'cordscast3,cords3');
+  equal(requiem.phases.every(phase => phase.directory === 'Vanitas/Cuerda_Rasgada'), true);
   equal(requiem.impactDelay, 580);
 
   const rewrite = getVanitasSpriteAnimation({ line: 3, tier: 1 });
   equal(rewrite.phases[0].prefix, 'rewrite1');
+  equal(rewrite.phases[0].directory, 'Vanitas/Borron_de_Codigo');
   equal(rewrite.phases[0].frameCount, 12);
   equal(getVanitasSpriteAnimation({ line: 4, tier: 0 }), null);
   equal(getVanitasSpriteAnimation({ line: 0 }), null);
@@ -235,6 +239,7 @@ test('Varek card draws select the matching suit, value, and effect sequence', ()
   const spade = getVarekCardAnimation(1, 1);
   equal(spade.cardName, 'As de Picas');
   equal(spade.phases.map(phase => phase.prefix).join(','), 'baraja_picas_A,baraja_picas_A_hit,baraja_picas_drain');
+  equal(spade.phases.every(phase => phase.directory === 'Varek/Baraja_Sangrienta'), true);
   equal(spade.phases.map(phase => phase.element).join(','), 'fk,fx,fk');
   equal(spade.phases.every(phase => phase.scale === 0.55), true);
   equal(spade.impactDelay, 1352);
@@ -262,6 +267,7 @@ test('Varek skills select their individual sprite frames and target layer', () =
 
   const bleed = getVarekSkillAnimation(VAREK_SKILLS[0]);
   equal(bleed.phases[0].prefix, 'vk01');
+  equal(bleed.phases[0].directory, 'Varek/Juego_de_Sangre');
   equal(bleed.phases[0].frameCount, 12);
   equal(bleed.phases[0].element, 'fx');
   equal(bleed.phases[0].scale, 0.55);
@@ -275,6 +281,7 @@ test('Varek skills select their individual sprite frames and target layer', () =
   equal(relic.phases[0].frameCount, 16);
   const breath = getVarekSkillAnimation(VAREK_SKILLS.find(skill => skill.id === 'varek-ludopata-breath'));
   equal(breath.phases[0].prefix, 'aliento_completo');
+  equal(breath.phases[0].directory, 'Varek/Aliento_del_Viajero');
   equal(breath.phases[0].layers.join(','), 'aliento_detras,aliento_completo,aliento_delante');
   equal(breath.phases[0].frameCount, 16);
   equal(breath.phases[0].element, 'fk');

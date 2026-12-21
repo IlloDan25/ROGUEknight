@@ -167,14 +167,14 @@ export const Game = (() => {
     });
   });
   const SHOOTER_FX_ANIMATIONS = {
-    'shooter/aimed_shot': { prefix: 'shot', frameCount: 12, frameMs: 54 },
-    'shooter/scattershot': { prefix: 'scatter', frameCount: 12, frameMs: 54 },
-    'shooter/arcane_round': { prefix: 'arcane', frameCount: 12, frameMs: 60 },
-    'shooter/buttstroke': { prefix: 'butt', frameCount: 10, frameMs: 56 },
-    'shooter/burst': { prefix: 'burst', frameCount: 12, frameMs: 52 },
-    'shooter/cannon': { prefix: 'cannon', frameCount: 12, frameMs: 62 },
-    'shooter/ricochet': { prefix: 'ricochet', frameCount: 12, frameMs: 52 },
-    'shooter/pierce': { prefix: 'pierce', frameCount: 12, frameMs: 56 },
+    'shooter/aimed_shot': { folder: 'Tiro_Certero', prefix: 'shot', frameCount: 12, frameMs: 54 },
+    'shooter/scattershot': { folder: 'Disparo_de_Perdigones', prefix: 'scatter', frameCount: 12, frameMs: 54 },
+    'shooter/arcane_round': { folder: 'Cartucho_Arcano', prefix: 'arcane', frameCount: 12, frameMs: 60 },
+    'shooter/buttstroke': { folder: 'Culatazo', prefix: 'butt', frameCount: 10, frameMs: 56 },
+    'shooter/burst': { folder: 'Rafaga', prefix: 'burst', frameCount: 12, frameMs: 52 },
+    'shooter/cannon': { folder: 'Canonazo', prefix: 'cannon', frameCount: 12, frameMs: 62 },
+    'shooter/ricochet': { folder: 'Rebote', prefix: 'ricochet', frameCount: 12, frameMs: 52 },
+    'shooter/pierce': { folder: 'Disparo_Perforante', prefix: 'pierce', frameCount: 12, frameMs: 56 },
   };
   const SHOOTER_FX_PALETTES = {
     perf: '#ffb43a',
@@ -195,7 +195,10 @@ export const Game = (() => {
   };
   Object.values(SHOOTER_FX_ANIMATIONS).forEach(definition => {
     Object.keys(SHOOTER_FX_PALETTES).forEach(palette => {
-      createCombatEffectFrames(`shooter/${definition.prefix}_${palette}`, definition.frameCount).forEach(frame => {
+      createCombatEffectFrames(
+        `Durzum/${definition.folder}/${definition.prefix}_${palette}`,
+        definition.frameCount,
+      ).forEach(frame => {
         const image = new Image();
         image.src = `${COMBAT_EFFECT_BASE_URL}${frame}.png`;
         preloadedCombatEffectImages.push(image);
@@ -395,7 +398,7 @@ export const Game = (() => {
       const shooterTier = Math.min(3, Math.max(0, skill.tier ?? 0));
       return {
         frames: createCombatEffectFrames(
-          `shooter/${shooterAnimation.prefix}_${palette}`,
+          `Durzum/${shooterAnimation.folder}/${shooterAnimation.prefix}_${palette}`,
           shooterAnimation.frameCount,
         ),
         frameMs: shooterAnimation.frameMs,
@@ -426,8 +429,8 @@ export const Game = (() => {
   }
 
   const combatSpriteFrameCache = new Map();
-  function loadCombatSpriteFrame(prefix, frameIndex) {
-    const src = `${COMBAT_EFFECT_BASE_URL}${prefix}_${frameIndex}.png`;
+  function loadCombatSpriteFrame(prefix, frameIndex, directory = '') {
+    const src = `${COMBAT_EFFECT_BASE_URL}${directory ? `${directory}/` : ''}${prefix}_${frameIndex}.png`;
     const cachedFrame = combatSpriteFrameCache.get(src);
     if (cachedFrame) return cachedFrame;
 
@@ -461,7 +464,7 @@ export const Game = (() => {
       const prefixes = phase.layers?.length > 1 ? phase.layers : [phase.prefix];
       return prefixes.flatMap(prefix =>
         Array.from({ length: phase.frameCount }, (_, index) =>
-          loadCombatSpriteFrame(prefix, index),
+          loadCombatSpriteFrame(prefix, index, phase.directory),
         ),
       );
     });
@@ -482,7 +485,7 @@ export const Game = (() => {
       const prefixes = phase.layers?.length > 1 ? phase.layers : [phase.prefix];
       const frames = await Promise.all(prefixes.map(prefix =>
         Promise.all(Array.from({ length: phase.frameCount }, (_, index) =>
-          loadCombatSpriteFrame(prefix, index),
+          loadCombatSpriteFrame(prefix, index, phase.directory),
         )),
       ));
       return { phase, prefixes, frames };

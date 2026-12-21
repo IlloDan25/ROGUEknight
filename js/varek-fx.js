@@ -3,8 +3,9 @@ const CARD_SUITS = ['', 'picas', 'corazones', 'diamantes', 'treboles'];
 const CARD_SUIT_LABELS = ['', 'Picas', 'Corazones', 'Diamantes', 'Tréboles'];
 
 export function getVarekSkillAnimation(skill) {
-  const { prefix, layers = [prefix], frameCount, element } = skill?.fx || {};
+  const { prefix, layers = [prefix], folder, frameCount, element } = skill?.fx || {};
   if (!/^[a-z][a-z0-9_]*$/.test(prefix || '')
+    || !/^[A-Za-z][A-Za-z0-9_]*$/.test(folder || '')
     || !Array.isArray(layers) || !layers.length
     || layers.some(layer => !/^[a-z][a-z0-9_]*$/.test(layer))
     || !Number.isInteger(frameCount) || frameCount < 1 || frameCount > 16
@@ -15,6 +16,7 @@ export function getVarekSkillAnimation(skill) {
   const phase = {
     element,
     prefix,
+    directory: `Varek/${folder}`,
     layers,
     frameCount,
     frameMs: 52,
@@ -36,7 +38,15 @@ export function getVarekCardAnimation(suit, value) {
   const card = CARD_VALUES[value - 1];
   const phases = [];
   const addPhase = (element, prefix, frameCount, glow) => {
-    phases.push({ element, prefix, frameCount, frameMs: 52, scale: 0.55, glow });
+    phases.push({
+      element,
+      prefix,
+      directory: 'Varek/Baraja_Sangrienta',
+      frameCount,
+      frameMs: 52,
+      scale: 0.55,
+      glow,
+    });
   };
   const glow = ['#e02a3c', '#ff4d73', '#a070ff', '#7bdc58'][suit - 1];
 

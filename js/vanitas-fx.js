@@ -927,10 +927,12 @@ export function getVanitasSpriteAnimation(skill) {
     return null;
   }
 
+  const skillFolders = ['Bachi_Ligera', 'Nota_al_Margen', 'Cuerda_Rasgada', 'Borron_de_Codigo'];
+  const directory = `Vanitas/${skillFolders[skill.line]}`;
   const tier = skill.tier;
   const phases = [];
   const addPhase = (element, prefix, frameCount, frameMs, glow) => {
-    phases.push({ element, prefix, frameCount, frameMs, glow });
+    phases.push({ element, prefix, directory, frameCount, frameMs, glow });
   };
   const bachiGlow = ['#9cc3d9', '#b8b0f0', '#cee4f0', '#ffffff'];
   const bookHitGlow = ['#8f86d8', '#8f86d8', '#ffd66e', '#ffd66e'];
