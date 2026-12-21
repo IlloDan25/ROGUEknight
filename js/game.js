@@ -3016,10 +3016,10 @@ export const Game = (() => {
 
   function renderPartyFormation() {
     const formation = getElementById('party-members');
-    const isPartyBoss = Boolean(party && enemy.b);
-    document.querySelector('.scene').classList.toggle('has-party-boss', isPartyBoss);
-    formation.hidden = !isPartyBoss;
-    if (!isPartyBoss) {
+    const isParty = Boolean(party);
+    document.querySelector('.scene').classList.toggle('has-party', isParty);
+    formation.hidden = !isParty;
+    if (!isParty) {
       formation.replaceChildren();
       return;
     }

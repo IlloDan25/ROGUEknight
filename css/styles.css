@@ -3021,11 +3021,16 @@ button small {
     left: 42%;
     width: 15%;
   }
-  .scene.has-party-boss .party-members {
+  .scene.has-party .party-members {
     left: 1%;
     bottom: 2%;
     width: 40%;
     height: 58%;
+  }
+  .scene.has-party #kw,
+  .scene.has-party .sh {
+    left: 42%;
+    width: 15%;
   }
   .scene.has-final-boss #rb {
     bottom: 42%;
