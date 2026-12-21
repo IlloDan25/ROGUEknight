@@ -206,6 +206,7 @@
 
     <div class="sh" aria-hidden="true"></div>
     <div id="kw"><img class="spr" id="kimg" alt="Caballero con armadura" src="./sprites/knight.png"><i id="tg"></i><i id="rg"></i></div>
+    <div id="party-stage" class="party-stage" aria-hidden="true"></div>
     <div id="party-members" class="coop-party-hud" role="list" aria-label="Estado del equipo" hidden></div>
     <ol id="coop-turn-order" class="coop-turn-order" aria-label="Orden de actuación"></ol>
     <div id="party-action-toast" class="coop-action-banner" role="status" aria-live="polite" hidden>
@@ -268,13 +269,16 @@
     <div id="coop-action-turn-status" class="coop-action-turn-status" aria-live="polite" hidden></div>
     <nav id="grid" aria-label="Acciones disponibles"></nav>
     <section id="info" aria-label="Detalles de la acción">
+      <strong id="coop-action-name"></strong>
       <output id="dsc" aria-live="polite"></output>
       <div class="coop-action-tooltip-meta">
         <span id="coop-action-cooldown" class="coop-action-cooldown">CD —</span>
         <span id="damage-label">Daño</span>
         <output id="dmg" aria-labelledby="damage-label">—</output>
+        <span id="coop-action-price"></span>
       </div>
-      <div class="row">
+    </section>
+    <div class="row">
         <button id="bagb" type="button" aria-label="Abrir mochila">Mochila</button>
         <aside id="lan-game-chat" class="lan-game-chat" aria-label="Chat de la partida online" hidden>
           <button id="lan-game-chat-toggle" class="lan-game-chat-toggle" type="button" aria-label="Abrir chat del equipo" aria-expanded="false">Chat</button>
@@ -288,7 +292,6 @@
           </section>
         </aside>
       </div>
-    </section>
   </footer>
 
   <div id="inventory-modal" class="inventory-overlay" hidden>
