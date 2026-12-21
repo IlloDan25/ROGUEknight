@@ -8,7 +8,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 
 ROOT = Path(__file__).resolve().parent
@@ -18,6 +18,7 @@ MAX_PLAYERS = 4
 MAX_REQUEST_BYTES = 2_000_000
 PLAYER_TIMEOUT_SECONDS = 30
 MAX_CHAT_MESSAGES = 100
+ROOM_EVENT_WAIT_SECONDS = 20
 
 
 class RoomError(Exception):
@@ -30,6 +31,7 @@ class RoomStore:
     def __init__(self):
         self.rooms = {}
         self.lock = threading.RLock()
+        self.changed = threading.Condition(self.lock)
 
     @staticmethod
     def _validate_player(name, character):
@@ -92,6 +94,10 @@ class RoomStore:
             raise RoomError("El estado cooperativo de la partida no es válido.")
         if "finished" in state and type(state["finished"]) is not bool:
             raise RoomError("El estado de finalización cooperativo no es válido.")
+        if "defeated" in state and type(state["defeated"]) is not bool:
+            raise RoomError("El estado de derrota cooperativo no es válido.")
+        if state.get("defeated") and not state.get("finished"):
+            raise RoomError("Una partida derrotada debe estar finalizada.")
         expected_players = [
             {"id": player["id"], "name": player["name"], "character": player["character"]}
             for player in room["players"]
@@ -189,6 +195,36 @@ class RoomStore:
             self._remove_timed_out_active_player(room)
             return self._public_room(room)
 
+    def wait_for_update(
+        self,
+        code,
+        player_id,
+        token,
+        revision,
+        action_revision,
+        timeout=ROOM_EVENT_WAIT_SECONDS,
+    ):
+        if (type(revision) is not int or revision < -1
+            or type(action_revision) is not int or action_revision < 0):
+            raise RoomError("La revisión de sala no es válida.")
+        normalized_code = code.upper()
+        with self.changed:
+            room = self._get_room(normalized_code)
+            self._authenticate(room, player_id, token)
+            self._remove_timed_out_active_player(room)
+
+            def has_changed():
+                current = self.rooms.get(normalized_code)
+                return current is None or current["revision"] != revision \
+                    or current["actionRevision"] != action_revision
+
+            if not has_changed():
+                self.changed.wait_for(has_changed, timeout=timeout)
+            room = self._get_room(normalized_code)
+            self._authenticate(room, player_id, token)
+            self._remove_timed_out_active_player(room)
+            return self._public_room(room)
+
     def _remove_running_player(self, room, player):
         state = room["state"]
         players = room["players"]
@@ -201,6 +237,7 @@ class RoomStore:
             room["hostId"] = players[0]["id"]
 
         room["revision"] += 1
+        self.changed.notify_all()
         if len(players) < 2:
             room["status"] = "ended"
             room["activePlayerId"] = None
@@ -239,7 +276,7 @@ class RoomStore:
             self._remove_running_player(room, active_player)
 
     def publish_action(self, code, player_id, token, kind, name, suit=None, value=None):
-        if not isinstance(kind, str) or kind not in {"skill", "item", "card"}:
+        if not isinstance(kind, str) or kind not in {"skill", "item", "card", "boss"}:
             raise RoomError("El tipo de acción no es válido.")
         if not isinstance(name, str):
             raise RoomError("El nombre de la acción no es válido.")
@@ -275,6 +312,7 @@ class RoomStore:
             if kind == "card":
                 room["action"]["suit"] = suit
                 room["action"]["value"] = value
+            self.changed.notify_all()
             return self._public_room(room)
 
     def update_profile(self, code, player_id, token, name, character):
@@ -313,6 +351,7 @@ class RoomStore:
             })
             if len(room["chat"]) > MAX_CHAT_MESSAGES:
                 room["chat"] = room["chat"][-MAX_CHAT_MESSAGES:]
+            self.changed.notify_all()
             return self._public_room(room)
 
     def start(self, code, player_id, token, state):
@@ -332,6 +371,7 @@ class RoomStore:
             room["status"] = "running"
             room["activePlayerId"] = room["hostId"]
             room["revision"] += 1
+            self.changed.notify_all()
             return self._public_room(room)
 
     def sync(self, code, player_id, token, state):
@@ -352,6 +392,7 @@ class RoomStore:
             room["state"] = state
             room["activePlayerId"] = player_ids[expected_index]
             room["revision"] += 1
+            self.changed.notify_all()
             return self._public_room(room)
 
     def leave(self, code, player_id, token):
@@ -426,7 +467,31 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self._send_json(error.status, {"error": str(error)})
             return
         if parsed.path.startswith("/api/rooms/"):
-            code = unquote(parsed.path.removeprefix("/api/rooms/"))
+            room_path = parsed.path.removeprefix("/api/rooms/")
+            if room_path.endswith("/events"):
+                code = unquote(room_path.removesuffix("/events"))
+                query = parse_qs(parsed.query)
+                try:
+                    revision = int(query.get("revision", [""])[0])
+                    action_revision = int(query.get("actionRevision", [""])[0])
+                except ValueError:
+                    self._send_json(400, {"error": "La revisión de sala no es válida."})
+                    return
+                try:
+                    player_id, token = self._player_credentials()
+                    room = ROOMS.wait_for_update(
+                        code,
+                        player_id,
+                        token,
+                        revision,
+                        action_revision,
+                    )
+                    self._send_json(200, room)
+                except RoomError as error:
+                    self._send_json(error.status, {"error": str(error)})
+                return
+
+            code = unquote(room_path)
             player_id, token = self._player_credentials()
             try:
                 room = ROOMS.read(code, player_id, token)

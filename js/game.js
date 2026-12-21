@@ -35,6 +35,8 @@ import {
   hasParryMechanic,
   getMirrorAttackStats,
   getParryMessage,
+  shouldResolvePartyBossTurn,
+  applyPartyIncomingDamage,
   applyPartyDeckCardEffect,
   scalePartyEnemyStats,
   getShooterAimBonusPercent as getShooterAimBonusForLevel,
@@ -371,7 +373,7 @@ export const Game = (() => {
           fill="none" stroke="${color}" stroke-width="5"/>
         <polygon points="50,30 70,64 30,64" fill="${color}" opacity=".7"/>
       `;
-    } else {
+    } else if (showDialogue) {
       svgContents = `
         <circle cx="50" cy="50" r="40" fill="none" stroke="#5fe08a" stroke-width="6"/>
         <circle cx="50" cy="50" r="24" fill="none" stroke="#5fe08a" stroke-width="6"/>
@@ -1333,6 +1335,7 @@ export const Game = (() => {
       players: party.players,
       activeIndex: party.activeIndex,
       finished: party.finished,
+      defeated: party.defeated,
       world: party.world,
       members: party.members,
       rewardQueue: party.rewardQueue,
@@ -1356,6 +1359,27 @@ export const Game = (() => {
       playAnimation(getElementById('kw'), 'lunge');
       void playCombatSpriteSequence(animation).catch(error => {
         console.error('Party card animation failed.', error);
+      });
+      return;
+    }
+    if (action?.kind === 'boss') {
+      const bossDefinition = getStageBossByName(enemy.n)
+        || (level === 100 && enemy.n === 'Tarrasque' ? TARRASQUE_BOSS : null);
+      const phaseKey = enemy.phaseTwo ? 'phaseTwo' : 'phaseOne';
+      const selectedAttackIds = enemy.bossAttackSet?.[phaseKey];
+      const attackPool = enemy.phaseTwo && bossDefinition?.phaseTwo
+        ? bossDefinition.phaseTwo.attacks
+        : bossDefinition?.attacks;
+      const attack = selectedAttackIds?.includes(action.name)
+        ? attackPool?.find(candidate => candidate.id === action.name)
+        : null;
+      if (!attack) return;
+      const playback = (async () => {
+        await typeBossMessage(localizeStageBossText(attack.line, getDialogueSettings().language), 500);
+        await playBossAttackSprite(attack);
+      })();
+      void playback.catch(error => {
+        console.error('Party boss animation failed.', error);
       });
       return;
     }
@@ -1421,6 +1445,7 @@ export const Game = (() => {
       players: players.map(({ id, name, character }) => ({ id, name, character })),
       activeIndex: 0,
       finished: false,
+      defeated: false,
       world,
       members,
       rewardQueue: null,
@@ -1438,6 +1463,8 @@ export const Game = (() => {
       || !Number.isInteger(snapshot.activeIndex) || snapshot.activeIndex < 0
       || snapshot.activeIndex >= snapshot.players.length
       || (snapshot.finished !== undefined && typeof snapshot.finished !== 'boolean')
+      || (snapshot.defeated !== undefined && typeof snapshot.defeated !== 'boolean')
+      || (snapshot.defeated === true && snapshot.finished !== true)
       || !snapshot.world || typeof snapshot.world !== 'object'
       || !snapshot.members || typeof snapshot.members !== 'object') {
       throw new Error('El estado de la partida cooperativa no es válido.');
@@ -1477,6 +1504,7 @@ export const Game = (() => {
       players: snapshot.players.map(({ id, name, character }) => ({ id, name, character })),
       activeIndex: snapshot.activeIndex,
       finished: snapshot.finished === true,
+      defeated: snapshot.defeated === true,
       world: JSON.parse(JSON.stringify(snapshot.world)),
       members: JSON.parse(JSON.stringify(memberStates)),
       rewardQueue: rewardQueue ? JSON.parse(JSON.stringify(rewardQueue)) : null,
@@ -1583,7 +1611,9 @@ export const Game = (() => {
   }
 
   function showPartyVictory() {
-    setCombatMessage('¡El equipo ha derrotado al Tarrasque!\nPartida cooperativa completada.');
+    setCombatMessage(party?.defeated
+      ? 'El equipo ha caído.\nPartida cooperativa terminada.'
+      : '¡El equipo ha derrotado al Tarrasque!\nPartida cooperativa completada.');
     renderActionMenu([]);
     setPartyInputEnabled(false);
   }
@@ -2554,6 +2584,7 @@ export const Game = (() => {
     getElementById('mpt').textContent = `${mp}/${getMaxMana()}`;
     renderCombatStatuses();
     renderCompanion();
+    renderPartyFormation();
   }
   function createJeanneBarrier() {
     if (currentCharacter !== 'jeanne' || level % 10 !== 0) return 0;
@@ -2579,6 +2610,7 @@ export const Game = (() => {
     const speed = options.fast
       ? { characterDelay: 0, readingMultiplier: 0 }
       : settings.speedProfile;
+    const showDialogue = Boolean(corrupted || finalBossSpeaker || options.dialogue);
     let fastForward = false;
     const onDialogueKey = event => {
       if (event.code !== settings.keys.dialogue || event.repeat
@@ -2590,11 +2622,11 @@ export const Game = (() => {
       messageOutput.textContent = text;
     };
     const showFinalBossSpeaker = finalBossSpeaker && level === 100 && enemy?.n === 'Tarrasque';
-    game.classList.add('has-dialogue');
-    dialogueShade.hidden = false;
+    game.classList.toggle('has-dialogue', showDialogue);
+    dialogueShade.hidden = !showDialogue;
     game.classList.toggle('final-boss-speaking', showFinalBossSpeaker);
     speaker.hidden = !showFinalBossSpeaker;
-    if (showFinalBossSpeaker) {
+    if (showDialogue && showFinalBossSpeaker) {
       const phase = enemy.phaseTwo ? 2 : 1;
       speaker.src = `./sprites/dialogue/final-boss-phase-${phase}.png`;
       const speakerNames = {
@@ -2923,6 +2955,7 @@ export const Game = (() => {
     scene.classList.toggle('boss-theme-frost', stageBoss?.theme === 'frost');
     scene.classList.toggle('boss-theme-ember', stageBoss?.theme === 'ember');
     scene.classList.toggle('boss-theme-vigil', stageBoss?.theme === 'vigil');
+    renderPartyFormation();
     getElementById('c').classList.toggle('has-final-boss', isFinalBoss);
     getElementById('c').classList.toggle('has-stage-boss', Boolean(stageBoss));
     const secondEnemyElement = getElementById('en2');
@@ -2979,6 +3012,53 @@ export const Game = (() => {
     getElementById('ally-turns').textContent = 'Reescrito';
     getElementById('ally-health-text').textContent = `${Math.max(0, companion.hp)}/${companion.mx} PV`;
     updateBar('ally-hpbar', companion.hp / companion.mx, 1);
+  }
+
+  function renderPartyFormation() {
+    const formation = getElementById('party-members');
+    const isPartyBoss = Boolean(party && enemy.b);
+    document.querySelector('.scene').classList.toggle('has-party-boss', isPartyBoss);
+    formation.hidden = !isPartyBoss;
+    if (!isPartyBoss) {
+      formation.replaceChildren();
+      return;
+    }
+
+    const activePlayer = party.players[party.activeIndex];
+    formation.replaceChildren(...party.players
+      .filter(player => player.id !== activePlayer.id)
+      .map(player => {
+        const memberState = party.members[player.id];
+        if (!memberState) throw new Error(`Falta el estado de ${player.name} en la partida.`);
+
+        const characterNames = {
+          solaris: 'Solaris, caballero',
+          jeanne: 'Jeanne, bruja',
+          vanitas: 'Vanitas, bardo',
+          varek: 'Varek, Gambler',
+          shooter: 'Durzum, tirador',
+        };
+        const baseSprites = {
+          solaris: './sprites/knight.png',
+          jeanne: './sprites/witch.png',
+          vanitas: './sprites/bard.png',
+          varek: './sprites/gambler.png',
+          shooter: './sprites/shooterback.png',
+        };
+        const wrapper = document.createElement('div');
+        wrapper.className = `party-member-sprite party-member-sprite--${player.character}`;
+        wrapper.setAttribute('role', 'listitem');
+        wrapper.setAttribute('aria-label', `${player.name}, ${characterNames[player.character]}`);
+        wrapper.dataset.playerId = player.id;
+        const image = document.createElement('img');
+        image.className = 'spr';
+        image.alt = '';
+        image.src = memberState.activeTransformation
+          ? VANITAS_FORMS[memberState.activeTransformation]?.sprite || baseSprites[player.character]
+          : baseSprites[player.character];
+        wrapper.append(image);
+        return wrapper;
+      }));
   }
 
   function rewriteCurrentEnemy() {
@@ -3074,6 +3154,71 @@ export const Game = (() => {
       messages.push(`sufres ${attack.status.label.toLowerCase()}`);
     }
     return messages.length ? `El ataque te alcanza: ${messages.join(' y ')}.` : '';
+  }
+
+  function applyBossAttackToOtherPartyMembers(incomingDamage, attackKind, attack, effectsApplied = new Set()) {
+    const results = [];
+    const defeated = [];
+    forEachOtherPartyMemberState((memberState, player) => {
+      const damage = typeof incomingDamage === 'function'
+        ? incomingDamage(memberState, player)
+        : incomingDamage;
+      const result = applyPartyIncomingDamage(memberState, damage, attackKind);
+      const hitPlayer = result.recipient === 'player' && result.damage > 0;
+      const applyManaDrainOnBlock = attack?.applyManaDrainOnBlock
+        && result.recipient !== 'singularity';
+      if (attack && !effectsApplied.has(player.id) && (hitPlayer || applyManaDrainOnBlock)) {
+        if (attack.manaDrain) memberState.mp = Math.max(0, memberState.mp - attack.manaDrain);
+        if (attack.status) {
+          addStatusEffect(memberState.playerStatuses, {
+            ...attack.status,
+            sourceSkill: enemy.n,
+            damageTypes: [],
+            attackType: 'mag',
+            deferFirstTick: true,
+          });
+        }
+        effectsApplied.add(player.id);
+      }
+
+      let revived = false;
+      if (memberState.hp <= 0) {
+        if ((memberState.bag.fen || 0) > 0) {
+          memberState.bag.fen--;
+          memberState.hp = Math.ceil(getPartyMemberMaxHealth(memberState, player.character) / 2);
+          revived = true;
+        } else {
+          defeated.push(player.name);
+        }
+      }
+      results.push({ player, result, revived });
+    });
+    return { results, defeated };
+  }
+
+  function getPartyBossDamageMessage(results) {
+    const details = results.map(({ player, result, revived }) => {
+      let outcome = result.damage
+        ? `recibe ${result.damage} PV de daño`
+        : result.totalAbsorbed
+          ? `bloquea ${result.totalAbsorbed} PV`
+          : 'evita el daño';
+      if (revived) outcome += ' y la pluma de fénix la devuelve al combate';
+      return `${player.name}: ${outcome}`;
+    });
+    return `El ataque alcanza también a tus compañeros: ${details.join('; ')}.`;
+  }
+
+  async function reportPartyBossAttack(attackResult) {
+    if (!attackResult?.results.length) return true;
+    renderInterface();
+    await typeMessage(getPartyBossDamageMessage(attackResult.results));
+    if (attackResult.defeated.length) {
+      await typeMessage(`${attackResult.defeated.join(' y ')} cae en combate.`);
+      await lose(attackResult.defeated.join(' y '));
+      return false;
+    }
+    return true;
   }
 
   function getIncomingDamageMessage(result) {
@@ -4839,6 +4984,31 @@ export const Game = (() => {
     ));
   }
 
+  function calculatePartyMemberIncomingDamage(memberState, player, attackCount, attacker = enemy) {
+    const baseStats = CHARACTER_BASE_STATS[player.character];
+    const statuses = memberState.playerStatuses;
+    const baseDefense = baseStats.defense + memberState.bonuses.def;
+    const defense = Math.round(baseDefense
+      + (player.character === 'solaris' && memberState.solarisPath === 'warden'
+        ? baseDefense * .1
+        : 0));
+    const baseDamage = Math.max(
+      1,
+      Math.round(attacker.attack * (.85 + Math.random() * .3)
+        * (1 + .2 * (attackCount - 1)) / attackCount * 100 / (100 + defense * 2)),
+    );
+    const smokeReduction = statuses.some(status => status.id === 'smoke')
+      ? Math.max(.1, .3 - (player.character === 'vanitas' && memberState.vanitasPath === 'blessing'
+        ? memberState.vanitasPathRank * .05
+        : 0))
+      : 1;
+    const counterDamageMultiplier = (attacker.counterBuild?.superEffective ? 1.5 : 1)
+      * (attacker.counterBuild?.playerDamageTakenMultiplier || 1);
+    return Math.max(1, Math.round(
+      baseDamage * smokeReduction * (memberState.frenzyTurns > 0 ? 2 : 1) * counterDamageMultiplier,
+    ));
+  }
+
   async function performAutomaticEnemyAttack(attacker) {
     if (findStatusEffect(attacker.statuses, 'stun')) {
       removeStatusEffect(attacker.statuses, 'stun');
@@ -4891,7 +5061,10 @@ export const Game = (() => {
   }
 
   async function enemyTurn() {
-    if (enemy.b) {
+    const resolveEnemyTurn = !party
+      || shouldResolvePartyBossTurn(enemy.b, party.activeIndex, party.players.length);
+    const deferBossTurn = !resolveEnemyTurn;
+    if (enemy.b && !deferBossTurn) {
       bossTurnCount++;
       if (bossTurnCount % 2 === 1 && enemy.counterBuild?.strategies.length) {
         await typeBossMessage(getBossTaunt(), 350);
@@ -4919,12 +5092,30 @@ export const Game = (() => {
       await typeMessage(`Jeanne recupera ${restoredJeanneMana} MP.`);
     }
 
-    if (companion) await companionAttack();
+    if (companion && !deferBossTurn) await companionAttack();
     if (enemy.hp <= 0) {
       await finishPlayerTurn();
       const expiredForm = await expireIsomorphicForm();
       if (expiredForm) renderInterface();
       return win();
+    }
+    if (deferBossTurn) {
+      await finishPlayerTurn({ tickPlayerDamage: true });
+      if (hp <= 0) {
+        if (bag.fen > 0) {
+          bag.fen--;
+          hp = Math.ceil(getMaxHealth() / 2);
+          await typeMessage(`La pluma de fénix devuelve a ${getCharacterName()} a la pelea.`);
+        } else {
+          return lose();
+        }
+      }
+      isomorphicSingularityReady = false;
+      const expiredForm = await expireIsomorphicForm();
+      if (expiredForm) await typeMessage(`${expiredForm.name} se agrieta y vuelve a la forma normal.`);
+      renderInterface();
+      await advancePartyTurn();
+      return;
     }
 
     const enemyIsStunned = stun || findStatusEffect(enemy.statuses, 'stun');
@@ -4943,9 +5134,11 @@ export const Game = (() => {
         ? 'area'
         : mirrorSkillsFire ? 'magical' : 'physical';
     if (bossAttack) {
+      if (party) void partyActionListener?.({ kind: 'boss', name: bossAttack.id });
       await typeBossMessage(localizeStageBossText(bossAttack.line, getDialogueSettings().language), 500);
       await playBossAttackSprite(bossAttack);
     }
+    const partyBossAttack = Boolean(party && enemy.b);
     if (enemyIsStunned) {
       stun = 0;
       removeStatusEffect(enemy.statuses, 'stun');
@@ -4954,12 +5147,29 @@ export const Game = (() => {
       await typeMessage(`${enemy.n} está dormido y no puede actuar.`);
     } else if (activeTransformation === 'isomorphic' && incomingAttackKind === 'physical') {
       await typeMessage('Vanitas se desfasa y el ataque físico atraviesa su forma.');
+      if (partyBossAttack) {
+        const partyDamage = applyBossAttackToOtherPartyMembers(
+          (memberState, player) => Math.max(1, Math.round(
+            calculatePartyMemberIncomingDamage(memberState, player, 1)
+              * (bossAttack?.damageMultiplier || 1),
+          )),
+          incomingAttackKind,
+          bossAttack,
+        );
+        if (!await reportPartyBossAttack(partyDamage)) return;
+      }
     } else if (mirrorSkillsFire) {
       const counterBuild = enemy.counterBuild;
       const skill = counterBuild.mirrorSkills[counterBuild.mirrorIndex % counterBuild.mirrorSkills.length];
       counterBuild.mirrorIndex++;
       const mirrorAttack = getMirrorAttackStats(enemy.attack, mp, getMaxMana());
       const result = applyIncomingDamage(mirrorAttack.damage, false, 'magical');
+      const partyDamage = partyBossAttack
+        ? applyBossAttackToOtherPartyMembers(mirrorAttack.damage, 'magical', {
+          manaDrain: mirrorAttack.manaBurn,
+          applyManaDrainOnBlock: true,
+        })
+        : null;
       if (result.recipient === 'singularity') {
         await playIsomorphicCellEffect('event_horizon_absorb');
       }
@@ -4971,12 +5181,23 @@ export const Game = (() => {
           ? `¡${skill.corruptedName} (${skill.type || counterBuild.mirrorElement || 'Vacío'})! El Horizonte de Sucesos absorbe el ataque.`
           : `¡${skill.corruptedName} (${skill.type || counterBuild.mirrorElement || 'Vacío'})! Drena ${mirrorAttack.manaBurn} MP y te hiere por ${result.damage || 0} PV.`,
       );
+      if (!await reportPartyBossAttack(partyDamage)) return;
     } else if (!hasParryMechanic(currentCharacter)) {
       if (!bossAttack) await typeMessage(`${enemy.n} se lanza contra ${getCharacterName()}.`);
       const incomingDamage = Math.max(1, Math.round(
         calculateIncomingDamage(1) * (bossAttack?.damageMultiplier || 1),
       ));
-      const damageResult = applyIncomingDamage(incomingDamage, true, incomingAttackKind);
+      const damageResult = applyIncomingDamage(incomingDamage, !partyBossAttack, incomingAttackKind);
+      const partyDamage = partyBossAttack
+        ? applyBossAttackToOtherPartyMembers(
+          (memberState, player) => Math.max(1, Math.round(
+            calculatePartyMemberIncomingDamage(memberState, player, 1)
+              * (bossAttack?.damageMultiplier || 1),
+          )),
+          incomingAttackKind,
+          bossAttack,
+        )
+        : null;
       if (damageResult.recipient === 'singularity') {
         await playIsomorphicCellEffect('event_horizon_absorb');
       }
@@ -4985,6 +5206,7 @@ export const Game = (() => {
       setCombatMessage(`${frenzyTurns ? 'Frenesí: ' : ''}${getIncomingDamageMessage(damageResult)}`);
       renderInterface();
       if (bossEffectMessage) await typeBossMessage(bossEffectMessage, 350);
+      if (!await reportPartyBossAttack(partyDamage)) return;
       if (damageResult.recipient === 'companion') {
         await typeMessage(getIncomingDamageMessage(damageResult));
       }
@@ -5004,6 +5226,7 @@ export const Game = (() => {
       lastParrySector = -1;
       await typeMessage(`${bossAttack ? `¡${enemy.n} prepara su golpe!` : `¡${enemy.n} se prepara!`}\nPulsa, toca o usa ${getKeyLabel(getDialogueSettings().keys.parry)} para hacer parry.`, 200);
       let bossAttackEffectApplied = false;
+      const partyAttackEffectsApplied = new Set();
 
       for (let parryIndex = 0; parryIndex < requiredParries; parryIndex++) {
         parryHandler = null; // Descarta entradas atrasadas del parry anterior.
@@ -5033,7 +5256,7 @@ export const Game = (() => {
             types: ['Contundente'],
             skill: 'Parry exitoso',
           }).damage;
-          const damageResult = applyIncomingDamage(Math.ceil(incomingDamage / 2), true, incomingAttackKind);
+          const damageResult = applyIncomingDamage(Math.ceil(incomingDamage / 2), !partyBossAttack, incomingAttackKind);
           if (damageResult.recipient === 'singularity') {
             await playIsomorphicCellEffect('event_horizon_absorb');
           }
@@ -5052,7 +5275,7 @@ export const Game = (() => {
             parryDamage,
           ));
         } else {
-          const damageResult = applyIncomingDamage(incomingDamage, true, incomingAttackKind);
+          const damageResult = applyIncomingDamage(incomingDamage, !partyBossAttack, incomingAttackKind);
           if (damageResult.recipient === 'singularity') {
             await playIsomorphicCellEffect('event_horizon_absorb');
           }
@@ -5067,8 +5290,20 @@ export const Game = (() => {
           setCombatMessage(getParryMessage('miss', damageResult, getIncomingDamageMessage(damageResult)));
         }
 
+        const partyDamage = partyBossAttack && enemy.hp > 0
+          ? applyBossAttackToOtherPartyMembers(
+            (memberState, player) => Math.max(1, Math.round(
+              calculatePartyMemberIncomingDamage(memberState, player, requiredParries)
+                * (bossAttack?.damageMultiplier || 1),
+            )),
+            incomingAttackKind,
+            bossAttack,
+            partyAttackEffectsApplied,
+          )
+          : null;
         renderInterface();
         if (bossEffectMessage) await typeBossMessage(bossEffectMessage, 350);
+        if (!await reportPartyBossAttack(partyDamage)) return;
         if (companionDamageMessage) await typeMessage(companionDamageMessage);
         await waitForDelay(220);
         if (enemy.hp <= 0) {
@@ -5433,11 +5668,19 @@ export const Game = (() => {
     await advancePartyTurn();
   }
 
-  async function lose() {
+  async function lose(defeatedPlayerName = getCharacterName()) {
     lockCombatControls();
-    playAnimation(getElementById('kw'), 'shake');
-    getElementById('kw').classList.add('faint');
-    await typeMessage(`${getCharacterName()} ha caído...`);
+    if (defeatedPlayerName === getCharacterName()) {
+      playAnimation(getElementById('kw'), 'shake');
+      getElementById('kw').classList.add('faint');
+    }
+    await typeMessage(`${defeatedPlayerName} ha caído...`);
+    if (party) {
+      party.finished = true;
+      party.defeated = true;
+      await advancePartyTurn();
+      return;
+    }
     await typeMessage(`Llegaste a la ronda ${level}. Mejor: ${best}.`, 0);
     renderActionMenu([{ t: 'Nueva partida', f: () => start(currentCharacter), k: 1 }]);
   }

@@ -13,7 +13,7 @@ const CHARACTERS = [
   { id: 'varek', name: 'Varek', role: 'Gambler', image: './sprites/gambler.png', sprite: './sprites/gambler.png' },
   { id: 'shooter', name: 'Durzum', role: 'Tirador', image: './sprites/shooterfront.png', sprite: './sprites/shooterback.png' },
 ];
-const POLL_INTERVAL_MS = 500;
+const LOBBY_POLL_INTERVAL_MS = 500;
 
 export function shouldUpdatePartyInput(canAct, roomChanged) {
   return roomChanged || !canAct;
@@ -238,7 +238,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     pickerSignature = '';
     availablePlayers = [];
     sessionStorage.removeItem(SESSION_KEY);
-    if (pollTimer) window.clearInterval(pollTimer);
+    if (pollTimer) window.clearTimeout(pollTimer);
     if (profileChangeTimer) window.clearTimeout(profileChangeTimer);
     if (actionToastTimer) window.clearTimeout(actionToastTimer);
     pollTimer = null;
@@ -368,6 +368,10 @@ export function createLanMultiplayer({ Game, onGameStart }) {
 
   function showPartyAction(action) {
     if (!action || action.playerId === credentials?.playerId) return;
+    if (action.kind === 'boss') {
+      Game.playPartyAction(action);
+      return;
+    }
     const character = CHARACTERS.find(item => item.id === action.character);
     if (!character) return;
 
@@ -418,8 +422,13 @@ export function createLanMultiplayer({ Game, onGameStart }) {
   async function refreshRoom() {
     if (!credentials || polling) return;
     polling = true;
+    let nextPollDelay = room?.status === 'running' ? 0 : LOBBY_POLL_INTERVAL_MS;
     try {
-      const nextRoom = await request(`/api/rooms/${encodeURIComponent(credentials.code)}`, {
+      const roomPath = `/api/rooms/${encodeURIComponent(credentials.code)}`;
+      const path = room?.status === 'running'
+        ? `${roomPath}/events?revision=${lastRevision}&actionRevision=${lastActionRevision ?? 0}`
+        : roomPath;
+      const nextRoom = await request(path, {
         authenticated: true,
       });
       observePartyAction(nextRoom);
@@ -430,6 +439,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       }
       if (!started) report('Conectado a la sala.');
     } catch (error) {
+      nextPollDelay = 1000;
       if (error.status === 403 || error.status === 404) {
         returnToWelcome('La sala ya no está disponible. Puedes crear o unirte a otra partida.');
       } else {
@@ -437,12 +447,16 @@ export function createLanMultiplayer({ Game, onGameStart }) {
       }
     } finally {
       polling = false;
+      if (credentials) {
+        if (pollTimer) window.clearTimeout(pollTimer);
+        pollTimer = window.setTimeout(refreshRoom, nextPollDelay);
+      }
     }
   }
 
   function startPolling() {
-    if (pollTimer) window.clearInterval(pollTimer);
-    pollTimer = window.setInterval(refreshRoom, POLL_INTERVAL_MS);
+    if (pollTimer) window.clearTimeout(pollTimer);
+    pollTimer = null;
     refreshRoom();
   }
 

@@ -122,6 +122,68 @@ export function hasParryMechanic(character) {
   return character === 'solaris';
 }
 
+export function shouldResolvePartyBossTurn(isBoss, activeIndex, playerCount) {
+  if (!Number.isInteger(activeIndex) || !Number.isInteger(playerCount)
+    || playerCount < 1 || activeIndex < 0 || activeIndex >= playerCount) {
+    throw new Error('El turno cooperativo del jefe no es válido.');
+  }
+  return !isBoss || activeIndex === playerCount - 1;
+}
+
+export function applyPartyIncomingDamage(memberState, damage, attackKind) {
+  if (!Number.isFinite(damage) || damage < 0 || !Array.isArray(memberState.playerStatuses)) {
+    throw new Error('El estado de daño cooperativo no es válido.');
+  }
+
+  const statuses = memberState.playerStatuses;
+  if (statuses.some(status => status.id === 'invulnerable')) {
+    return { recipient: 'invulnerable', damage: 0, absorbed: 0 };
+  }
+  if (memberState.activeTransformation === 'isomorphic' && attackKind === 'physical') {
+    return { recipient: 'isomorphic-evade', damage: 0, absorbed: 0 };
+  }
+  if (memberState.isomorphicSingularityReady && attackKind === 'magical') {
+    memberState.isomorphicSingularityReady = false;
+    return { recipient: 'singularity', damage: 0, absorbed: 0 };
+  }
+
+  let remainingDamage = damage;
+  let absorbed = 0;
+  let witchBarrierAbsorbed = 0;
+  const witchBarrier = statuses.find(status => status.id === 'witch-barrier');
+  if (witchBarrier) {
+    witchBarrierAbsorbed = Math.min(remainingDamage, witchBarrier.shield);
+    witchBarrier.shield -= witchBarrierAbsorbed;
+    remainingDamage -= witchBarrierAbsorbed;
+    absorbed += witchBarrierAbsorbed;
+    witchBarrier.label = `Barrera mágica ${witchBarrier.shield} PV`;
+    if (witchBarrier.shield <= 0) statuses.splice(statuses.indexOf(witchBarrier), 1);
+  }
+
+  const barrier = statuses.find(status => status.id === 'barrier');
+  remainingDamage = Math.round(remainingDamage * (1 - (barrier?.reduction || 0) / 100));
+  const barrierAbsorbed = barrier ? Math.min(remainingDamage, barrier.shield) : 0;
+  remainingDamage -= barrierAbsorbed;
+  absorbed += barrierAbsorbed;
+  if (barrier) {
+    barrier.reduction = 0;
+    barrier.shield -= barrierAbsorbed;
+    barrier.label = `Barrera ${barrier.shield} PV`;
+    if (barrier.shield <= 0) statuses.splice(statuses.indexOf(barrier), 1);
+  }
+  if (remainingDamage > 0) memberState.hp -= remainingDamage;
+
+  return {
+    recipient: remainingDamage ? 'player' : absorbed ? 'barrier' : 'player',
+    damage: remainingDamage,
+    absorbed: barrierAbsorbed,
+    totalAbsorbed: absorbed,
+    witchBarrierAbsorbed,
+    barrierBroken: Boolean(barrier && barrier.shield <= 0),
+    witchBarrierBroken: Boolean(witchBarrier && witchBarrier.shield <= 0),
+  };
+}
+
 export function applyPartyDeckCardEffect(memberState, effect) {
   if (effect.type === 'heal') {
     memberState.hp = Math.min(effect.maxHealth, memberState.hp + effect.amount);

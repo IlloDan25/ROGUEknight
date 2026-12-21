@@ -1,3 +1,4 @@
+import threading
 import unittest
 
 from server import RoomError, RoomStore
@@ -322,6 +323,16 @@ class RoomStoreTests(unittest.TestCase):
                 invalid_state,
             )
 
+        defeated_without_finish = self.party_snapshot(guest, 0, 1)
+        defeated_without_finish["defeated"] = True
+        with self.assertRaisesRegex(RoomError, "debe estar finalizada"):
+            self.rooms.start(
+                self.code,
+                self.host["playerId"],
+                self.host["token"],
+                defeated_without_finish,
+            )
+
         self.rooms.start(
             self.code,
             self.host["playerId"],
@@ -402,6 +413,75 @@ class RoomStoreTests(unittest.TestCase):
                 [],
                 "Acción inválida",
             )
+
+    def test_room_event_wait_returns_after_an_action_is_published(self):
+        guest = self.join_guest()
+        started = self.rooms.start(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            self.party_snapshot(guest, 0, 1),
+        )
+        waiting = threading.Event()
+        results = []
+        original_wait_for = self.rooms.changed.wait_for
+
+        def wait_for_update(predicate, timeout=None):
+            waiting.set()
+            return original_wait_for(predicate, timeout)
+
+        self.rooms.changed.wait_for = wait_for_update
+        worker = threading.Thread(target=lambda: results.append(self.rooms.wait_for_update(
+            self.code,
+            guest["playerId"],
+            guest["token"],
+            started["revision"],
+            started["actionRevision"],
+            timeout=1,
+        )))
+        worker.start()
+        self.assertTrue(waiting.wait(1))
+        self.rooms.publish_action(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            "boss",
+            "custodia-tajo",
+        )
+        worker.join(1)
+
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["action"]["name"], "custodia-tajo")
+        self.assertEqual(results[0]["actionRevision"], started["actionRevision"] + 1)
+
+        waiting.clear()
+        sync_state = {
+            **started["state"],
+            "activeIndex": 1,
+            "world": {"level": 2},
+        }
+        sync_worker = threading.Thread(target=lambda: results.append(self.rooms.wait_for_update(
+            self.code,
+            guest["playerId"],
+            guest["token"],
+            results[0]["revision"],
+            results[0]["actionRevision"],
+            timeout=1,
+        )))
+        sync_worker.start()
+        self.assertTrue(waiting.wait(1))
+        self.rooms.sync(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            sync_state,
+        )
+        sync_worker.join(1)
+
+        self.assertFalse(sync_worker.is_alive())
+        self.assertEqual(results[1]["state"]["world"]["level"], 2)
+        self.assertEqual(results[1]["activePlayerId"], guest["playerId"])
 
     def test_active_varek_player_can_publish_a_validated_card_draw(self):
         self.rooms.update_profile(self.code, self.host["playerId"], self.host["token"], "Host", "varek")

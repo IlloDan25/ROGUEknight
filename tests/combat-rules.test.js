@@ -13,6 +13,8 @@ import {
   getInitialRouteState,
   hasParryMechanic,
   getParryMessage,
+  shouldResolvePartyBossTurn,
+  applyPartyIncomingDamage,
   getShooterAimBonusPercent,
   getStolenBuffPower,
   getVarekStarterDamageMultiplier,
@@ -483,6 +485,32 @@ test('only Solaris uses the parry mechanic', () => {
   for (const character of ['solaris', 'jeanne', 'vanitas', 'varek', 'shooter']) {
     equal(hasParryMechanic(character), character === 'solaris');
   }
+});
+
+test('co-op bosses act once after the last player while regular enemies keep per-player turns', () => {
+  equal(shouldResolvePartyBossTurn(true, 0, 2), false);
+  equal(shouldResolvePartyBossTurn(true, 1, 2), true);
+  equal(shouldResolvePartyBossTurn(true, 2, 3), true);
+  equal(shouldResolvePartyBossTurn(false, 0, 3), true);
+});
+
+test('co-op boss damage respects each member’s own invulnerability and barriers', () => {
+  const warded = {
+    hp: 50,
+    playerStatuses: [{ id: 'witch-barrier', label: '', shield: 8, maxShield: 8 }],
+  };
+  const result = applyPartyIncomingDamage(warded, 12, 'area');
+  equal(result.witchBarrierAbsorbed, 8);
+  equal(result.damage, 4);
+  equal(warded.hp, 46);
+  equal(warded.playerStatuses.length, 0);
+
+  const protectedMember = {
+    hp: 20,
+    playerStatuses: [{ id: 'invulnerable', label: '' }],
+  };
+  equal(applyPartyIncomingDamage(protectedMember, 12, 'physical').recipient, 'invulnerable');
+  equal(protectedMember.hp, 20);
 });
 
 test('Varek shares the healing, shield, and attack buff cards with party members', () => {
