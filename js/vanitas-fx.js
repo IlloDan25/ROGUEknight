@@ -921,6 +921,41 @@ export function getVanitasEffectTier(skill) {
   return clamp(skill.tier ?? Math.floor((skill.p || 0) / 13), 0, 3);
 }
 
+export function getVanitasSpriteAnimation(skill) {
+  if (!Number.isInteger(skill?.line) || skill.line < 0 || skill.line > 3
+    || !Number.isInteger(skill.tier) || skill.tier < 0 || skill.tier > 3) {
+    return null;
+  }
+
+  const tier = skill.tier;
+  const phases = [];
+  const addPhase = (element, prefix, frameCount, frameMs, glow) => {
+    phases.push({ element, prefix, frameCount, frameMs, glow });
+  };
+  const bachiGlow = ['#9cc3d9', '#b8b0f0', '#cee4f0', '#ffffff'];
+  const bookHitGlow = ['#8f86d8', '#8f86d8', '#ffd66e', '#ffd66e'];
+
+  if (skill.line === 0) {
+    addPhase('fx', `bachi${tier}`, 10, 56, bachiGlow[tier]);
+  } else if (skill.line === 1) {
+    addPhase('fk', `bookcast${tier}`, 10, 62, ['#8f86d8', '#8f86d8', '#8f86d8', '#ffd66e'][tier]);
+    addPhase('fx', `bookhit${tier}`, 10, 62, bookHitGlow[tier]);
+  } else if (skill.line === 2) {
+    if (tier === 3) addPhase('fk', 'cordscast3', 10, 58, '#e02a3c');
+    addPhase('fx', `cords${tier}`, 12, 58, ['#cfd6e2', '#cfd6e2', '#e8a0a8', '#e02a3c'][tier]);
+  } else {
+    addPhase('fx', `rewrite${tier}`, 12, 66, ['#8f86d8', '#8f86d8', '#cee4f0', '#ffffff'][tier]);
+  }
+
+  const castPhase = phases[0].element === 'fk' ? phases[0] : null;
+  return {
+    phases,
+    impactDelay: castPhase
+      ? castPhase.frameCount * castPhase.frameMs
+      : phases.reduce((duration, phase) => duration + phase.frameCount * phase.frameMs, 0),
+  };
+}
+
 export function getVanitasEffectPalette(skill, kind) {
   if (kind === 'crimson' || kind === 'barbs') return FX_PALETTES.blood;
   if (kind === 'rewrite') return FX_PALETTES.void;

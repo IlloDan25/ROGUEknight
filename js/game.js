@@ -65,7 +65,7 @@ import {
 } from './data/stage-bosses.js';
 import { restoreSaveStatuses } from './data/save-rules.js';
 import { getSkillTreeLayout } from './data/skill-tree-layout.js';
-import { playVanitasEffect } from './vanitas-fx.js';
+import { getVanitasSpriteAnimation, playVanitasEffect } from './vanitas-fx.js';
 import { getDialogueSettings, translateDialogue } from './dialogue-settings.js';
 import {
   MONSTER_CLASSES,
@@ -426,6 +426,41 @@ export const Game = (() => {
 
   function playCombatEffect(skill) {
     if (currentCharacter === 'vanitas') {
+      const spriteAnimation = getVanitasSpriteAnimation(skill);
+      if (spriteAnimation) {
+        const run = ++vanitasSpriteRun;
+        const playPhase = phaseIndex => {
+          if (run !== vanitasSpriteRun) return;
+          const phase = spriteAnimation.phases[phaseIndex];
+          const effectElement = getElementById(phase.element);
+          const frameRun = Number(effectElement.dataset.frameRun || 0) + 1;
+          effectElement.dataset.frameRun = String(frameRun);
+          effectElement.classList.remove('fxon', 'fxspr');
+          const frameImage = document.createElement('img');
+          frameImage.className = 'combat-effect-sprite combat-effect-pixel';
+          frameImage.alt = '';
+          effectElement.replaceChildren(frameImage);
+          effectElement.style.setProperty('--fx-glow', phase.glow);
+          effectElement.style.setProperty('--fx-scale', 1);
+          effectElement.style.setProperty('--fx-total', `${phase.frameCount * phase.frameMs}ms`);
+
+          let frameIndex = 0;
+          const showNextFrame = () => {
+            if (run !== vanitasSpriteRun || effectElement.dataset.frameRun !== String(frameRun)) return;
+            frameImage.src = `${COMBAT_EFFECT_BASE_URL}${phase.prefix}_${frameIndex}.png`;
+            frameIndex++;
+            if (frameIndex < phase.frameCount) setTimeout(showNextFrame, phase.frameMs);
+          };
+          showNextFrame();
+          playAnimation(effectElement, 'fxspr');
+          if (phaseIndex + 1 < spriteAnimation.phases.length) {
+            setTimeout(() => playPhase(phaseIndex + 1), phase.frameCount * phase.frameMs);
+          }
+        };
+        playPhase(0);
+        return spriteAnimation.impactDelay;
+      }
+
       const impactDelay = playVanitasEffect(skill, {
         caster: getElementById('fk'),
         target: getElementById('fx'),
@@ -1006,6 +1041,7 @@ export const Game = (() => {
   let partyProgressionPromptOpen = false;
   let partyStateListener = null;
   let partyActionListener = null;
+  let vanitasSpriteRun = 0;
   try {
     best = Number(localStorage.getItem('kr')) || 0;
   } catch {}

@@ -33,7 +33,10 @@ import {
 } from '../js/data/combat-rules.js?test-suite=v9';
 import { createRunTracker } from '../js/run-tracker.js?test-suite=v1';
 import { getSkillTreeLayout } from '../js/data/skill-tree-layout.js?test-suite=v1';
-import { getVanitasEffectKind } from '../js/vanitas-fx.js?test-suite=v1';
+import {
+  getVanitasEffectKind,
+  getVanitasSpriteAnimation,
+} from '../js/vanitas-fx.js?test-suite=v1';
 import { restoreSaveStatuses } from '../js/data/save-rules.js?test-suite=v1';
 import {
   JEANNE_SKILLS,
@@ -202,6 +205,29 @@ test('Vanitas skills select their tailored effects and preserve cinematic fallba
   equal(getVanitasEffectKind({ t: 'book', book: true, cinematic: true }), null);
   equal(getVanitasEffectKind({ t: 'mag', isomorphicCell: 'entropy' }), null);
   equal(getVanitasEffectKind({ t: 'fis', meteor: true }), null);
+});
+
+test('Vanitas starter lines use their tiered sprite frames and staged cast effects', () => {
+  const bachi = getVanitasSpriteAnimation({ line: 0, tier: 2 });
+  equal(bachi.phases[0].prefix, 'bachi2');
+  equal(bachi.phases[0].element, 'fx');
+  equal(bachi.phases[0].frameCount, 10);
+  equal(bachi.impactDelay, 560);
+
+  const book = getVanitasSpriteAnimation({ line: 1, tier: 3 });
+  equal(book.phases.map(phase => phase.prefix).join(','), 'bookcast3,bookhit3');
+  equal(book.phases.map(phase => phase.element).join(','), 'fk,fx');
+  equal(book.impactDelay, 620);
+
+  const requiem = getVanitasSpriteAnimation({ line: 2, tier: 3 });
+  equal(requiem.phases.map(phase => phase.prefix).join(','), 'cordscast3,cords3');
+  equal(requiem.impactDelay, 580);
+
+  const rewrite = getVanitasSpriteAnimation({ line: 3, tier: 1 });
+  equal(rewrite.phases[0].prefix, 'rewrite1');
+  equal(rewrite.phases[0].frameCount, 12);
+  equal(getVanitasSpriteAnimation({ line: 4, tier: 0 }), null);
+  equal(getVanitasSpriteAnimation({ line: 0 }), null);
 });
 
 test('health bars remain visible while a high-health enemy has any HP left', () => {
