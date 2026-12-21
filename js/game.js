@@ -2349,11 +2349,20 @@ export const Game = (() => {
     element.classList.add(className);
   }
 
-  function showActionDetails(description, damage, cooldown = null) {
+  function showActionDetails(description, damage, cooldown = null, metadata = {}) {
     const descriptionOutput = getElementById('dsc');
     const content = document.createElement('span');
     content.className = 'description-cascade-content';
-    content.textContent = description;
+    if (metadata.name) {
+      const title = document.createElement('strong');
+      title.className = 'coop-action-tooltip-title';
+      title.textContent = metadata.name;
+      const copy = document.createElement('span');
+      copy.textContent = description;
+      content.append(title, copy);
+    } else {
+      content.textContent = description;
+    }
     descriptionOutput.replaceChildren(content);
     descriptionOutput.classList.remove('description-cascade');
     requestAnimationFrame(() => {
@@ -2370,6 +2379,8 @@ export const Game = (() => {
     getElementById('coop-action-cooldown').textContent = cooldown
       ? `CD ${cooldown}`
       : 'CD —';
+    getElementById('coop-action-tooltip-type').textContent = `Tipo ${metadata.type || '—'}`;
+    getElementById('coop-action-tooltip-cost').textContent = `Coste ${metadata.cost || '—'}`;
   }
 
   function addStatusEffect(effects, effect) {
@@ -2551,6 +2562,7 @@ export const Game = (() => {
     const finalBossHud = getElementById('final-boss-hud');
     finalBossHud.hidden = !isFinalBoss && !stageBoss;
     finalBossHud.dataset.theme = stageBoss?.theme || 'final';
+    finalBossHud.dataset.boss = isFinalBoss ? 'tarrasque' : stageBoss?.id || '';
     const bossName = getElementById('final-boss-name');
     const bossPhase = getElementById('boss-phase-label');
     if (isFinalBoss || stageBoss) {
@@ -2574,6 +2586,7 @@ export const Game = (() => {
       getElementById('boss-round-label').textContent = stageBoss
         ? `${roundLabels[language]} · ${ZONES[getZoneIndex()].z}`
         : '';
+      getElementById('boss-hp-value').textContent = `${Math.max(0, enemy.hp)} / ${enemy.mx}`;
       finalBossHud.dataset.phase = enemy.phaseTwo ? '2' : '1';
       updateBar('final-boss-hpbar', enemy.hp / enemy.mx);
     }
@@ -2581,13 +2594,15 @@ export const Game = (() => {
     getElementById('zn').textContent = ZONES[getZoneIndex()].z;
     getElementById('enm').textContent = `${enemy.n} · ${enemy.cl}`;
     getElementById('enl').textContent = `Nv${level}`;
-    updateBar('ebar', enemy.hp / enemy.mx, 1);
+    getElementById('enemy-primary-hp-value').textContent = `${Math.max(0, enemy.hp)} / ${enemy.mx}`;
+    updateBar('ebar', enemy.hp / enemy.mx);
     const secondaryTarget = getElementById('enemy-target-secondary');
     secondaryTarget.hidden = !additionalEnemy;
     if (additionalEnemy) {
       getElementById('enm2').textContent = `${additionalEnemy.n} · ${additionalEnemy.cl}`;
       getElementById('enl2').textContent = `Nv${level}`;
-      updateBar('ebar2', additionalEnemy.hp / additionalEnemy.mx, 1);
+      getElementById('enemy-secondary-hp-value').textContent = `${Math.max(0, additionalEnemy.hp)} / ${additionalEnemy.mx}`;
+      updateBar('ebar2', additionalEnemy.hp / additionalEnemy.mx);
     }
     const primaryTarget = getElementById('enemy-target-primary');
     primaryTarget.classList.add('is-active');
@@ -2851,9 +2866,92 @@ export const Game = (() => {
     return code;
   }
 
+  function layoutSkillFan(grid) {
+    const buttons = [...grid.querySelectorAll('.coop-action')];
+    if (!buttons.length || grid.clientWidth === 0) return;
+
+    const compactFan = [
+      [[0, 0]],
+      [[-25, 0], [25, 8]],
+      [[-50, 0], [0, 8], [50, 16]],
+      [[-70, 0], [-20, 8], [30, 16], [80, 24]],
+    ][buttons.length - 1];
+    const fanPositions = compactFan || buttons.map((_, index) => [
+      (index - (buttons.length - 1) / 2) * 50,
+      buttons.length > 1 ? index / (buttons.length - 1) * 24 : 0,
+    ]);
+    const offsets = fanPositions.map(([offset]) => offset);
+    const fanHeight = Math.max(180, 68 + Math.max(...offsets) - Math.min(...offsets));
+    grid.style.height = `${fanHeight}px`;
+
+    buttons.forEach((button, index) => {
+      const [offset, angle] = fanPositions[index];
+      button.style.setProperty('--fan-offset-y', `${offset}px`);
+      button.style.setProperty('--fan-angle', `${angle}deg`);
+      button.style.zIndex = button.classList.contains('is-selected') ? '100' : String(index + 1);
+    });
+
+    const dock = grid.closest('.coop-action-dock');
+    const actor = document.querySelector('.scene #kw');
+    const root = getElementById('c');
+    if (!dock || !root) return;
+    const dockRect = dock.getBoundingClientRect();
+    const rootRect = root.getBoundingClientRect();
+    const actorRect = actor?.getBoundingClientRect();
+    const gridWidth = grid.offsetWidth;
+    const buttonHeight = buttons[0].getBoundingClientRect().height || 36;
+    const preferredLeft = actorRect
+      ? actorRect.right - dockRect.left + 12
+      : dockRect.width * .4;
+    const left = Math.max(8, Math.min(preferredLeft, dockRect.width - gridWidth - 8));
+    grid.style.left = `${left}px`;
+    grid.style.right = 'auto';
+    if (actorRect) {
+      let actorCenterY = actorRect.top + actorRect.height * .55;
+      const partyHud = root.querySelector('.coop-party-hud');
+      const partyRect = partyHud?.hidden ? null : partyHud?.getBoundingClientRect();
+      const fanBottomExtent = Math.max(...fanPositions.map(([offset, angle]) => {
+        const radians = Math.abs(angle) * Math.PI / 180;
+        const rotatedHeightFromPivot = gridWidth * Math.sin(radians)
+          + buttonHeight * Math.cos(radians) / 2;
+        return offset + rotatedHeightFromPivot;
+      }));
+      const fanRight = dockRect.left + left + gridWidth;
+      if (partyRect && dockRect.left + left < partyRect.right && fanRight > partyRect.left) {
+        actorCenterY = Math.min(
+          actorCenterY,
+          partyRect.top - 8 - fanBottomExtent,
+        );
+      }
+      grid.style.bottom = `${Math.max(0, dockRect.bottom - actorCenterY - fanHeight / 2)}px`;
+    }
+
+    const selected = grid.querySelector('.coop-action.is-selected') || buttons[0];
+    const tooltip = getElementById('dsc');
+    const tooltipMeta = document.querySelector('.coop-action-tooltip-meta');
+    const tooltipWidth = Math.min(320, rootRect.width - 24);
+    const fanRect = grid.getBoundingClientRect();
+    const tooltipLeft = Math.max(
+      8,
+      Math.min(fanRect.left - dockRect.left, dockRect.width - tooltipWidth - 8),
+    );
+    let tooltipTop = fanRect.top - dockRect.top
+      - (tooltip?.offsetHeight || 96) - (tooltipMeta?.offsetHeight || 24) - 12;
+    const minTooltipTop = rootRect.top + 8 - dockRect.top;
+    const maxTooltipTop = rootRect.bottom - dockRect.top
+      - (tooltip?.offsetHeight || 96) - (tooltipMeta?.offsetHeight || 24) - 8;
+    tooltipTop = Math.max(minTooltipTop, Math.min(tooltipTop, maxTooltipTop));
+    tooltip?.style.setProperty('--skill-tooltip-left', `${tooltipLeft}px`);
+    tooltip?.style.setProperty('--skill-tooltip-top', `${tooltipTop}px`);
+    tooltipMeta?.style.setProperty('--skill-tooltip-left', `${tooltipLeft}px`);
+    tooltipMeta?.style.setProperty('--skill-tooltip-meta-top', `${tooltipTop + (tooltip?.offsetHeight || 82) + 5}px`);
+  }
+
   function renderActionMenu(items, menuVariant = '', { allowWhenPartyTurnLocked = false } = {}) {
     const grid = getElementById('grid');
     grid.classList.toggle('grimoire-menu', menuVariant === 'grimoire');
+    const isSkillFan = menuVariant === 'skill-fan';
+    grid.classList.toggle('skill-fan', isSkillFan);
     let menuItems = [...items];
     const target = enemy?.counterBuild?.malwareTarget;
     if (target?.kind === 'skill' && items.some(item => item.sabotageId === target.id)
@@ -2876,6 +2974,7 @@ export const Game = (() => {
     }, index) => {
       const button = document.createElement('button');
       button.type = 'button';
+    button.dataset.menuIndex = String(index);
       const actionType = /apoyo|curación|barrera|escudo|recurso/i.test(`${label} ${subtitle}`)
         ? 'support'
         : /mixto|híbrido/i.test(`${label} ${subtitle}`)
@@ -2884,10 +2983,49 @@ export const Game = (() => {
             ? 'magic'
             : 'physical';
       button.classList.add('coop-action', `coop-action--${actionType}`);
+      button.classList.add(`coop-action--sprite-${String((index % 4) + 1).padStart(2, '0')}`);
       const shortcut = index < 4
-        ? `<kbd>${getKeyLabel(getDialogueSettings().keys[`skill${index + 1}`])}</kbd>`
+        ? getKeyLabel(getDialogueSettings().keys[`skill${index + 1}`])
         : '';
-      button.innerHTML = `<span class="coop-action-title">${shortcut}${label}</span>${subtitle ? `<small>${subtitle}</small>` : ''}`;
+      const actionCopy = document.createElement('span');
+      actionCopy.className = 'coop-action-copy';
+      const actionTitle = document.createElement('span');
+      actionTitle.className = 'coop-action-title';
+      const labelContent = document.createElement('span');
+      labelContent.innerHTML = label;
+      const embeddedIcon = labelContent.querySelector('.ic');
+      if (embeddedIcon) {
+        embeddedIcon.setAttribute('aria-hidden', 'true');
+        button.append(embeddedIcon);
+      } else {
+        const actionIcon = document.createElement('img');
+        actionIcon.className = 'coop-action-icon';
+        actionIcon.alt = '';
+        actionIcon.setAttribute('aria-hidden', 'true');
+        actionIcon.src = `./sprites/ui/icons/icon_${{
+          physical: 'sword',
+          magic: 'fire',
+          mixed: 'sparkle',
+          support: 'shield',
+        }[actionType]}.png`;
+        button.append(actionIcon);
+      }
+      if (shortcut) {
+        const key = document.createElement('kbd');
+        key.textContent = shortcut;
+        actionTitle.append(key);
+      }
+      const actionLabel = document.createElement('span');
+      actionLabel.className = 'coop-action-label';
+      actionLabel.textContent = labelContent.textContent.trim();
+      actionTitle.append(actionLabel);
+      actionCopy.append(actionTitle);
+      if (subtitle) {
+        const actionSubtitle = document.createElement('small');
+        actionSubtitle.textContent = subtitle;
+        actionCopy.append(actionSubtitle);
+      }
+      button.append(actionCopy);
       button.dataset.shortcut = index < 4 ? String(index + 1) : '';
       button.dataset.actionType = actionType;
       const costs = [
@@ -2915,6 +3053,14 @@ export const Game = (() => {
         }
         button.append(costPips);
       }
+      if (isSkillFan) {
+        const cursor = document.createElement('img');
+        cursor.className = 'coop-action-cursor';
+        cursor.src = './sprites/ui/cursors/cursor_arrow_01.png';
+        cursor.alt = '';
+        cursor.setAttribute('aria-hidden', 'true');
+        button.append(cursor);
+      }
       const sabotaged = isCounterBuildActionJammed(sabotageKind, sabotageId);
       button.dataset.actionDisabled = String(Boolean(isDisabled) && !sabotaged);
       button.disabled = button.dataset.actionDisabled === 'true'
@@ -2930,19 +3076,67 @@ export const Game = (() => {
       if (onHover) button.onmouseenter = button.onfocus = onHover;
       return button;
     }));
+
+    if (isSkillFan) {
+      const firstAction = [...grid.querySelectorAll('.coop-action')].find(button => !button.disabled);
+      firstAction?.classList.add('is-selected');
+      requestAnimationFrame(() => {
+        layoutSkillFan(grid);
+        firstAction?.focus({ preventScroll: true });
+      });
+    }
   }
 
   const actionGrid = getElementById('grid');
   const actionDock = document.querySelector('.coop-action-dock');
+  actionGrid.addEventListener('keydown', event => {
+    if (!actionGrid.classList.contains('skill-fan')) return;
+    const directions = {
+      ArrowLeft: -1,
+      ArrowUp: -1,
+      ArrowRight: 1,
+      ArrowDown: 1,
+    };
+    const direction = directions[event.key];
+    if (!direction) return;
+
+    const buttons = [...actionGrid.querySelectorAll('.coop-action:not(:disabled)')];
+    if (buttons.length < 2) return;
+    const currentIndex = buttons.indexOf(document.activeElement);
+    const nextIndex = currentIndex < 0
+      ? 0
+      : (currentIndex + direction + buttons.length) % buttons.length;
+    event.preventDefault();
+    buttons[nextIndex].focus();
+  });
   actionGrid.addEventListener('pointerover', event => {
-    if (event.target.closest('.coop-action')) actionDock.classList.add('has-action-tooltip');
+    const action = event.target.closest('.coop-action');
+    if (action) {
+      if (actionGrid.classList.contains('skill-fan')) {
+        actionGrid.querySelector('.coop-action.is-selected')?.classList.remove('is-selected');
+        action.classList.add('is-selected');
+        layoutSkillFan(actionGrid);
+      }
+      actionDock.classList.add('has-action-tooltip');
+    }
   });
   actionGrid.addEventListener('pointerout', event => {
     if (!event.relatedTarget?.closest('.coop-action')) actionDock.classList.remove('has-action-tooltip');
   });
-  actionGrid.addEventListener('focusin', () => actionDock.classList.add('has-action-tooltip'));
+  actionGrid.addEventListener('focusin', event => {
+    const action = event.target.closest('.coop-action');
+    if (action && actionGrid.classList.contains('skill-fan')) {
+      actionGrid.querySelector('.coop-action.is-selected')?.classList.remove('is-selected');
+      action.classList.add('is-selected');
+      layoutSkillFan(actionGrid);
+    }
+    actionDock.classList.add('has-action-tooltip');
+  });
   actionGrid.addEventListener('focusout', event => {
     if (!event.relatedTarget?.closest('.coop-action')) actionDock.classList.remove('has-action-tooltip');
+  });
+  window.addEventListener('resize', () => {
+    if (actionGrid.classList.contains('skill-fan')) layoutSkillFan(actionGrid);
   });
 
   function isCounterBuildActionJammed(kind, id) {
@@ -3137,6 +3331,7 @@ export const Game = (() => {
     const liveState = getCurrentSaveState();
     document.querySelector('.scene').classList.toggle('has-party', Boolean(party));
     formation.classList.toggle('is-solo', players.length === 1);
+    formation.dataset.memberCount = String(players.length);
     formation.hidden = false;
     formation.replaceChildren(...players.map(player => {
       const active = player.id === activePlayerId;
@@ -3171,40 +3366,61 @@ export const Game = (() => {
       name.textContent = player.name;
       const role = document.createElement('span');
       role.className = 'coop-member-role';
-      role.textContent = characters[player.character].name;
+      role.textContent = player.name === characters[player.character].name
+        ? (active ? 'Turno activo' : 'En espera')
+        : characters[player.character].name;
       heading.append(name, role);
 
       const health = document.createElement('div');
-      health.className = 'coop-member-health';
-      const healthTrack = document.createElement('span');
-      healthTrack.className = 'coop-member-health-track';
-      healthTrack.setAttribute('role', 'progressbar');
-      healthTrack.setAttribute('aria-label', `${player.name} HP`);
-      healthTrack.setAttribute('aria-valuemin', '0');
-      healthTrack.setAttribute('aria-valuemax', String(memberMaxHealth));
-      healthTrack.setAttribute('aria-valuenow', String(Math.max(0, memberState.hp)));
-      const healthFill = document.createElement('i');
-      healthFill.style.width = `${Math.max(0, Math.min(1, memberState.hp / memberMaxHealth)) * 100}%`;
-      healthTrack.append(healthFill);
-      const healthValue = document.createElement('span');
-      healthValue.className = 'coop-member-health-value';
-      healthValue.textContent = `${Math.max(0, memberState.hp)}/${memberMaxHealth}`;
-      health.append(healthTrack, healthValue);
+      health.className = 'coop-member-health coop-member-resource-line';
+      const createBar = (type, label, value, maximum) => {
+        const safeValue = Math.max(0, value);
+        const line = document.createElement('div');
+        line.className = `rk-bar-line rk-bar-line--${type}`;
+        const track = document.createElement('div');
+        track.className = `rk-bar-frame rk-bar-frame--${type}`;
+        track.setAttribute('role', 'progressbar');
+        track.setAttribute('aria-label', `${player.name} ${label}`);
+        track.setAttribute('aria-valuemin', '0');
+        track.setAttribute('aria-valuemax', String(maximum));
+        track.setAttribute('aria-valuenow', String(safeValue));
+        const inner = document.createElement('div');
+        inner.className = 'rk-bar-inner';
+        const fill = document.createElement('div');
+        fill.className = 'rk-bar-fill';
+        fill.style.width = `${Math.max(0, Math.min(1, safeValue / maximum)) * 100}%`;
+        inner.append(fill);
+        track.append(inner);
+        const text = document.createElement('span');
+        text.className = 'rk-bar-value';
+        text.textContent = `${safeValue} / ${maximum}${type === 'mp' ? ' MP' : ''}`;
+        line.append(track, text);
+        return line;
+      };
+      health.append(createBar('hp', 'HP', memberState.hp, memberMaxHealth));
 
       const resources = document.createElement('div');
       resources.className = 'coop-member-resources';
       resources.setAttribute('aria-label', `${resource.value} de ${resource.maximum} ${resource.label}`);
-      const filledPips = Math.round(Math.max(0, resource.value) / resource.maximum * 5);
-      for (let index = 0; index < 5; index++) {
-        const pip = document.createElement('i');
-        pip.className = `coop-resource-pip${index < filledPips ? ' is-filled' : ''}`;
-        pip.setAttribute('aria-hidden', 'true');
-        resources.append(pip);
+      if (player.character === 'shooter') {
+        resources.classList.add('coop-member-resource-line');
+        const filledPips = Math.round(
+          Math.max(0, Math.min(resource.maximum, resource.value)) / resource.maximum * 5,
+        );
+        for (let index = 0; index < 5; index++) {
+          const pip = document.createElement('i');
+          pip.className = `coop-resource-pip ${index === 0 ? 'coop-resource-pip--diamond' : 'coop-resource-pip--square'}${index < filledPips ? ' is-filled' : ''}`;
+          pip.setAttribute('aria-hidden', 'true');
+          resources.append(pip);
+        }
+        const resourceValue = document.createElement('span');
+        resourceValue.className = 'coop-resource-value';
+        resourceValue.textContent = `${resource.value}/${resource.maximum} ${resource.label}`;
+        resources.append(resourceValue);
+      } else {
+        resources.classList.add('coop-member-resource-line');
+        resources.append(createBar('mp', 'MP', resource.value, resource.maximum));
       }
-      const resourceValue = document.createElement('span');
-      resourceValue.className = 'coop-resource-value';
-      resourceValue.textContent = `${resource.value}/${resource.maximum} ${resource.label}`;
-      resources.append(resourceValue);
 
       const statuses = document.createElement('div');
       statuses.className = 'coop-member-statuses';
@@ -3225,8 +3441,12 @@ export const Game = (() => {
         icon.title = icon.alt;
         statuses.append(icon);
       }
-      details.append(heading, health, resources, statuses);
-      wrapper.append(portrait, details);
+      heading.append(statuses);
+      details.append(heading, health, resources);
+      const portraitFrame = document.createElement('div');
+      portraitFrame.className = 'coop-member-portrait-frame';
+      portraitFrame.append(portrait);
+      wrapper.append(portraitFrame, details);
       return wrapper;
     }));
   }
@@ -3241,36 +3461,46 @@ export const Game = (() => {
     const activeIndex = party?.activeIndex || 0;
     const orderedPlayers = [...players.slice(activeIndex), ...players.slice(0, activeIndex)];
     const nodes = [];
-    const addActor = (name, image, { active = false, enemyActor = false } = {}) => {
+    const addActor = (name, { active = false, enemyActor = false, sprite = '' } = {}) => {
       const item = document.createElement('li');
       item.className = `coop-turn-node${active ? ' is-active' : ''}${enemyActor ? ' is-enemy' : ''}`;
       item.title = name;
       item.setAttribute('aria-label', name);
-      const portrait = document.createElement('img');
-      portrait.src = image;
-      portrait.alt = '';
-      portrait.setAttribute('aria-hidden', 'true');
-      item.append(portrait);
+      if (sprite) {
+        const portrait = document.createElement('img');
+        portrait.className = 'coop-turn-portrait';
+        portrait.src = sprite;
+        portrait.alt = '';
+        portrait.setAttribute('aria-hidden', 'true');
+        item.append(portrait);
+      }
       nodes.push(item);
     };
-    const playerSprites = {
-      solaris: './sprites/knight.png',
-      jeanne: './sprites/witch.png',
-      vanitas: './sprites/bard.png',
-      varek: './sprites/gambler.png',
-      shooter: './sprites/shooterback.png',
-    };
     orderedPlayers.forEach((player, index) => {
-      addActor(player.name, playerSprites[player.character], { active: index === 0 });
+      const member = [...getElementById('party-members').querySelectorAll('.coop-member')]
+        .find(card => card.dataset.playerId === player.id);
+      const sprite = member?.querySelector('.coop-member-portrait')?.src || '';
+      addActor(player.name, { active: index === 0, sprite });
       if (!enemy?.b && index === 0) {
-        addActor(enemy?.n || 'Enemigo', getElementById('eimg').src, { enemyActor: true });
+        addActor(enemy?.n || 'Enemigo', {
+          enemyActor: true,
+          sprite: getElementById('eimg').currentSrc || getElementById('eimg').src,
+        });
         if (additionalEnemy) {
-          addActor(additionalEnemy.n, getElementById('eimg2').src, { enemyActor: true });
+          const secondEnemyImage = getElementById('eimg2');
+          addActor(additionalEnemy.n, {
+            enemyActor: true,
+            sprite: secondEnemyImage.currentSrc || secondEnemyImage.src,
+          });
         }
       }
     });
     if (enemy?.b) {
-      addActor(enemy.n, getElementById('eimg').src, { enemyActor: true });
+      const enemyImage = getElementById('eimg');
+      addActor(enemy.n, {
+        enemyActor: true,
+        sprite: enemyImage.currentSrc || enemyImage.src,
+      });
     }
     order.replaceChildren(...nodes);
   }
@@ -3548,6 +3778,12 @@ export const Game = (() => {
         `${Math.max(1, Math.round(
           (getPhysicalAttack() + getMagicAttack() * .5) * getAffinityMultiplier(enemy, 'Blanco'),
         ))} daño base`,
+        null,
+        {
+          name: skill.n,
+          type: skill.t || 'Blanco',
+          cost: '0 MP',
+        },
       ),
     }));
   }
@@ -3733,7 +3969,7 @@ export const Game = (() => {
     getElementById('bagb').disabled = activeTransformation === 'isomorphic';
 
     if (activeTransformation === 'isomorphic') {
-      renderActionMenu(createIsomorphicCellActions(skill => castSkill(skill)));
+      renderActionMenu(createIsomorphicCellActions(skill => castSkill(skill)), 'skill-fan');
       saveAvailable = true;
       getElementById('return-menu').disabled = true;
       return;
@@ -3759,8 +3995,16 @@ export const Game = (() => {
           || (ammoCost > 0 && shooterAmmo < ammoCost) || rewriteBlocked,
         f: () => castSkill(skill),
         h: () => {
+          const cost = [
+            manaCost > 0 ? `${manaCost} MP` : '',
+            ammoCost > 0 ? `${ammoCost} Balas` : '',
+          ].filter(Boolean).join(' · ') || 'Sin coste';
           if (isSupportSkill) {
-            showActionDetails(skill.d, '—');
+            showActionDetails(skill.d, '—', skill.cooldown || null, {
+              name: skill.n,
+              type: 'Apoyo',
+              cost,
+            });
             return;
           }
           const multiplier = getSkillAffinityMultiplier(skill);
@@ -3772,7 +4016,11 @@ export const Game = (() => {
           const maximumDamage = Math.max(1, Math.round(baseDamage * progressionMultiplier * 1.15 * multiplier));
           const damageTypes = getSkillDamageTypes(skill).join(' + ');
           const description = `${skill.d}\nTipo: ${damageTypes} · ${getAffinityLabel(multiplier)} (x${multiplier.toFixed(2)})`;
-          showActionDetails(description, `${minimumDamage}–${maximumDamage}`);
+          showActionDetails(description, `${minimumDamage}–${maximumDamage}`, skill.cooldown || null, {
+            name: skill.n,
+            type: damageTypes,
+            cost,
+          });
         },
       };
     });
@@ -3796,11 +4044,17 @@ export const Game = (() => {
             ? 'La Forma Isomorfa ya fue usada en esta partida.'
             : activation.d,
           isomorphicFormUsed ? 'Agotada' : '4 cortes',
+          null,
+          {
+            name: activation.n,
+            type: 'Transformación',
+            cost: '—',
+          },
         ),
       });
     }
 
-    renderActionMenu(skillActions);
+    renderActionMenu(skillActions, 'skill-fan');
     saveAvailable = true;
     getElementById('return-menu').disabled = false;
   }

@@ -159,6 +159,7 @@
         <span id="boss-phase-label"></span>
       </div>
       <span id="boss-round-label"></span>
+      <span id="boss-hp-value" class="enemy-hp-value"></span>
       <div class="final-boss-health-track" role="progressbar" aria-label="Vida del jefe" aria-valuemin="0" aria-valuemax="100">
         <i id="final-boss-hpbar"></i>
       </div>
@@ -166,17 +167,26 @@
     </section>
     <aside id="ie" aria-label="Estado del enemigo">
       <button id="enemy-target-primary" class="enemy-target is-active" type="button" aria-pressed="true">
-        <span class="nv" id="enl"></span>
+        <span class="enemy-target-heading">
+          <span class="nv" id="enl"></span>
+          <span class="box" id="enm"></span>
+        </span>
         <div class="bar-status-row enemy-bar-row">
           <div id="status-enemy" class="effect-indicators" aria-label="Estados del enemigo" aria-live="polite"></div>
           <div class="bar" role="progressbar" aria-label="Vida del enemigo" aria-valuemin="0" aria-valuemax="100"><i id="ebar"></i></div>
+          <span id="enemy-primary-hp-value" class="enemy-hp-value"></span>
         </div>
-        <span class="box" id="enm"></span>
       </button>
       <button id="enemy-target-secondary" class="enemy-target" type="button" aria-pressed="false" hidden>
-        <span class="nv" id="enl2"></span>
-        <div class="bar" role="progressbar" aria-label="Vida del segundo enemigo" aria-valuemin="0" aria-valuemax="100"><i id="ebar2"></i></div>
-        <span class="box" id="enm2"></span>
+        <span class="enemy-target-heading">
+          <span class="nv" id="enl2"></span>
+          <span class="box" id="enm2"></span>
+        </span>
+        <div class="bar-status-row enemy-bar-row">
+          <div class="effect-indicators" aria-hidden="true"></div>
+          <div class="bar" role="progressbar" aria-label="Vida del segundo enemigo" aria-valuemin="0" aria-valuemax="100"><i id="ebar2"></i></div>
+          <span id="enemy-secondary-hp-value" class="enemy-hp-value"></span>
+        </div>
       </button>
     </aside>
 
@@ -270,12 +280,14 @@
     <section id="info" aria-label="Detalles de la acción">
       <output id="dsc" aria-live="polite"></output>
       <div class="coop-action-tooltip-meta">
+        <span id="coop-action-tooltip-type">Tipo —</span>
         <span id="coop-action-cooldown" class="coop-action-cooldown">CD —</span>
         <span id="damage-label">Daño</span>
         <output id="dmg" aria-labelledby="damage-label">—</output>
+        <span id="coop-action-tooltip-cost">Coste —</span>
       </div>
       <div class="row">
-        <button id="bagb" type="button" aria-label="Abrir mochila">Mochila</button>
+        <button id="bagb" type="button" aria-label="Abrir mochila y objetos">Mochila / Objetos</button>
         <aside id="lan-game-chat" class="lan-game-chat" aria-label="Chat de la partida online" hidden>
           <button id="lan-game-chat-toggle" class="lan-game-chat-toggle" type="button" aria-label="Abrir chat del equipo" aria-expanded="false">Chat</button>
           <section id="lan-game-chat-body" class="lan-game-chat-body" aria-labelledby="lan-game-chat-title" hidden>

@@ -224,17 +224,16 @@ button:disabled {
   position: relative;
   z-index: 18;
   display: flex;
-  flex: 0 0 85px;
+  flex-direction: row;
+  flex: 0 0 92px;
   align-items: center;
   gap: clamp(.55rem, 1.2vw, 1.25rem);
   min-height: 72px;
-  max-height: 85px;
-  padding: .5rem clamp(.65rem, 1.6vw, 1.75rem);
+  max-height: 92px;
+  padding: 10px 16px;
   border: 0;
-  border-top: 1px solid rgba(240, 200, 120, .25);
-  background:
-    url("../sprites/ui/banners/divider_long.png") center top / 100% 1.15rem no-repeat,
-    linear-gradient(90deg, rgba(7, 9, 12, .98), rgba(13, 15, 18, .92) 72%, rgba(7, 9, 12, .98));
+  border-top: 1px solid rgba(240, 200, 120, .35);
+  background: linear-gradient(180deg, rgba(12, 10, 16, 0), rgba(12, 10, 16, .86) 28%, rgba(12, 10, 16, .96));
   box-shadow: 0 -12px 30px rgba(0, 0, 0, .22);
   overflow: visible;
 }
@@ -260,36 +259,33 @@ button:disabled {
 
 #c .coop-action-dock #grid .coop-action {
   position: relative;
-  display: grid;
-  flex: 0 0 clamp(8.25rem, 15vw, 14rem);
-  grid-template-rows: 1fr auto;
-  align-content: center;
-  justify-items: start;
-  gap: .12rem;
-  min-width: 0;
-  min-height: 0;
-  padding: .38rem .48rem .3rem;
+  display: flex;
+  flex: 0 0 210px;
+  align-items: center;
+  gap: 10px;
+  min-width: 190px;
+  min-height: 48px;
+  padding: 8px 14px;
+  box-sizing: border-box;
   overflow: hidden;
-  border: 0;
-  border: 0;
+  border: 1px solid rgba(240, 200, 120, .45);
+  border-left: 3px solid #f0c878;
+  border-radius: 3px;
   clip-path: none;
-  background:
-    url("../sprites/ui/buttons/action_btn_01.png") center / 100% 100% no-repeat,
-    linear-gradient(100deg, rgba(35, 40, 45, .78), rgba(20, 23, 27, .7) 78%, rgba(20, 23, 27, .28));
+  background: linear-gradient(180deg, rgba(22, 19, 28, .94), rgba(14, 12, 18, .94));
   box-shadow: none;
   color: #eee9dd;
   font: 600 clamp(.66rem, .8vw, .85rem)/1.1 var(--font-ui, "Arial Narrow", sans-serif);
   text-align: left;
   text-transform: none;
-  transition: background .16s ease, border-color .16s ease, opacity .16s ease, transform .16s ease;
+  transition: transform .15s ease, border-color .15s ease, opacity .16s ease;
 }
 
 #c .coop-action-dock #grid .coop-action:hover:not(:disabled),
 #c .coop-action-dock #grid .coop-action:focus-visible {
-  background:
-    url("../sprites/ui/buttons/action_btn_02.png") center / 100% 100% no-repeat,
-    linear-gradient(100deg, rgba(72, 62, 43, .9), rgba(24, 27, 30, .88) 80%, rgba(24, 27, 30, .42));
-  box-shadow: inset 0 0 1.2rem rgba(240, 200, 120, .08);
+  border-color: #f0c878;
+  border-left-color: #f0c878;
+  background: linear-gradient(180deg, rgba(36, 30, 24, .96), rgba(20, 17, 24, .96));
   transform: translateY(-2px);
 }
 
@@ -298,40 +294,41 @@ button:disabled {
 }
 
 #c .coop-action-dock #grid .coop-action::after {
-  position: absolute;
-  top: 50%;
-  right: .38rem;
-  width: 1rem;
-  height: 1rem;
-  background: url("../sprites/ui/icons/icon_sword.png") center / contain no-repeat;
-  content: "";
-  image-rendering: pixelated;
-  opacity: .86;
-  transform: translateY(-50%);
-}
-
-#c .coop-action-dock #grid .coop-action--magic::after {
-  background-image: url("../sprites/ui/icons/icon_fire.png");
-}
-
-#c .coop-action-dock #grid .coop-action--mixed::after {
-  background-image: url("../sprites/ui/icons/icon_sparkle.png");
-}
-
-#c .coop-action-dock #grid .coop-action--support::after {
-  background-image: url("../sprites/ui/icons/icon_shield.png");
+  content: none;
 }
 
 #c .coop-action-title {
   display: flex;
   align-items: center;
   gap: .38rem;
-  width: 100%;
   min-width: 0;
   overflow: hidden;
   color: #fff8e9;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+#c .coop-action-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+#c .coop-action-icon {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+#c .coop-action-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #c .coop-action-title > kbd {
@@ -350,9 +347,9 @@ button:disabled {
 #c .coop-action-dock #grid .coop-action .ic {
   position: static;
   display: grid;
-  flex: 0 0 1.5rem;
-  width: 1.5rem;
-  height: 1.5rem;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
   place-items: center;
   padding: .08rem;
   border: 0;
@@ -371,20 +368,21 @@ button:disabled {
 
 #c .coop-action-dock #grid .coop-action small {
   max-width: 100%;
-  margin: 0 0 0 1.45rem;
+  margin: 0;
   overflow: hidden;
   color: #aeb6bd;
-  font: 500 clamp(.55rem, .65vw, .68rem)/1.1 var(--font-ui, sans-serif);
+  color: #c8b78f;
+  font: 500 .68rem/1.1 var(--font-ui, sans-serif);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 #c .coop-action-cost {
-  position: absolute;
-  right: .48rem;
-  bottom: .38rem;
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
+  justify-content: flex-end;
+  max-width: 5.2rem;
   gap: .22rem;
 }
 
@@ -395,9 +393,11 @@ button:disabled {
 }
 
 #c .coop-action-cost i {
-  width: .48rem;
-  height: .48rem;
+  display: block;
+  width: 12px;
+  height: 12px;
   background: url("../sprites/ui/pips/ap_pip_gold_01.png") center / contain no-repeat;
+  object-fit: contain;
   image-rendering: pixelated;
 }
 
@@ -414,6 +414,7 @@ button:disabled {
 #c .coop-action-dock #info {
   position: static;
   display: flex;
+  flex-direction: row;
   flex: 0 0 auto;
   align-items: center;
   min-width: 0;
@@ -487,14 +488,28 @@ button:disabled {
 
 #c .coop-action-dock #bagb,
 #c .coop-action-dock .lan-game-chat-toggle {
-  min-height: 2.3rem;
-  padding: .3rem .6rem;
-  border: 0;
-  border-left: 1px solid rgba(240, 200, 120, .5);
-  background: linear-gradient(90deg, rgba(240, 200, 120, .08), rgba(20, 23, 27, .2));
+  display: inline-flex;
+  min-width: 190px;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border: 1px solid rgba(240, 200, 120, .45);
+  border-left: 3px solid #f0c878;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(22, 19, 28, .94), rgba(14, 12, 18, .94));
   box-shadow: none;
-  color: #e8dfcb;
-  font: 600 .68rem/1 var(--font-ui, sans-serif);
+  color: #fff1d2;
+  font: 600 .85rem/1.1 var(--font-ui, sans-serif);
+  transition: transform .15s ease, border-color .15s ease;
+}
+
+#c .coop-action-dock #bagb:hover:not(:disabled),
+#c .coop-action-dock .lan-game-chat-toggle:hover:not(:disabled) {
+  border-color: #f0c878;
+  border-left-color: #f0c878;
+  background: linear-gradient(180deg, rgba(36, 30, 24, .96), rgba(20, 17, 24, .96));
+  transform: translateY(-2px);
 }
 
 #c .coop-action-dock.is-turn-locked #grid {
@@ -532,70 +547,62 @@ button:disabled {
   display: none !important;
 }
 
-#c .coop-party-hud {
-  position: absolute;
-  top: 14%;
-  left: 1.6%;
-  z-index: 9;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-  gap: clamp(.22rem, .45vw, .5rem);
-  width: min(55%, 56rem);
-  max-height: 5.1rem;
-  pointer-events: none;
-}
-
-#c .coop-party-hud.is-solo {
-  grid-template-columns: minmax(0, 15rem);
-  width: min(25%, 15rem);
-}
-
 #c .coop-member {
-  position: relative;
-  display: grid;
-  grid-template-columns: 3.75rem minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  min-width: 0;
-  min-height: 4.35rem;
-  max-height: 5.1rem;
-  padding: .25rem .4rem .25rem .12rem;
+  gap: 10px;
+  box-sizing: border-box;
+  min-width: min(260px, 100%);
+  max-width: 310px;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 12px;
   overflow: hidden;
-  border: 0;
-  clip-path: polygon(0 0, 97% 0, 100% 15%, 100% 100%, 0 100%);
-  background:
-    url("../sprites/ui/cards/card_01.png") center / 100% 100% no-repeat,
-    linear-gradient(100deg, rgba(11, 14, 17, .92), rgba(17, 20, 23, .72) 78%, rgba(17, 20, 23, .18));
-  box-shadow: 0 .3rem .8rem rgba(0, 0, 0, .28);
-  opacity: .76;
-  transform: translateX(0);
-  transition: opacity .18s ease, transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+  border: 1px solid rgba(240, 200, 120, .25);
+  border-left: 3px solid rgba(240, 200, 120, .55);
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(16, 14, 20, .94), rgba(16, 14, 20, .68));
+  box-shadow: 0 .35rem 1rem rgba(0, 0, 0, .35);
 }
 
 #c .coop-member.is-active {
-  box-shadow: -.12rem 0 .7rem rgba(240, 200, 120, .2), 0 .3rem .8rem rgba(0, 0, 0, .34);
-  opacity: 1;
-  transform: translateX(.2rem);
-  background-image:
-    url("../sprites/ui/cards/card_04.png"),
-    linear-gradient(100deg, rgba(11, 14, 17, .96), rgba(17, 20, 23, .8) 78%, rgba(17, 20, 23, .24));
+  border-left-color: #f0c878;
+  box-shadow: 0 0 14px rgba(240, 200, 120, .22);
+  transform: translateX(4px);
+}
+
+#c .coop-member-portrait-frame {
+  display: flex;
+  flex: 0 0 52px;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  box-sizing: border-box;
 }
 
 #c .coop-member-portrait {
-  position: absolute;
-  bottom: -.18rem;
-  left: .08rem;
-  width: 2.45rem;
-  height: 3.85rem;
-  object-fit: contain;
-  object-position: center bottom;
+  display: block;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #f0c878;
+  border-radius: 2px;
+  background: #121016;
+  object-fit: cover;
+  object-position: center;
   image-rendering: pixelated;
-  filter: drop-shadow(.1rem .15rem .18rem rgba(0, 0, 0, .8));
 }
 
 #c .coop-member-details {
-  grid-column: 2;
-  display: grid;
-  gap: .19rem;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
   min-width: 0;
 }
 
@@ -603,59 +610,87 @@ button:disabled {
 #c .coop-member-health {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: .25rem;
+  gap: 6px;
   min-width: 0;
 }
 
+#c .coop-member-heading {
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
 #c .coop-member-name {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
-  color: #fff7e6;
-  font: 700 clamp(.62rem, .78vw, .78rem)/1.1 var(--font-ui, sans-serif);
+  color: #f5efe2;
+  font: 700 .9rem/1.1 var(--font-ui, sans-serif);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 #c .coop-member-role {
   flex: 0 0 auto;
-  color: #d7bc82;
-  font: 600 clamp(.45rem, .56vw, .56rem)/1 var(--font-ui, sans-serif);
-  letter-spacing: .06em;
-  text-transform: uppercase;
+  max-width: 44%;
+  overflow: hidden;
+  color: rgba(240, 200, 120, .85);
+  font: 500 .68rem/1 var(--font-ui, sans-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-#c .coop-member-health-track {
+#c .rk-bar-frame {
   position: relative;
   flex: 1 1 auto;
-  height: .42rem;
-  min-width: 1rem;
+  min-width: 0;
+  height: 10px;
   overflow: hidden;
-  background: rgba(0, 0, 0, .58);
+  box-sizing: border-box;
+  background: #1b1622;
+  border: 1px solid rgba(240, 200, 120, .45);
+  border-radius: 2px;
 }
 
-#c .coop-member-health-track::after {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  background: url("../sprites/ui/bars/bar_frame_01.png") center / 100% 100% no-repeat;
-  content: "";
-  pointer-events: none;
-}
-
-#c .coop-member-health-track i {
-  position: relative;
-  z-index: 1;
+#c .rk-bar-fill {
   display: block;
   height: 100%;
-  background: url("../sprites/ui/bars/bar_hp_fill_segmented.png") left center / auto 100% repeat-x;
-  filter: drop-shadow(0 0 .12rem rgba(225, 80, 65, .5));
-  transition: width .24s ease;
+  width: 0;
+  background: linear-gradient(90deg, #9e2937, #ed625a);
+  transition: width .2s ease-out;
 }
 
-#c .coop-member-health-value,
+#c .rk-bar-frame--hp .rk-bar-fill {
+  background: linear-gradient(90deg, #a82828, #e05353);
+}
+
+#c .rk-bar-frame--mp .rk-bar-fill {
+  background: linear-gradient(90deg, #2683b4, #67d9e8);
+}
+
+#c .rk-bar-frame--mp {
+  height: 7px;
+}
+
+#c .rk-bar-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+#c .rk-bar-value {
+  flex: 0 0 auto;
+  color: #f5efe2;
+  font: 600 .72rem/1 var(--font-ui, sans-serif);
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+}
+
 #c .coop-resource-value {
-  color: #dedbd1;
-  font: 500 clamp(.48rem, .58vw, .58rem)/1 var(--font-ui, sans-serif);
+  color: #f5efe2;
+  font: 500 .72rem/1 var(--font-ui, sans-serif);
+  text-shadow: 1px 1px 0 #000;
   white-space: nowrap;
 }
 
@@ -664,13 +699,15 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: .17rem;
-  min-height: .46rem;
+  min-width: 0;
 }
 
 #c .coop-resource-pip {
-  width: .5rem;
-  height: .5rem;
+  flex: 0 0 13px;
+  width: 13px;
+  height: 13px;
   background: url("../sprites/ui/pips/ap_pip_off_01.png") center / contain no-repeat;
+  object-fit: contain;
   image-rendering: pixelated;
 }
 
@@ -680,7 +717,8 @@ button:disabled {
 }
 
 #c .coop-member-statuses {
-  margin-left: auto;
+  flex: 0 0 auto;
+  margin-left: 4px;
 }
 
 #c .coop-member-statuses img {
@@ -697,54 +735,57 @@ button:disabled {
   left: 50%;
   z-index: 15;
   display: flex;
+  max-width: min(52%, 38rem);
   align-items: center;
-  gap: clamp(.2rem, .45vw, .45rem);
+  justify-content: center;
+  gap: 6px;
   margin: 0;
-  padding: .18rem .8rem .26rem;
+  padding: 4px 18px;
+  overflow: hidden;
   transform: translateX(-50%);
   list-style: none;
-  background:
-    url("../sprites/ui/banners/divider_long.png") center / 100% 100% no-repeat,
-    linear-gradient(90deg, transparent, rgba(8, 11, 14, .74) 14%, rgba(8, 11, 14, .74) 86%, transparent);
+  border: 0;
+  border-top: 1px solid rgba(240, 200, 120, .45);
+  border-bottom: 1px solid rgba(240, 200, 120, .45);
+  background: linear-gradient(90deg, transparent, rgba(14, 12, 18, .88) 18%, rgba(14, 12, 18, .88) 82%, transparent);
+  box-shadow: none;
   pointer-events: none;
 }
 
 #c .coop-turn-node {
   position: relative;
-  display: grid;
-  width: clamp(1.25rem, 1.8vw, 1.55rem);
-  height: clamp(1.25rem, 1.8vw, 1.55rem);
-  place-items: center;
-  opacity: .64;
-  transition: opacity .18s ease, transform .18s ease;
-}
-
-#c .coop-turn-node img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  image-rendering: pixelated;
+  flex: 0 1 auto;
+  max-width: 9rem;
+  overflow: hidden;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  color: #d7ccba;
+  font: 600 .68rem/1.1 var(--font-ui, sans-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: .72;
 }
 
 #c .coop-turn-node.is-active {
+  border-color: #f0c878;
+  color: #fff1d2;
   opacity: 1;
-  transform: translateY(-.1rem);
+  background: rgba(240, 200, 120, .12);
+  box-shadow: 0 0 8px rgba(240, 200, 120, .45);
 }
 
 #c .coop-turn-node.is-active::after {
   position: absolute;
-  right: 12%;
-  bottom: -.2rem;
-  left: 12%;
-  height: 2px;
+  right: 4px;
+  bottom: 0;
+  left: 4px;
+  height: 1px;
   background: #f0c878;
-  box-shadow: 0 0 .4rem #f0c878;
   content: "";
 }
 
 #c .coop-turn-node.is-enemy {
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(164, 54, 53, .42), rgba(60, 22, 24, .12));
+  color: #e89a9a;
 }
 
 #c .coop-action-banner {
@@ -757,14 +798,13 @@ button:disabled {
   gap: .5rem;
   width: max-content;
   max-width: min(72%, 30rem);
-  padding: .38rem .78rem;
+  padding: 6px 24px;
   transform: translateX(-50%);
   border: 0;
-  border: 0;
+  border-top: 1px solid rgba(240, 200, 120, .65);
+  border-bottom: 1px solid rgba(240, 200, 120, .65);
   clip-path: none;
-  background:
-    url("../sprites/ui/banners/turn_banner.png") center / 100% 100% no-repeat,
-    linear-gradient(90deg, rgba(10, 13, 16, .95), rgba(25, 28, 31, .76));
+  background: linear-gradient(90deg, transparent, rgba(16, 13, 20, .94) 15%, rgba(16, 13, 20, .94) 85%, transparent);
   box-shadow: 0 .35rem 1rem rgba(0, 0, 0, .36);
   color: #fff1d2;
   opacity: 0;
@@ -851,8 +891,8 @@ button:disabled {
 #c #ie {
   top: 7%;
   right: 1.6%;
-  width: min(23%, 19rem);
-  gap: .18rem;
+  width: min(260px, 42%);
+  gap: 8px;
 }
 
 #c .scene.has-final-boss #ie,
@@ -861,45 +901,110 @@ button:disabled {
 }
 
 #c #ie .enemy-target {
-  gap: .15rem;
-  padding: .25rem .35rem;
-  border: 0;
-  border-left: 2px solid rgba(218, 223, 226, .48);
-  clip-path: polygon(0 0, 98% 0, 100% 20%, 100% 100%, 0 100%);
-  background: linear-gradient(100deg, rgba(10, 13, 16, .78), rgba(10, 13, 16, .22));
-  box-shadow: none;
-  font-size: .76rem;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(224, 83, 83, .4);
+  border-right: 3px solid #e05353;
+  border-radius: 0;
+  clip-path: none;
+  background: linear-gradient(270deg, rgba(16, 14, 20, .94) 0%, rgba(16, 14, 20, .6) 100%);
+  box-shadow: 0 .35rem 1rem rgba(0, 0, 0, .35);
+  color: #f5ead6;
+  font: 600 .85rem/1.15 var(--font-ui, sans-serif);
+  text-align: right;
+  text-shadow: none;
 }
 
 #c #ie .enemy-target.is-active {
-  border-left-color: #f0c878;
-  box-shadow: none;
+  border-color: rgba(224, 83, 83, .72);
+  border-right-color: #e05353;
+  background: linear-gradient(270deg, rgba(24, 17, 22, .98) 0%, rgba(16, 14, 20, .74) 100%);
+  box-shadow: 0 .35rem 1rem rgba(0, 0, 0, .35);
+}
+
+#c .enemy-target-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
 }
 
 #c #ie .enemy-target .nv,
 #c #ie .enemy-target .box {
+  min-width: 0;
   width: auto;
-  padding: .04rem .1rem;
+  margin: 0;
+  padding: 0;
   border: 0;
   background: transparent;
   box-shadow: none;
   color: #e9e3d6;
-  font: 600 .65rem/1.1 var(--font-ui, sans-serif);
-  text-align: left;
-  text-shadow: 0 1px 3px #000;
+  font: 600 .78rem/1.1 var(--font-ui, sans-serif);
+  text-align: right;
+  text-shadow: none;
+}
+
+#c #ie .enemy-target .nv {
+  flex: 0 0 auto;
+  color: #c8b78f;
+  font-size: .65rem;
+}
+
+#c #ie .enemy-target .box {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#c .enemy-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#c .enemy-bar-row .effect-indicators {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+}
+
+#c .enemy-hp-value {
+  flex: 0 0 auto;
+  color: #e9e1d3;
+  font: 600 11px/1 var(--font-ui, sans-serif);
+  white-space: nowrap;
 }
 
 #c #ie .enemy-target .bar {
-  height: .28rem;
-  min-height: 0;
+  flex: 1 1 auto;
+  height: 10px;
+  min-width: 0;
+  margin: 0;
   padding: 0;
+  overflow: hidden;
   border: 0;
-  background: rgba(255, 255, 255, .12);
+  border-radius: 0;
+  background: #1b1622;
+  box-shadow: none;
 }
 
 #c #ie .enemy-target .bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #9e2937, #ed625a) !important;
+  transition: width .2s ease-out;
+}
+
+#c #ie .enemy-target .bar i.is-empty {
   min-width: 0;
-  background: linear-gradient(90deg, #a63e47, #e18b70);
 }
 
 #c .final-boss-hud,
@@ -907,41 +1012,61 @@ button:disabled {
   top: 7%;
   right: 1.6%;
   left: auto;
-  width: min(25%, 20rem);
-  padding: .2rem .25rem .25rem;
+  width: min(260px, 42%);
+  padding: 10px 14px;
   transform: none;
-  border: 0;
-  border-left: 2px solid var(--boss-edge, #f0c878);
-  background: linear-gradient(100deg, rgba(10, 13, 16, .82), rgba(10, 13, 16, .24));
-  box-shadow: none;
+  border: 1px solid rgba(224, 83, 83, .4);
+  border-right: 3px solid var(--boss-edge, #e05353);
+  border-radius: 0;
+  background: linear-gradient(270deg, rgba(16, 14, 20, .94) 0%, rgba(16, 14, 20, .6) 100%);
+  box-shadow: 0 .35rem 1rem rgba(0, 0, 0, .35);
   text-align: right;
 }
 
 #c .final-boss-hud-heading {
-  justify-content: flex-end;
-  margin-bottom: .12rem;
+  justify-content: space-between;
+  margin-bottom: 5px;
 }
 
 #c #final-boss-name {
-  font-size: clamp(.62rem, .82vw, .82rem);
+  min-width: 0;
+  overflow: hidden;
+  font-size: .9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #c #boss-round-label,
 #c #boss-phase-label {
-  font-size: .55rem;
+  flex: 0 0 auto;
+  font-size: .65rem;
 }
 
 #c .final-boss-health-track {
-  height: .35rem;
+  height: 10px;
+  margin-top: 5px;
   padding: 0;
+  overflow: hidden;
   border: 0;
-  background: rgba(255, 255, 255, .12);
+  border-radius: 0;
+  background: #1b1622;
   box-shadow: none;
+}
+
+#c .final-boss-health-track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--boss-hp-start, #9e2937), var(--boss-hp-end, #ed625a));
+}
+
+#c .final-boss-hud .enemy-hp-value {
+  display: block;
+  margin-bottom: 5px;
 }
 
 #c #boss-status-enemy {
   justify-content: flex-end;
-  margin-top: .12rem;
+  margin-top: 5px;
 }
 
 #c #log {
@@ -957,85 +1082,35 @@ button:disabled {
 }
 
 @media (max-width: 900px) {
-  #c .coop-party-hud {
-    width: min(60%, 44rem);
-  }
-
-  #c .coop-party-hud.is-solo {
-    width: min(32%, 14rem);
-  }
-
-  #c .coop-member {
-    grid-template-columns: 3.4rem minmax(0, 1fr);
-    min-height: 3.9rem;
-    padding-right: .25rem;
-  }
-
-  #c .coop-member-portrait {
-    width: 1.95rem;
-    height: 3.4rem;
-  }
-
   #c .coop-member-statuses img {
     width: .58rem;
     height: .58rem;
-  }
-
-  #c .coop-action-dock #grid .coop-action {
-    flex-basis: clamp(7rem, 17vw, 10rem);
   }
 }
 
 @media (max-width: 640px) {
   #c .coop-action-dock {
-    flex-basis: 82px;
-    min-height: 74px;
-    padding: .38rem .45rem;
+    flex-basis: 92px;
+    min-height: 82px;
+    padding: 10px 16px;
     gap: .35rem;
   }
 
-  #c .coop-action-dock #grid .coop-action {
-    flex-basis: 8rem;
-    padding: .3rem .35rem;
-  }
-
-  #c .coop-party-hud {
-    top: 12%;
-    left: 1.2%;
-    width: 67%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-height: 7.8rem;
-    gap: .18rem;
-  }
-
-  #c .coop-party-hud.is-solo {
-    width: 36%;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  #c .coop-member {
-    grid-template-columns: 3.75rem minmax(0, 1fr);
-    min-height: 3.5rem;
-    max-height: 3.8rem;
-  }
-
-  #c .coop-member-portrait {
-    height: 3rem;
-  }
-
   #c #ie {
-    top: 12%;
-    width: 29%;
+    top: 2%;
+    right: 1.2%;
+    width: min(260px, 68%);
   }
 
   #c .final-boss-hud,
   #c .scene.has-stage-boss .final-boss-hud {
-    top: 12%;
-    width: 30%;
+    top: 2%;
+    right: 1.2%;
+    width: min(260px, 68%);
   }
 
   #c .coop-turn-order {
-    top: 2%;
+    display: none;
   }
 
   #c .coop-action-banner {
@@ -1801,3 +1876,1301 @@ button:disabled {
     transition: none;
   }
 }
+
+/* Sprites de combate y abanico de habilidades */
+#c .coop-action-dock {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex: 0 0 clamp(68px, 9vh, 84px);
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 68px;
+  max-height: 84px;
+  padding: 8px clamp(10px, 2vw, 24px);
+  overflow: visible;
+  border: 0;
+  border-top: 1px solid rgba(240, 200, 120, .35);
+  background: linear-gradient(180deg, rgba(12, 10, 16, .08), rgba(12, 10, 16, .92) 46%, rgba(12, 10, 16, .98));
+  box-shadow: 0 -12px 30px rgba(0, 0, 0, .22);
+}
+
+#c .coop-action-dock #grid:not(.skill-fan) {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: .45rem;
+  min-width: 0;
+  max-height: 100%;
+  overflow: auto hidden;
+}
+
+#c .coop-action-dock #grid:not(.skill-fan) .coop-action {
+  background-color: rgba(15, 13, 18, .92);
+  background-image: url("../sprites/ui/buttons/action_btn_01.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% auto;
+  image-rendering: pixelated;
+  cursor: url("../sprites/ui/cursors/cursor_arrow_01.png") 2 2, pointer;
+}
+
+#c .coop-action-dock #grid:not(.skill-fan) .coop-action--sprite-02 {
+  background-image: url("../sprites/ui/buttons/action_btn_02.png");
+}
+
+#c .coop-action-dock #grid:not(.skill-fan) .coop-action--sprite-03 {
+  background-image: url("../sprites/ui/buttons/action_btn_03.png");
+}
+
+#c .coop-action-dock #grid:not(.skill-fan) .coop-action--sprite-04 {
+  background-image: url("../sprites/ui/buttons/action_btn_04.png");
+}
+
+#c .coop-action-dock #grid.skill-fan {
+  position: absolute;
+  right: 8px;
+  bottom: calc(100% - 6px);
+  display: block;
+  flex: none;
+  z-index: 40;
+  width: min(220px, calc(100vw - 24px));
+  height: 180px;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  pointer-events: none;
+  scrollbar-width: none;
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action {
+  position: absolute;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  left: 0;
+  display: flex;
+  width: min(220px, 100%);
+  min-width: min(180px, 100%);
+  height: 36px;
+  min-height: 36px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 3px 8px;
+  overflow: hidden;
+  border: 0;
+  border-left: 2px solid #e6c677;
+  border-radius: 0;
+  clip-path: none;
+  background-color: rgba(10, 10, 14, .82);
+  background-image: url("../sprites/ui/buttons/action_btn_01.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  box-shadow: none;
+  color: #f5efe2;
+  font: 600 .78rem/1 var(--font-ui, sans-serif);
+  text-align: left;
+  text-transform: none;
+  transform: translateY(calc(-50% + var(--fan-offset-y, 0px))) rotate(var(--fan-angle, 0deg));
+  transform-origin: left center;
+  transition: filter .16s ease, transform .16s ease;
+  pointer-events: auto;
+  cursor: url("../sprites/ui/cursors/cursor_arrow_01.png") 2 2, pointer;
+  image-rendering: pixelated;
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action--sprite-02 {
+  background-image: url("../sprites/ui/buttons/action_btn_02.png");
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action--sprite-03 {
+  background-image: url("../sprites/ui/buttons/action_btn_03.png");
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action--sprite-04 {
+  background-image: url("../sprites/ui/buttons/action_btn_04.png");
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action-icon,
+#c .coop-action-dock #grid.skill-fan .coop-action .ic,
+#c .coop-action-dock #grid.skill-fan .coop-action-cursor,
+#c .coop-action-dock #grid.skill-fan .coop-action-copy small {
+  display: none;
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action:hover:not(:disabled),
+#c .coop-action-dock #grid.skill-fan .coop-action:focus-visible,
+#c .coop-action-dock #grid.skill-fan .coop-action.is-selected {
+  border: 0;
+  border-left: 2px solid #ffe29a;
+  outline: none;
+  background-color: rgba(25, 21, 17, .96);
+  box-shadow: -3px 0 12px rgba(230, 198, 119, .26);
+  filter: drop-shadow(0 0 5px rgba(230, 198, 119, .25));
+  transform: translateX(8px) translateY(calc(-50% + var(--fan-offset-y, 0px))) rotate(var(--fan-angle, 0deg));
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action:disabled {
+  opacity: .46;
+  filter: grayscale(.7);
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action-icon,
+#c .coop-action-dock #grid.skill-fan .coop-action .ic {
+  position: absolute;
+  top: 50%;
+  left: 11%;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: translateY(-50%);
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action-icon,
+#c .coop-action-dock #grid.skill-fan .coop-action .ic img,
+#c .coop-action-dock #grid.skill-fan .coop-action .ic svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 8px;
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: visible;
+  color: #fff6df;
+  font-size: clamp(.62rem, .72vw, .76rem);
+  text-shadow: 1px 1px 0 #120d0b;
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action-title > kbd {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 1rem;
+  border: 1px solid rgba(240, 200, 120, .75);
+  background: rgba(12, 10, 14, .8);
+  color: #ffda84;
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action-label,
+#c .coop-action-dock #grid.skill-fan .coop-action small {
+  max-width: 100%;
+  min-width: 0;
+  overflow: visible;
+  color: #eadfc4;
+  font-size: clamp(.54rem, .63vw, .67rem);
+  text-overflow: clip;
+  white-space: normal;
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action-cost {
+  position: absolute;
+  right: 12%;
+  bottom: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 38%;
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action-cost i {
+  width: 11px;
+  height: 11px;
+  background-image: url("../sprites/ui/pips/ap_pip_gold_01.png");
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action-cost b {
+  font-size: .56rem;
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action-cursor {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  z-index: 3;
+  width: 16px;
+  height: 19px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+#c .coop-action-dock #grid.skill-fan .coop-action.is-selected .coop-action-cursor,
+#c .coop-action-dock #grid.skill-fan .coop-action:focus-visible .coop-action-cursor {
+  opacity: 1;
+}
+
+#c .coop-action-dock #info {
+  position: static;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#c .coop-action-dock #info #dsc {
+  right: auto;
+  bottom: calc(100% + 8px);
+  left: clamp(10px, 2vw, 24px);
+  width: min(360px, 40vw);
+  max-width: calc(100vw - 20px);
+  border-left: 2px solid rgba(240, 200, 120, .85);
+  clip-path: none;
+  background: rgba(12, 15, 18, .94);
+}
+
+#c .coop-action-dock #info .coop-action-tooltip-meta {
+  right: auto;
+  bottom: calc(100% + 3px);
+  left: clamp(10px, 2vw, 24px);
+}
+
+#c .coop-action-dock #bagb,
+#c .coop-action-dock .lan-game-chat-toggle {
+  display: inline-flex;
+  width: clamp(120px, 13vw, 160px);
+  min-width: 0;
+  height: 44px;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: url("../sprites/ui/buttons/pill_btn_normal.png") center / 100% 100% no-repeat;
+  box-shadow: none;
+  color: #fff1d2;
+  font: 700 .8rem/1.1 var(--font-ui, sans-serif);
+  text-shadow: 1px 1px #17100c;
+  image-rendering: pixelated;
+  cursor: url("../sprites/ui/cursors/cursor_arrow_01.png") 2 2, pointer;
+}
+
+#c .coop-action-dock #bagb:hover:not(:disabled),
+#c .coop-action-dock #bagb:focus-visible,
+#c .coop-action-dock .lan-game-chat-toggle:hover:not(:disabled) {
+  background-image: url("../sprites/ui/buttons/pill_btn_highlight.png");
+  box-shadow: none;
+  transform: translateY(-2px);
+}
+
+#c .coop-member {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 104px;
+  min-width: 0;
+  min-height: 104px;
+  max-width: 290px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(240, 200, 120, .25);
+  border-left: 3px solid rgba(240, 200, 120, .7);
+  border-radius: 0;
+  background: linear-gradient(90deg, rgba(16, 14, 20, .96), rgba(16, 14, 20, .78));
+  box-shadow: 0 .35rem 1rem rgba(0, 0, 0, .35);
+  image-rendering: pixelated;
+}
+
+#c .coop-member::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 0;
+  width: 150px;
+  background: url("../sprites/ui/cards/card_01.png") left center / 290px 104px no-repeat;
+  content: "";
+  pointer-events: none;
+}
+
+#c .coop-member.is-active {
+  border-color: rgba(240, 200, 120, .52);
+  border-left-color: #f0c878;
+  box-shadow: 0 0 12px rgba(255, 207, 104, .35);
+  transform: none;
+}
+
+#c .coop-member-portrait-frame {
+  position: absolute;
+  top: 50%;
+  left: 22%;
+  display: grid;
+  width: 58px;
+  height: 58px;
+  flex: none;
+  place-items: center;
+  overflow: visible;
+  border: 0;
+  background: url("../sprites/ui/frames/frame_square_01.png") center / 100% 100% no-repeat;
+  transform: translateY(-50%);
+  image-rendering: pixelated;
+  z-index: 1;
+}
+
+#c .coop-member-portrait-frame::after {
+  display: none;
+}
+
+#c .coop-member-portrait {
+  position: relative;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 0;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+#c .coop-member-details {
+  position: absolute;
+  top: 12%;
+  right: 7%;
+  bottom: 10%;
+  left: 52%;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  z-index: 1;
+}
+
+#c .coop-member-heading {
+  gap: 4px;
+}
+
+#c .coop-member-name {
+  font-size: .76rem;
+}
+
+#c .coop-member-role {
+  max-width: 43%;
+  font-size: .58rem;
+}
+
+#c .coop-member-statuses {
+  gap: 2px;
+  margin-left: 0;
+}
+
+#c .coop-member-statuses img {
+  width: 10px;
+  height: 10px;
+}
+
+#c .rk-bar-line {
+  width: 100%;
+  gap: 4px;
+}
+
+#c .rk-bar-frame {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 12px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  image-rendering: pixelated;
+}
+
+#c .rk-bar-frame::after {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: url("../sprites/ui/bars/bar_frame_01.png") center / 100% 100% no-repeat;
+  content: "";
+  pointer-events: none;
+}
+
+#c .rk-bar-inner {
+  position: absolute;
+  inset: 3px 6px;
+  z-index: 1;
+  overflow: hidden;
+}
+
+#c .rk-bar-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  background: url("../sprites/ui/bars/bar_hp_fill_segmented.png") left center / auto 100% repeat-x;
+  transition: width .2s ease-out;
+}
+
+#c .rk-bar-frame--mp {
+  height: 10px;
+}
+
+#c .rk-bar-frame--mp::after {
+  background-image: url("../sprites/ui/bars/bar_frame_02.png");
+}
+
+#c .rk-bar-frame--mp .rk-bar-fill {
+  background-image: url("../sprites/ui/bars/bar_mp_full_segmented.png");
+}
+
+#c .rk-bar-value,
+#c .coop-resource-value {
+  color: #fff0cf;
+  font: 600 .58rem/1 var(--font-ui, sans-serif);
+  text-shadow: 1px 1px #100c09;
+}
+
+#c .coop-member-resources {
+  gap: 2px;
+}
+
+#c .coop-resource-pip {
+  width: 11px;
+  height: 11px;
+  flex-basis: 11px;
+  background-image: url("../sprites/ui/pips/ap_pip_off_01.png");
+  image-rendering: pixelated;
+}
+
+#c .coop-resource-pip.is-filled {
+  background-image: url("../sprites/ui/pips/ap_pip_gold_01.png");
+}
+
+#c .coop-turn-order {
+  top: 1%;
+  width: min(38rem, 54vw);
+  min-height: 44px;
+  max-width: min(54vw, 38rem);
+  padding: 5px 32px;
+  border: 0;
+  background: url("../sprites/ui/banners/turn_banner.png") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+#c .coop-action-banner {
+  min-height: 48px;
+  padding: 7px 34px;
+  border: 0;
+  background: url("../sprites/ui/banners/divider_long.png") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+#c #ie {
+  top: 7%;
+  right: 1.6%;
+  width: min(290px, 42%);
+}
+
+#c #ie .enemy-target {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 72px;
+  aspect-ratio: auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 1px solid rgba(224, 83, 83, .4);
+  border-right: 3px solid #e05353;
+  background-color: rgba(16, 14, 20, .96);
+  background-image: url("../sprites/ui/buttons/slanted_slot.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% auto;
+  box-shadow: 0 .35rem 1rem rgba(0, 0, 0, .35);
+  image-rendering: pixelated;
+}
+
+#c #ie .enemy-target.is-active {
+  border-color: rgba(224, 83, 83, .72);
+  border-right-color: #e05353;
+  background-image: url("../sprites/ui/buttons/slanted_slot.png");
+  background-color: rgba(24, 17, 22, .98);
+  box-shadow: 0 0 12px rgba(224, 83, 83, .3);
+}
+
+#c .enemy-target-heading,
+#c .enemy-bar-row {
+  min-width: 0;
+}
+
+#c .enemy-target-heading {
+  gap: 5px;
+}
+
+#c #ie .enemy-target .box,
+#c #ie .enemy-target .nv {
+  max-width: 58%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#c #ie .enemy-target .nv {
+  font-size: .58rem;
+}
+
+#c #ie .enemy-target .box {
+  font-size: .7rem;
+  white-space: nowrap;
+}
+
+#c .enemy-bar-row {
+  gap: 5px;
+}
+
+#c #ie .enemy-target .bar,
+#c .final-boss-health-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 14px;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+
+#c #ie .enemy-target .bar::after,
+#c .final-boss-health-track::after {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: url("../sprites/ui/bars/bar_frame_01.png") center / 100% 100% no-repeat;
+  content: "";
+  pointer-events: none;
+}
+
+#c #ie .enemy-target .bar i,
+#c .final-boss-health-track i {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  background: url("../sprites/ui/bars/bar_hp_fill_segmented.png") left center / auto 100% repeat-x !important;
+}
+
+#c #ie .enemy-target .bar i.is-empty {
+  min-width: 0;
+}
+
+#c .final-boss-hud,
+#c .scene.has-stage-boss .final-boss-hud {
+  width: min(290px, 42%);
+  min-height: 88px;
+  padding: 12px 14px;
+  border: 0;
+  background-color: rgba(16, 14, 20, .96);
+  background-image: url("../sprites/ui/buttons/slanted_slot.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% auto;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+
+#c .final-boss-hud .final-boss-hud-heading,
+#c .final-boss-hud .enemy-hp-value,
+#c .final-boss-hud .final-boss-health-track,
+#c .final-boss-hud #boss-status-enemy {
+  position: relative;
+  z-index: 1;
+}
+
+#c .final-boss-health-track {
+  height: 14px;
+  margin-top: 3px;
+}
+
+#c #log {
+  max-width: min(46vw, 34rem);
+}
+
+@media (max-width: 640px) {
+  #c .coop-action-dock {
+    flex-basis: 66px;
+    min-height: 66px;
+    max-height: 72px;
+    padding: 6px 8px;
+  }
+
+  #c .scene #kw {
+    left: 78%;
+    bottom: 28%;
+    width: 16%;
+  }
+
+  #c .scene .sh {
+    left: 77%;
+    bottom: 27%;
+    width: 18%;
+  }
+
+  #c .scene #en:not(.stage-boss) {
+    right: 5%;
+    bottom: 52%;
+    width: 16%;
+  }
+
+  #c .scene #pfe {
+    right: 2%;
+    bottom: 50%;
+    width: 20%;
+  }
+
+  #c #ie {
+    top: 2%;
+    right: 1.2%;
+    width: min(220px, 56vw);
+  }
+
+  #c .coop-turn-order {
+    display: none;
+  }
+
+  #c .final-boss-hud,
+  #c .scene.has-stage-boss .final-boss-hud {
+    top: 2%;
+    right: 1.2%;
+    width: min(250px, 64vw);
+    min-height: 78px;
+    padding: 9px 10px;
+  }
+
+  #c .coop-action-banner {
+    top: 7%;
+    max-width: calc(100vw - 20px);
+    padding-inline: 20px;
+  }
+
+  #c .coop-action-dock #info #dsc {
+    width: min(280px, calc(100vw - 20px));
+  }
+}
+
+@media (max-width: 640px) and (max-height: 740px) {
+  #c .coop-member-details {
+    gap: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #c .coop-action-dock #grid.skill-fan .coop-action {
+    transition: none;
+  }
+}
+
+#c .coop-member {
+  position: relative;
+  display: flex;
+  flex: 0 0 180px;
+  align-items: center;
+  gap: 8px;
+  width: 180px;
+  height: 60px;
+  min-width: 180px;
+  min-height: 60px;
+  max-width: 180px;
+  padding: 6px 8px;
+  overflow: hidden;
+  border: 1px solid rgba(240, 200, 120, .2);
+  border-left: 2px solid rgba(240, 200, 120, .58);
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(16, 14, 20, .92), rgba(16, 14, 20, .68));
+  box-shadow: 0 .2rem .65rem rgba(0, 0, 0, .3);
+  transform: none;
+}
+
+#c .coop-member.is-waiting {
+  filter: brightness(.55) saturate(.75);
+  transition: filter .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+#c .coop-member::before {
+  display: none;
+}
+
+#c .coop-member.is-active {
+  z-index: 2;
+  filter: none;
+  border-color: rgba(240, 200, 120, .4);
+  border-left-color: #f0c878;
+  box-shadow: 0 0 10px rgba(240, 200, 120, .2);
+}
+
+#c .coop-member-portrait-frame {
+  position: relative;
+  display: block;
+  flex: 0 0 44px;
+  top: auto;
+  left: auto;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  transform: none;
+}
+
+#c .coop-member-portrait {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 0;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+#c .coop-member-details {
+  position: static;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+#c .coop-member-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+#c .coop-member-name {
+  font-size: .68rem;
+  line-height: 1;
+}
+
+#c .coop-member-role {
+  max-width: 42%;
+  font-size: .48rem;
+}
+
+#c .coop-member-health {
+  display: block;
+  min-width: 0;
+}
+
+#c .coop-member-health .rk-bar-line {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+}
+
+#c .coop-member .rk-bar-frame {
+  height: 6px;
+  border: 0;
+  border-radius: 0;
+  background: #1b1622;
+}
+
+#c .coop-member .rk-bar-frame::after {
+  display: none;
+}
+
+#c .coop-member .rk-bar-inner {
+  inset: 0;
+}
+
+#c .coop-member .rk-bar-fill {
+  background: linear-gradient(90deg, #a82828, #e05353);
+}
+
+#c .coop-member .rk-bar-frame--mp .rk-bar-fill {
+  background: linear-gradient(90deg, #2476b9, #62d5e8);
+}
+
+#c .coop-member .rk-bar-value,
+#c .coop-member .coop-resource-value {
+  font-size: .52rem;
+  line-height: 1;
+}
+
+#c .coop-member-resources {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+#c .coop-member-resources .rk-bar-line {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+#c .coop-member .coop-resource-pip--diamond {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+}
+
+#c .coop-member .coop-resource-pip--square {
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid rgba(240, 200, 120, .5);
+  border-radius: 1px;
+  background: rgba(240, 200, 120, .08);
+  filter: none;
+}
+
+#c .coop-member .coop-resource-pip--square.is-filled {
+  border-color: #f0c878;
+  background: #f0c878;
+  box-shadow: 0 0 4px rgba(240, 200, 120, .4);
+}
+
+#c .coop-member-statuses {
+  flex: 0 0 auto;
+  gap: 2px;
+  margin-left: auto;
+}
+
+#c .coop-member-statuses img {
+  width: 9px;
+  height: 9px;
+}
+
+#c .coop-turn-order {
+  top: clamp(10px, 1.8vh, 22px);
+  right: auto;
+  bottom: auto;
+  left: clamp(10px, 1.6vw, 22px);
+  display: flex;
+  width: 52px;
+  max-width: 52px;
+  max-height: calc(100% - 120px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0;
+  overflow: visible;
+  transform: none;
+  border: 0;
+  background: none;
+}
+
+#c .coop-turn-node {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  max-width: none;
+  place-items: center;
+  padding: 2px;
+  overflow: visible;
+  border: 1px solid rgba(240, 200, 120, .35);
+  background: rgba(15, 13, 18, .8);
+  opacity: .78;
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+#c .coop-turn-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+#c .coop-turn-node.is-active {
+  z-index: 1;
+  border: 2px solid #f0c878;
+  background: rgba(15, 13, 18, .95);
+  box-shadow: 0 0 9px rgba(240, 200, 120, .48);
+  opacity: 1;
+  transform: scale(1.12);
+}
+
+#c .coop-turn-node.is-active::after {
+  display: none;
+}
+
+#c .coop-turn-node.is-enemy {
+  border-color: rgba(224, 83, 83, .55);
+}
+
+#c .coop-action-dock #info #dsc {
+  top: var(--skill-tooltip-top, -150px);
+  right: auto;
+  bottom: auto;
+  left: var(--skill-tooltip-left, 8px);
+  z-index: 42;
+  width: min(320px, calc(100vw - 24px));
+  max-height: 6rem;
+  clip-path: none;
+  border: 1px solid rgba(230, 198, 119, .48);
+  border-left: 3px solid #e6c677;
+  border-radius: 2px;
+  background: rgba(12, 12, 17, .96);
+  font: 500 .78rem/1.35 var(--font-reading, Georgia, serif);
+}
+
+#c .coop-action-dock #info .coop-action-tooltip-meta {
+  top: var(--skill-tooltip-meta-top, -50px);
+  right: auto;
+  bottom: auto;
+  left: var(--skill-tooltip-left, 8px);
+  z-index: 43;
+  flex-wrap: wrap;
+  max-width: min(320px, calc(100vw - 24px));
+  gap: .35rem .65rem;
+  padding: .38rem .55rem;
+  border: 1px solid rgba(230, 198, 119, .3);
+  background: rgba(12, 12, 17, .96);
+}
+
+#c .coop-action-dock #info #coop-action-tooltip-type,
+#c .coop-action-dock #info #coop-action-tooltip-cost {
+  color: #e6c677;
+}
+
+#c .coop-action-dock #info .coop-action-tooltip-title {
+  display: block;
+  margin-bottom: .2rem;
+  color: #fff1d2;
+  font-size: .76rem;
+  font-family: var(--font-ui, sans-serif);
+}
+
+@media (max-width: 640px) {
+  #c .coop-member-details {
+    gap: 2px;
+  }
+
+  #c .coop-member-name {
+    font-size: .58rem;
+  }
+
+  #c .coop-member-role,
+  #c .coop-member .rk-bar-value,
+  #c .coop-member .coop-resource-value {
+    font-size: .44rem;
+  }
+
+  #c .coop-member .coop-resource-pip--diamond {
+    flex-basis: 7px;
+    width: 7px;
+    height: 7px;
+  }
+
+  #c .coop-member .coop-resource-pip--square {
+    flex-basis: 5px;
+    width: 5px;
+    height: 5px;
+  }
+
+  #c .coop-turn-order {
+    top: 8px;
+    left: 8px;
+    display: flex;
+    width: 40px;
+    max-width: 40px;
+    max-height: calc(100% - 100px);
+    gap: 4px;
+  }
+
+  #c .coop-turn-node {
+    flex-basis: 30px;
+    width: 30px;
+    height: 30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #c .coop-member,
+  #c .coop-member.is-waiting {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #c .coop-turn-node {
+    transition: none;
+  }
+}
+
+/* Ajustes finales del escenario y del HUD de combate. */
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+#c {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100vh;
+  max-height: 100dvh;
+  min-width: 0;
+  min-height: 0;
+  transform: none;
+  overflow: hidden;
+}
+
+#c > .scene {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#c .scene.has-party:not(.has-companion):not(.has-stage-boss):not(.has-final-boss) #kw {
+  z-index: 12;
+  opacity: 1;
+  filter: drop-shadow(0 0 .85rem rgba(230, 198, 119, .34));
+}
+
+#c .scene.has-party:not(.has-companion):not(.has-stage-boss):not(.has-final-boss) #pfe {
+  right: 5%;
+  bottom: 13%;
+  width: 22%;
+}
+
+#c .coop-party-hud,
+#c .coop-party-hud.is-solo {
+  position: absolute;
+  top: auto;
+  right: clamp(8px, 1.8vw, 24px);
+  bottom: 8px;
+  left: auto;
+  z-index: 10;
+  display: grid;
+  width: min(735px, calc(100% - 16px));
+  max-width: calc(100% - 16px);
+  grid-template-columns: repeat(4, minmax(180px, 1fr));
+  align-items: end;
+  gap: 5px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+#c .coop-party-hud.is-solo,
+#c .coop-party-hud[data-member-count="1"] {
+  width: 180px;
+  grid-template-columns: minmax(180px, 1fr);
+}
+
+#c .coop-party-hud[data-member-count="2"] {
+  width: 365px;
+  grid-template-columns: repeat(2, minmax(180px, 1fr));
+}
+
+#c .coop-party-hud[data-member-count="3"] {
+  width: 550px;
+  grid-template-columns: repeat(3, minmax(180px, 1fr));
+}
+
+#c .coop-party-hud[data-member-count="4"] {
+  width: 735px;
+}
+
+#c .coop-member {
+  flex: none;
+  width: 100%;
+  min-width: 180px;
+  max-width: none;
+  transition: filter .2s ease, border-color .2s ease, box-shadow .2s ease;
+  pointer-events: auto;
+}
+
+#c .coop-member-portrait-frame,
+#c .coop-member-portrait {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+}
+
+#c .coop-member-portrait {
+  object-fit: contain;
+}
+
+#c .coop-member.is-waiting {
+  filter: brightness(.55) saturate(.75);
+}
+
+#c .coop-member.is-active {
+  z-index: 3;
+  opacity: 1;
+  filter: none;
+}
+
+@media (max-width: 760px) {
+  #c .coop-party-hud,
+  #c .coop-party-hud.is-solo,
+  #c .coop-party-hud[data-member-count] {
+    right: 8px;
+    bottom: 8px;
+    width: min(365px, calc(100% - 16px));
+    grid-template-columns: repeat(2, minmax(180px, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  #c .coop-action-dock #grid.skill-fan {
+    width: min(190px, calc(100vw - 130px));
+  }
+
+  #c .coop-action-dock #grid.skill-fan .coop-action {
+    width: 100%;
+    min-width: min(160px, 100%);
+  }
+}
+
+@media (max-width: 390px) {
+  #c .coop-party-hud,
+  #c .coop-party-hud.is-solo,
+  #c .coop-party-hud[data-member-count] {
+    width: min(180px, calc(100% - 16px));
+    grid-template-columns: minmax(180px, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  #c .scene.has-party:not(.has-companion):not(.has-stage-boss):not(.has-final-boss) #kw {
+    left: 6%;
+    right: auto;
+    bottom: clamp(78px, 14%, 110px);
+    width: 22%;
+  }
+
+  #c .scene.has-party:not(.has-companion):not(.has-stage-boss):not(.has-final-boss) .sh {
+    left: 5%;
+    right: auto;
+    bottom: clamp(77px, 13%, 108px);
+    width: 24%;
+  }
+
+  #c .scene.has-party:not(.has-companion):not(.has-stage-boss):not(.has-final-boss) #pfe {
+    right: 3%;
+    bottom: clamp(77px, 13%, 108px);
+    width: 24%;
+  }
+
+  #c .scene.has-party:not(.has-stage-boss):not(.has-final-boss) #en:not(.final-boss):not(.stage-boss) {
+    right: 6%;
+    left: auto;
+    bottom: 32%;
+    width: 20%;
+    z-index: 2;
+  }
+
+  #c .scene.has-double-enemy #en {
+    right: 2%;
+    bottom: 32%;
+    width: 18%;
+  }
+
+  #c .scene.has-double-enemy #en2 {
+    right: 17%;
+    bottom: 32%;
+    width: 14%;
+  }
+
+  #c .scene.has-double-enemy #pfe {
+    right: 1%;
+    bottom: 31%;
+    width: 20%;
+  }
+
+  #c .scene.has-party:not(.has-stage-boss):not(.has-final-boss) #ie {
+    top: 2%;
+    right: 1.2%;
+    left: auto;
+    width: min(220px, 56vw);
+  }
+}
+
+@media (max-width: 390px) {
+  #c .coop-action-dock #grid.skill-fan {
+    width: min(144px, 38vw);
+  }
+
+  #c .coop-action-dock #grid.skill-fan .coop-action {
+    font-size: .66rem;
+  }
+}
+
+/* BEGIN generated boss bars */
+#c .final-boss-hud[data-boss] .final-boss-health-track { position: relative; overflow: visible; width: 75%; height: auto; aspect-ratio: 20 / 1; margin: 4.6% auto; padding: 0; border: 0; border-radius: 0; background: #0a080e; box-shadow: none; }
+#c .final-boss-hud[data-boss] .final-boss-health-track i { display: block; height: 100%; border-radius: 0; image-rendering: pixelated; animation: boss-bar-flow 3s steps(32) infinite; }
+#c .final-boss-hud[data-boss] .final-boss-health-track::after { content: ""; position: absolute; inset: -116.7% -16.67%; background: center / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; z-index: 2; }
+@keyframes boss-bar-flow { to { background-position-x: 200%; } }
+@media (prefers-reduced-motion: reduce) { #c .final-boss-hud[data-boss] .final-boss-health-track i { animation: none; } }
+#c .final-boss-hud[data-boss="custodia"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/custodia.png"); }
+#c .final-boss-hud[data-boss="custodia"] .final-boss-health-track i { background: url("../sprites/boss-bars/custodia-fill.png") 0 0 / auto 100% repeat-x !important; }
+#c .final-boss-hud[data-boss="sacristan"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/sacristan.png"); }
+#c .final-boss-hud[data-boss="sacristan"] .final-boss-health-track i { background: url("../sprites/boss-bars/sacristan-fill.png") 0 0 / auto 100% repeat-x !important; }
+#c .final-boss-hud[data-boss="sacristan"][data-phase="2"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/sacristan-2.png"); }
+#c .final-boss-hud[data-boss="sacristan"][data-phase="2"] .final-boss-health-track i { background: url("../sprites/boss-bars/sacristan-2-fill.png") 0 0 / auto 100% repeat-x !important; }
+#c .final-boss-hud[data-boss="monarca"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/monarca.png"); }
+#c .final-boss-hud[data-boss="monarca"] .final-boss-health-track i { background: url("../sprites/boss-bars/monarca-fill.png") 0 0 / auto 100% repeat-x !important; }
+#c .final-boss-hud[data-boss="viuda"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/viuda.png"); }
+#c .final-boss-hud[data-boss="viuda"] .final-boss-health-track i { background: url("../sprites/boss-bars/viuda-fill.png") 0 0 / auto 100% repeat-x !important; }
+#c .final-boss-hud[data-boss="escriba"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/escriba.png"); }
+#c .final-boss-hud[data-boss="escriba"] .final-boss-health-track i { background: url("../sprites/boss-bars/escriba-fill.png") 0 0 / auto 100% repeat-x !important; }
+#c .final-boss-hud[data-boss="oraculo"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/oraculo.png"); }
+#c .final-boss-hud[data-boss="oraculo"] .final-boss-health-track i { background: url("../sprites/boss-bars/oraculo-fill.png") 0 0 / auto 100% repeat-x !important; }
+#c .final-boss-hud[data-boss="oraculo"][data-phase="2"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/oraculo-2.png"); }
+#c .final-boss-hud[data-boss="oraculo"][data-phase="2"] .final-boss-health-track i { background: url("../sprites/boss-bars/oraculo-2-fill.png") 0 0 / auto 100% repeat-x !important; }
+#c .final-boss-hud[data-boss="farolero"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/farolero.png"); }
+#c .final-boss-hud[data-boss="farolero"] .final-boss-health-track i { background: url("../sprites/boss-bars/farolero-fill.png") 0 0 / auto 100% repeat-x !important; }
+#c .final-boss-hud[data-boss="reina-brasa"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/reina-brasa.png"); }
+#c .final-boss-hud[data-boss="reina-brasa"] .final-boss-health-track i { background: url("../sprites/boss-bars/reina-brasa-fill.png") 0 0 / auto 100% repeat-x !important; }
+#c .final-boss-hud[data-boss="vigilia-roja"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/vigilia-roja.png"); }
+#c .final-boss-hud[data-boss="vigilia-roja"] .final-boss-health-track i { background: url("../sprites/boss-bars/vigilia-roja-fill.png") 0 0 / auto 100% repeat-x !important; }
+#c .final-boss-hud[data-boss="vigilia-roja"][data-phase="2"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/vigilia-roja-2.png"); }
+#c .final-boss-hud[data-boss="vigilia-roja"][data-phase="2"] .final-boss-health-track i { background: url("../sprites/boss-bars/vigilia-roja-2-fill.png") 0 0 / auto 100% repeat-x !important; }
+#c .final-boss-hud[data-boss="tarrasque"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/tarrasque.png"); }
+#c .final-boss-hud[data-boss="tarrasque"] .final-boss-health-track i { background: url("../sprites/boss-bars/tarrasque-fill.png") 0 0 / auto 100% repeat-x !important; }
+#c .final-boss-hud[data-boss="tarrasque"][data-phase="2"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/tarrasque-2.png"); }
+#c .final-boss-hud[data-boss="tarrasque"][data-phase="2"] .final-boss-health-track i { background: url("../sprites/boss-bars/tarrasque-2-fill.png") 0 0 / auto 100% repeat-x !important; }
+/* END generated boss bars */

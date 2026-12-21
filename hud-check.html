@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="./css/styles.css">
+  <link rel="stylesheet" href="./css/game-ui.css">
+  <style>
+    #c .preview-waiting-players {
+      position: absolute;
+      top: 24%;
+      bottom: 20%;
+      left: clamp(8px, 7%, 36px);
+      width: clamp(42px, 10vw, 72px);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #c .preview-waiting-players img {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 24%;
+      object-fit: contain;
+      filter: brightness(.55) saturate(.75) drop-shadow(0 .3rem .35rem rgba(0, 0, 0, .75));
+      image-rendering: pixelated;
+    }
+
+    #c .preview-waiting-players img:nth-child(1) { top: 0; }
+    #c .preview-waiting-players img:nth-child(2) { top: 27%; }
+    #c .preview-waiting-players img:nth-child(3) { top: 54%; }
+
+    #c .coop-action-dock #info #dsc,
+    #c .coop-action-dock #info .coop-action-tooltip-meta {
+      transition: none;
+    }
+  </style>
+  <title>HUD layout check</title>
+</head>
+<body>
+  <main id="c">
+    <section class="scene has-party">
+    <img id="bg" src="./sprites/Backgrounds/bosque-de-los-inicios.jpeg" alt="" aria-hidden="true">
+    <div id="scanlines" aria-hidden="true"></div>
+    <div class="preview-waiting-players" aria-label="Aliados en espera">
+      <img class="spr" src="./sprites/knight.png" alt="Solaris, en espera">
+      <img class="spr" src="./sprites/witch.png" alt="Jeanne, en espera">
+      <img class="spr" src="./sprites/shooterback.png" alt="Durzum, en espera">
+    </div>
+    <div class="sh"></div>
+    <div id="kw"><img class="spr" src="./sprites/bard.png" alt=""></div>
+    <aside id="ie">
+      <button class="enemy-target is-active" type="button">
+        <span class="enemy-target-heading"><span class="nv">Nivel 12</span><span class="box">Varek corrupto</span></span>
+        <div class="bar-status-row enemy-bar-row"><div class="bar"><i style="width:72%"></i></div><span class="enemy-hp-value">72 / 100</span></div>
+      </button>
+    </aside>
+    <div id="en"><img class="spr" src="./sprites/shooterback.png" alt=""></div>
+    <div id="party-members" class="coop-party-hud" data-member-count="4">
+        <div class="coop-member is-active"><div class="coop-member-portrait-frame"><img class="coop-member-portrait" src="./sprites/bard.png" alt=""></div><div class="coop-member-details"><div class="coop-member-heading"><span class="coop-member-name">Vanitas</span><span class="coop-member-role">Activo</span></div><div class="coop-member-health">HP 64 / 78</div><div class="coop-member-resources">33 / 38 MP</div></div></div>
+        <div class="coop-member is-waiting"><div class="coop-member-portrait-frame"><img class="coop-member-portrait" src="./sprites/witch.png" alt=""></div><div class="coop-member-details"><div class="coop-member-heading"><span class="coop-member-name">Jeanne</span><span class="coop-member-role">Espera</span></div><div class="coop-member-health">HP 42 / 75</div><div class="coop-member-resources">12 / 28 MP</div></div></div>
+        <div class="coop-member is-waiting"><div class="coop-member-portrait-frame"><img class="coop-member-portrait" src="./sprites/shooterback.png" alt=""></div><div class="coop-member-details"><div class="coop-member-heading"><span class="coop-member-name">Durzum</span><span class="coop-member-role">Espera</span></div><div class="coop-member-health">HP 51 / 80</div><div class="coop-member-resources">3 / 6 Balas</div></div></div>
+        <div class="coop-member is-waiting"><div class="coop-member-portrait-frame"><img class="coop-member-portrait" src="./sprites/gambler.png" alt=""></div><div class="coop-member-details"><div class="coop-member-heading"><span class="coop-member-name">Varek</span><span class="coop-member-role">Espera</span></div><div class="coop-member-health">HP 36 / 80</div><div class="coop-member-resources">8 / 24 MP</div></div></div>
+      </div>
+    </section>
+    <footer class="ui coop-action-dock">
+      <nav id="grid" class="skill-fan">
+        <button class="coop-action is-selected" style="--fan-angle:0deg"><span class="coop-action-copy"><span class="coop-action-title"><kbd>1</kbd><span class="coop-action-label">Bachi Ligera</span></span></span><span class="coop-action-cost"><i></i><i></i></span></button>
+        <button class="coop-action" style="--fan-angle:8deg"><span class="coop-action-copy"><span class="coop-action-title"><kbd>2</kbd><span class="coop-action-label">Nota al Margen</span></span></span><span class="coop-action-cost"><i></i></span></button>
+        <button class="coop-action" style="--fan-angle:16deg"><span class="coop-action-copy"><span class="coop-action-title"><kbd>3</kbd><span class="coop-action-label">Cuerda Rasgada</span></span></span><span class="coop-action-cost"><i></i><i></i><i></i></span></button>
+        <button class="coop-action" style="--fan-angle:24deg"><span class="coop-action-copy"><span class="coop-action-title"><kbd>4</kbd><span class="coop-action-label">Borrón de Código</span></span></span><span class="coop-action-cost"><i></i></span></button>
+      </nav>
+      <section id="info"><output id="dsc"><strong class="coop-action-tooltip-title">Bachi Ligera</strong><br>Un golpe rápido que causa daño físico al enemigo.</output><div class="coop-action-tooltip-meta"><span>Tipo Físico</span><span>CD —</span><span>Daño 24–32</span><span>Coste 4 MP</span></div><div class="row"><button id="bagb">Mochila / Objetos</button></div></section>
+    </footer>
+  </main>
+  <script>
+    const grid = document.querySelector('#grid');
+    const dock = document.querySelector('.coop-action-dock');
+    const root = document.querySelector('#c');
+    const offsets = [-70, -20, 30, 80];
+    const angles = [0, 8, 16, 24];
+    const buttons = [...grid.querySelectorAll('.coop-action')];
+
+    function layoutPreview() {
+      grid.style.height = '218px';
+      buttons.forEach((button, index) => {
+        button.style.setProperty('--fan-offset-y', `${offsets[index]}px`);
+        button.style.setProperty('--fan-angle', `${angles[index]}deg`);
+      });
+
+      const dockRect = dock.getBoundingClientRect();
+      const rootRect = root.getBoundingClientRect();
+      const actorRect = document.querySelector('#kw').getBoundingClientRect();
+      const partyRect = document.querySelector('#party-members').getBoundingClientRect();
+      const gridWidth = grid.offsetWidth;
+      const left = Math.max(8, Math.min(actorRect.right - dockRect.left + 12, dockRect.width - gridWidth - 8));
+      const fanBottomExtent = Math.max(...offsets.map((offset, index) => {
+        const radians = angles[index] * Math.PI / 180;
+        return offset + gridWidth * Math.sin(radians) + 18 * Math.cos(radians);
+      }));
+      const actorCenterY = Math.min(
+        actorRect.top + actorRect.height * .55,
+        partyRect.top - 8 - fanBottomExtent,
+      );
+      grid.style.left = `${left}px`;
+      grid.style.right = 'auto';
+      grid.style.bottom = `${Math.max(0, dockRect.bottom - actorCenterY - 109)}px`;
+
+      const fanRect = grid.getBoundingClientRect();
+      const tooltip = document.querySelector('#dsc');
+      const meta = document.querySelector('.coop-action-tooltip-meta');
+      const width = Math.min(320, rootRect.width - 24);
+      const x = Math.max(8, Math.min(fanRect.left - dockRect.left, dockRect.width - width - 8));
+      const y = Math.max(rootRect.top + 8 - dockRect.top, fanRect.top - dockRect.top - tooltip.offsetHeight - meta.offsetHeight - 12);
+      tooltip.style.setProperty('--skill-tooltip-left', `${x}px`);
+      tooltip.style.setProperty('--skill-tooltip-top', `${y}px`);
+      meta.style.setProperty('--skill-tooltip-left', `${x}px`);
+      meta.style.setProperty('--skill-tooltip-meta-top', `${y + tooltip.offsetHeight + 5}px`);
+      tooltip.style.opacity = '1';
+      tooltip.style.transform = 'none';
+      meta.style.opacity = '1';
+      meta.style.transform = 'none';
+    }
+
+    layoutPreview();
+    window.addEventListener('resize', layoutPreview);
+    requestAnimationFrame(() => {
+      dock.classList.add('has-action-tooltip');
+      buttons[0]?.focus({ preventScroll: true });
+    });
+  </script>
+</body>
+</html>
