@@ -439,7 +439,7 @@ export const Game = (() => {
       frameImage.alt = '';
       effectElement.replaceChildren(frameImage);
       effectElement.style.setProperty('--fx-glow', phase.glow);
-      effectElement.style.setProperty('--fx-scale', 1);
+      effectElement.style.setProperty('--fx-scale', phase.scale ?? 1);
       effectElement.style.setProperty('--fx-total', `${phase.frameCount * phase.frameMs}ms`);
 
       let frameIndex = 0;

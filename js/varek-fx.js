@@ -15,6 +15,7 @@ export function getVarekSkillAnimation(skill) {
     prefix,
     frameCount,
     frameMs: 52,
+    scale: 0.55,
     glow: element === 'fk' ? '#5fe08a' : '#e02a3c',
   };
   return {
@@ -32,7 +33,7 @@ export function getVarekCardAnimation(suit, value) {
   const card = CARD_VALUES[value - 1];
   const phases = [];
   const addPhase = (element, prefix, frameCount, glow) => {
-    phases.push({ element, prefix, frameCount, frameMs: 52, glow });
+    phases.push({ element, prefix, frameCount, frameMs: 52, scale: 0.55, glow });
   };
   const glow = ['#e02a3c', '#ff4d73', '#a070ff', '#7bdc58'][suit - 1];
 

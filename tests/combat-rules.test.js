@@ -236,6 +236,7 @@ test('Varek card draws select the matching suit, value, and effect sequence', ()
   equal(spade.cardName, 'As de Picas');
   equal(spade.phases.map(phase => phase.prefix).join(','), 'baraja_picas_A,baraja_picas_A_hit,baraja_picas_drain');
   equal(spade.phases.map(phase => phase.element).join(','), 'fk,fx,fk');
+  equal(spade.phases.every(phase => phase.scale === 0.55), true);
   equal(spade.impactDelay, 1352);
 
   const heart = getVarekCardAnimation(2, 12);
@@ -263,6 +264,7 @@ test('Varek skills select their individual sprite frames and target layer', () =
   equal(bleed.phases[0].prefix, 'vk01');
   equal(bleed.phases[0].frameCount, 12);
   equal(bleed.phases[0].element, 'fx');
+  equal(bleed.phases[0].scale, 0.55);
 
   const heal = getVarekSkillAnimation(VAREK_SKILLS.find(skill => skill.id === 'varek-06'));
   equal(heal.phases[0].prefix, 'vk06');

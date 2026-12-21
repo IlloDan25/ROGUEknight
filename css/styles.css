@@ -1153,6 +1153,8 @@ button small {
 #fk {
   position: absolute;
   z-index: 6;
+  min-width: 0;
+  min-height: 0;
   pointer-events: none;
   opacity: 0;
   display: flex;
@@ -1163,11 +1165,12 @@ button small {
   right: 9%;
   bottom: 36%;
   width: 13%;
-  aspect-ratio: 1
+  aspect-ratio: 1;
+  transform: translateY(15%)
 }
 #fk {
   left: 26.5%;
-  bottom: calc(3% + 1.32rem - 2.82rem);
+  bottom: calc(3% + 1.32rem);
   width: 29%;
   aspect-ratio: 1
 }
@@ -1463,7 +1466,7 @@ button small {
   }
   #fk {
     left: 33%;
-    bottom: calc(2% + .55rem - 1.3rem);
+    bottom: calc(2% + .55rem);
     width: 32%
   }
 }
