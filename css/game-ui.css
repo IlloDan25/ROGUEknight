@@ -989,7 +989,7 @@ button:disabled {
 
 #c .coop-action-dock .coop-action {
   box-sizing: border-box; display: flex; align-items: center; gap: 8px;
-  width: 285px; height: 46px; padding: 0 22px; border: 0; cursor: pointer;
+  width: var(--fan-width, 285px); height: 46px; padding: 0 22px; border: 0; cursor: pointer;
   background: url('../sprites/ui/buttons/slanted_slot.png') center / 100% 100% no-repeat;
   image-rendering: pixelated; color: #f4ead2; font: 700 14px/1 'Roboto Condensed', sans-serif; white-space: nowrap;
 }
@@ -1000,7 +1000,7 @@ button:disabled {
 #c .coop-action-cost { font-size: 11px; font-weight: 600; color: #b9c9d8; }
 #c .coop-action:disabled { cursor: default; filter: grayscale(.8) brightness(.6); }
 
-#c .coop-action-dock #grid.skill-fan { position: absolute; left: var(--fan-x, 34%); top: var(--fan-y, 52%); width: 285px; height: 0; }
+#c .coop-action-dock #grid.skill-fan { position: absolute; left: var(--fan-x, 34%); top: var(--fan-y, 52%); width: var(--fan-width, 285px); height: 0; }
 #c .coop-action-dock #grid.skill-fan .coop-action {
   position: absolute; left: 0; top: -23px; transform-origin: left center;
   transform: translateY(var(--y)) rotate(var(--r)); transition: transform .18s ease, filter .18s ease;
@@ -1139,3 +1139,26 @@ button:disabled {
 #c #rb::after { position: static; grid-area: 2 / 1 / 3 / -1; width: 100%; height: 12px; }
 #c #rb #return-menu { grid-area: 3 / 1 / 4 / -1; margin: 0; }
 #c #ie .bar::after { text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+
+/* Coste junto al nombre y maná como barra azul */
+#c .coop-action-title { flex: 0 1 auto; }
+#c .coop-action-cost { flex: none; }
+#c .coop-member-mana-track { flex: 1; min-width: 40px; height: 7px; background: #14263a; border: 1px solid #0a121c; }
+#c .coop-member-mana-track i { display: block; height: 100%; background: linear-gradient(#7fd0ff 0 35%, #2f86d6 35%); }
+
+/* Ventanas estrechas: jugador más a la izquierda y por encima de las tarjetas */
+@media (max-width: 900px) {
+  #c .scene #kw { left: -2%; bottom: 120px; }
+  #c .scene .sh { left: -2%; bottom: 112px; }
+  #c .coop-action-dock #info { left: auto; right: 8px; top: max(125px, calc(var(--fan-y, 52%) - 265px)); width: min(270px, calc(100vw - 16px)); }
+}
+
+/* Tooltip encima del abanico, para no tapar al enemigo */
+#c .coop-action-dock #info { left: min(var(--fan-x, 34%), calc(100vw - 280px)); right: auto; top: max(125px, calc(var(--fan-y, 52%) - 305px)); }
+@media (max-width: 900px) {
+  #c #bagb { width: 90px; border-width: 7px 8px; padding: 0; font-size: 12px; }
+}
+@media (max-width: 640px) {
+  #c .coop-action-dock #grid.skill-fan .coop-action { padding: 0 14px; gap: 5px; font-size: 12px; }
+  #c .coop-action .ic, #c .coop-action .ic img, #c .coop-action .ic svg { width: 20px; height: 20px; }
+}
