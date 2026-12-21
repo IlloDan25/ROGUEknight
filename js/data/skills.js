@@ -1479,7 +1479,12 @@ export const VAREK_ROUTE_SKILLS = [
     id: 'varek-ludopata-breath', route: 'ludopata', minLevel: 25,
     t: 'sup', n: 'Aliento del Viajero', dt: 'Sangre', p: 0, a: 100, c: 0,
     allManaCost: true, fullHeal: true, sprite: 'necromancy/vampiric_draining',
-    fx: { prefix: 'aliento_completo', frameCount: 16, element: 'fk' },
+    fx: {
+      prefix: 'aliento_completo',
+      layers: ['aliento_detras', 'aliento_completo', 'aliento_delante'],
+      frameCount: 16,
+      element: 'fk',
+    },
     d: 'Recupera toda la vida a cambio de todo el MP actual.',
   },
   {
