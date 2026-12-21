@@ -268,6 +268,15 @@ test('Varek skills select their individual sprite frames and target layer', () =
   equal(heal.phases[0].prefix, 'vk06');
   equal(heal.phases[0].frameCount, 14);
   equal(heal.phases[0].element, 'fk');
+  const relic = getVarekSkillAnimation(VAREK_SKILLS.find(skill => skill.id === 'varek-baskerville-spear'));
+  equal(relic.phases[0].prefix, 'vkrelic');
+  equal(relic.phases[0].frameCount, 16);
+  const breath = getVarekSkillAnimation(VAREK_SKILLS.find(skill => skill.id === 'varek-ludopata-breath'));
+  equal(breath.phases[0].prefix, 'aliento_completo');
+  equal(breath.phases[0].element, 'fk');
+  const judgment = getVarekSkillAnimation(VAREK_SKILLS.find(skill => skill.id === 'varek-ludopata-judgment'));
+  equal(judgment.phases[0].prefix, 'juicio_milicia');
+  equal(judgment.phases[0].element, 'fx');
   equal(getVarekSkillAnimation({ fx: { prefix: '../bad', frameCount: 12, element: 'fx' } }), null);
 });
 

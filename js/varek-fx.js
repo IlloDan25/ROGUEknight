@@ -4,8 +4,8 @@ const CARD_SUIT_LABELS = ['', 'Picas', 'Corazones', 'Diamantes', 'Tréboles'];
 
 export function getVarekSkillAnimation(skill) {
   const { prefix, frameCount, element } = skill?.fx || {};
-  if (!/^vk[a-z0-9]+$/.test(prefix || '')
-    || !Number.isInteger(frameCount) || frameCount < 1 || frameCount > 14
+  if (!/^[a-z][a-z0-9_]*$/.test(prefix || '')
+    || !Number.isInteger(frameCount) || frameCount < 1 || frameCount > 16
     || !['fk', 'fx'].includes(element)) {
     return null;
   }
