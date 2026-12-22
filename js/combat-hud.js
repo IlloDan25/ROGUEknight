@@ -339,12 +339,13 @@ export function createCombatHud(getElementById, getContext) {
     const { party } = getContext();
     const stage = getElementById('party-stage');
     const nodes = new Map([...stage.children].map(node => [node.dataset.playerId, node]));
-    stage.replaceChildren(...players.filter(player => player.id !== activePlayerId).map(player => {
+    stage.replaceChildren(...players.filter(player => player.id !== activePlayerId).map((player, stageIndex) => {
       const node = nodes.get(player.id) || document.createElement('img');
       const state = party.members[player.id];
       const source = VANITAS_FORMS[state?.activeTransformation]?.sprite || characters[player.character].sprite;
       node.dataset.playerId = player.id;
       node.dataset.slot = players.indexOf(player);
+      node.dataset.stageIndex = stageIndex;
       node.alt = '';
       if (node.getAttribute('src') !== source) node.src = source;
       node.classList.toggle('is-down', (state?.hp ?? 1) <= 0);
