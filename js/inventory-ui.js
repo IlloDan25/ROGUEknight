@@ -54,6 +54,7 @@ export function setInventoryTab(tab) {
   root.querySelectorAll('.bag-pane').forEach(pane => {
     pane.hidden = pane.id !== `bag-pane-${tab}`;
   });
+  if (tab === 'skills') setSkillTreeDetail();
   hideTip();
 }
 
@@ -62,6 +63,43 @@ export function setInventoryTab(tab) {
 export function setTip(element, payload) {
   element.dataset.tip = '';
   tipData.set(element, payload);
+}
+
+export function setSkillTreeDetail(payload = null) {
+  const panel = modalRoot?.querySelector('#inventory-skill-detail');
+  if (!panel) return;
+
+  if (!payload) {
+    panel.replaceChildren();
+    panel.dataset.skillId = '';
+    panel.classList.add('is-empty');
+    panel.append(create('p', '', 'Pasa el cursor o selecciona un nodo para ver sus detalles.'));
+    return;
+  }
+
+  const skillId = String(payload.id ?? payload.name);
+  if (panel.dataset.skillId === skillId) return;
+  panel.replaceChildren();
+  panel.dataset.skillId = skillId;
+  panel.classList.remove('is-empty');
+
+  const heading = create('div', 'skill-tree-detail-heading');
+  heading.append(
+    create('h4', '', payload.name),
+    create('span', '', payload.kind),
+  );
+  panel.append(heading);
+  if (payload.body) panel.append(create('p', 'skill-tree-detail-description', payload.body));
+
+  if (payload.table?.length) {
+    const stats = create('dl', 'skill-tree-detail-stats');
+    payload.table.forEach(([label, value]) => {
+      const row = create('div');
+      row.append(create('dt', '', label), create('dd', '', value));
+      stats.append(row);
+    });
+    panel.append(stats);
+  }
 }
 
 export function hideTip() {
@@ -166,6 +204,11 @@ function placeTip(anchorX, anchorY, sourceRect) {
 function showTipFor(element, x, y) {
   const payload = tipData.get(element);
   if (!payload) return;
+  if (element.classList.contains('skill-tree-radial-node')) {
+    setSkillTreeDetail(payload);
+    hideTip();
+    return;
+  }
   if (tipElement.dataset.owner !== String(payload.id ?? payload.name) || tipElement.hidden) {
     renderTip(payload, element);
     tipElement.dataset.owner = String(payload.id ?? payload.name);

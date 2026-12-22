@@ -189,10 +189,14 @@ test('only defeated enemies in a party reward or completed state may load with z
 test('skill tree layout expands branches and separates every skill node', () => {
   const layout = getSkillTreeLayout([1, 24, 5, 0, 17, 8, 31]);
   equal(layout.branches.length, 7);
+  if (layout.branches.some(branch => branch.skills.some(skill =>
+    skill.width !== layout.skillSize || skill.height !== layout.skillSize))) {
+    throw new Error('Expected every skill diamond to use the same square dimensions.');
+  }
   if (layout.width <= 680 || layout.height <= 600) {
     throw new Error('Expected the layout canvas to expand for its branches and skills.');
   }
-  const nodes = layout.branches.flatMap(branch => [branch.category, ...branch.skills]);
+  const nodes = [layout.root, ...layout.branches.flatMap(branch => [branch.category, ...branch.skills])];
   for (let first = 0; first < nodes.length; first++) {
     for (let second = first + 1; second < nodes.length; second++) {
       const a = nodes[first];
