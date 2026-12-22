@@ -142,12 +142,37 @@ button:disabled {
   image-rendering: pixelated;
 }
 
-#title-screen .welcome-actions .primary-action {
-  background-image: url("../sprites/ui/menu-buttons/btn_menu_selected.png");
+#title-screen .welcome-actions > button {
+  position: relative;
+  isolation: isolate;
 }
 
-#title-screen:has(.welcome-actions button:focus-visible) #difficulty-open:not(:focus-visible) {
-  background-image: url("../sprites/ui/menu-buttons/btn_menu_normal.png");
+#title-screen .welcome-actions > button::before {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: -11.5%;
+  width: 110%;
+  height: 100%;
+  background: url("../sprites/ui/menu-buttons/btn_menu_selected.png") center / 100% 100% no-repeat;
+  content: "";
+  image-rendering: pixelated;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#title-screen .welcome-actions > button::after {
+  position: absolute;
+  top: 50%;
+  left: -2rem;
+  width: 1.55rem;
+  height: 1.55rem;
+  transform: translateY(-50%);
+  background: url("../sprites/ui/menu-buttons/icon_diamond_cursor.png") center / contain no-repeat;
+  content: "";
+  image-rendering: pixelated;
+  opacity: 0;
+  pointer-events: none;
 }
 
 #title-screen .primary-action:hover:not(:disabled),
@@ -159,7 +184,19 @@ button:disabled {
 }
 
 #title-screen .primary-action:focus-visible,
-#title-screen .welcome-actions .back-action:focus-visible,
+#title-screen .welcome-actions .back-action:focus-visible {
+  background-image: none;
+  outline: none;
+}
+
+#title-screen .welcome-actions > button:focus-visible::before {
+  opacity: 1;
+}
+
+#title-screen .welcome-actions > button:hover:not(:disabled):not(:focus-visible)::after {
+  opacity: 1;
+}
+
 #game-menu-modal .game-menu-actions button:focus-visible {
   background-image: url("../sprites/ui/menu-buttons/btn_menu_selected.png");
   outline: 2px solid #f0c878;
