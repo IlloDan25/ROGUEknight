@@ -144,21 +144,6 @@ button:disabled {
 
 #title-screen .welcome-actions > button {
   position: relative;
-  isolation: isolate;
-}
-
-#title-screen .welcome-actions > button::before {
-  position: absolute;
-  z-index: -1;
-  top: 0;
-  left: -11.5%;
-  width: 110%;
-  height: 100%;
-  background: url("../sprites/ui/menu-buttons/btn_menu_selected.png") center / 100% 100% no-repeat;
-  content: "";
-  image-rendering: pixelated;
-  opacity: 0;
-  pointer-events: none;
 }
 
 #title-screen .welcome-actions > button::after {
@@ -185,20 +170,13 @@ button:disabled {
 
 #title-screen .primary-action:focus-visible,
 #title-screen .welcome-actions .back-action:focus-visible {
-  background-image: none;
+  background-image: url("../sprites/ui/menu-buttons/btn_menu_hover.png");
+  filter: brightness(1.06);
   outline: none;
 }
 
-#title-screen .welcome-actions > button:focus-visible::before {
-  opacity: 1;
-}
-
-#title-screen .welcome-actions > button:hover:not(:disabled):not(:focus-visible)::after {
-  opacity: 1;
-}
-
 #game-menu-modal .game-menu-actions button:focus-visible {
-  background-image: url("../sprites/ui/menu-buttons/btn_menu_selected.png");
+  background-image: url("../sprites/ui/menu-buttons/btn_menu_hover.png");
   outline: 2px solid #f0c878;
   outline-offset: 3px;
 }
@@ -218,6 +196,22 @@ button:disabled {
   color: #b2a58e;
   cursor: not-allowed;
   opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #title-screen .welcome-actions > button:hover:not(:disabled)::after {
+    opacity: 1;
+  }
+
+  #title-screen,
+  #game-menu-modal {
+    cursor: url("../sprites/ui/menu-buttons/desktop_cursor.png") 12 12, auto;
+  }
+
+  #title-screen .welcome-actions > button,
+  #game-menu-modal .game-menu-actions button {
+    cursor: url("../sprites/ui/menu-buttons/desktop_cursor.png") 12 12, pointer;
+  }
 }
 
 .screen-kicker,
