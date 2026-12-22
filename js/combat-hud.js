@@ -10,7 +10,9 @@ export function createCombatHud(getElementById, getContext) {
     const grid = getElementById('grid');
     grid.classList.toggle('skill-fan', menuVariant === 'fan');
     document.querySelector('.coop-action-dock').classList.remove('has-action-tooltip');
-    requestAnimationFrame(positionSkillFan);
+    acting = false;
+    document.querySelector('.coop-action-dock').classList.remove('is-acting');
+    requestAnimationFrame(() => { syncTurnCamera(); positionSkillFan(); });
     let menuItems = [...items];
     const target = enemy?.counterBuild?.malwareTarget;
     if (target?.kind === 'skill' && items.some(item => item.sabotageId === target.id)
@@ -100,18 +102,83 @@ export function createCombatHud(getElementById, getContext) {
           bottom = Math.max(bottom, y + 1);
         }
       }
-      boundsCache.set(image.src, { right: right / width, middle: (top + bottom) / 2 / height });
+      boundsCache.set(image.src, { top: top / height, right: right / width, middle: (top + bottom) / 2 / height });
     }
     return boundsCache.get(image.src);
   }
 
+  // Foco y cámara por turno (solo multijugador).
+  const ZOOM = 1.15;
+  let acting = false;
+  // Mide el sprite sin zoom: medirlo ampliado desplaza el origen de la cámara.
+  function measureSprite() {
+    const kw = getElementById('kw');
+    kw.style.transition = 'none';
+    kw.style.scale = '1';
+    const box = getElementById('kimg').getBoundingClientRect();
+    kw.style.scale = '';
+    kw.getBoundingClientRect();
+    kw.style.transition = '';
+    return box;
+  }
+
+  function syncTurnCamera() {
+    const { party, partyInputEnabled } = getContext();
+    const scene = getElementById('kw').closest('.scene');
+    const image = getElementById('kimg');
+    const live = Boolean(party) && !party.finished;
+    const mine = live && partyInputEnabled && !acting
+      && getElementById('grid').classList.contains('skill-fan');
+    const box = measureSprite();
+    scene.classList.toggle('is-my-turn', mine);
+    scene.classList.toggle('is-waiting-turn', live && !partyInputEnabled);
+
+    const marker = getElementById('turn-marker');
+    marker.hidden = !(live && !partyInputEnabled);
+    if (!box.width || !image.complete || !image.naturalWidth) return;
+    const sceneBox = scene.getBoundingClientRect();
+    const focusX = box.left + box.width / 2 - sceneBox.left;
+    const focusY = box.top + box.height / 2 - sceneBox.top;
+    scene.style.setProperty('--focus-x', `${focusX}px`);
+    scene.style.setProperty('--focus-y', `${focusY}px`);
+    // Mismo origen en todas las capas: equivale a mover una sola cámara.
+    for (const layer of scene.querySelectorAll('#bg, #bgc, .sh, #en, #en2, #kw, #party-stage')) {
+      layer.style.transformOrigin = `${focusX - layer.offsetLeft}px ${focusY - layer.offsetTop}px`;
+    }
+    const { top } = getVisibleBounds(image);
+    marker.style.left = `${box.left + box.width / 2}px`;
+    marker.style.top = `${box.top + box.height * top - 26}px`;
+  }
+
+  // Cierra el abanico y devuelve la cámara antes de que se vea la acción.
+  async function releaseTurnFocus() {
+    const scene = getElementById('kw').closest('.scene');
+    if (acting) return false;
+    if (!scene.classList.contains('is-my-turn')) return true;
+    acting = true;
+    const dock = document.querySelector('.coop-action-dock');
+    dock.classList.add('is-acting');
+    dock.classList.remove('has-action-tooltip');
+    syncTurnCamera();
+    await new Promise(resolve => setTimeout(resolve, 360));
+    return true;
+  }
+  window.addEventListener('resize', () => syncTurnCamera());
+  // También salta cuando el juego pasa de oculto a visible.
+  new ResizeObserver(() => { syncTurnCamera(); positionSkillFan(); }).observe(
+    getElementById('kw').closest('.scene'),
+  );
+  getElementById('kimg').addEventListener('load', () => syncTurnCamera());
+
   // Ancla el abanico (y su tooltip) justo a la derecha del jugador activo.
   function positionSkillFan() {
     const image = getElementById('kimg');
-    const box = image.getBoundingClientRect();
+    const box = measureSprite();
     if (!box.width || !image.complete || !image.naturalWidth) return;
     const { right, middle } = getVisibleBounds(image);
-    const x = box.left + box.width * right + 14;
+    // El centro no cambia con el zoom; el borde derecho sí.
+    const target = getElementById('kw').closest('.scene').classList.contains('is-my-turn') ? ZOOM : 1;
+    const x = box.left + box.width / 2 + box.width * (right - .5) * target + 14;
     const enemyLeft = getElementById('eimg').getBoundingClientRect().left || window.innerWidth;
     const width = Math.max(210, Math.min(285, window.innerWidth - x - 24, enemyLeft - x - 14));
     const left = Math.max(8, Math.min(x, window.innerWidth - width - 24));
@@ -281,6 +348,7 @@ export function createCombatHud(getElementById, getContext) {
       requestAnimationFrame(positionSkillFan);
     }
     stagedPlayerId = activePlayerId;
+    requestAnimationFrame(syncTurnCamera);
   }
 
   function renderPartyTurnOrder() {
@@ -341,5 +409,5 @@ export function createCombatHud(getElementById, getContext) {
     ).onfinish = () => number.remove();
   }
 
-  return { renderActionMenu, renderPartyFormation, renderPartyTurnOrder, showDamageNumber };
+  return { renderActionMenu, renderPartyFormation, renderPartyTurnOrder, showDamageNumber, syncTurnCamera, releaseTurnFocus };
 }

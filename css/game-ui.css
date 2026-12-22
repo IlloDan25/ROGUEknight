@@ -1031,7 +1031,7 @@ button:disabled {
 
 /* ===== HUD de combate: equipo, aliados y mochila ===== */
 #c .party-stage { position: absolute; left: 1%; width: 18%; bottom: calc(3% + 1.32rem); display: flex; justify-content: flex-end; align-items: flex-end; z-index: 2; pointer-events: none; }
-#c .party-stage img { flex: 1 1 0; min-width: 0; max-width: 45%; max-height: 30vh; object-fit: contain; object-position: bottom; filter: brightness(.55) saturate(.75); transition: filter .25s ease; }
+#c .party-stage img { flex: 1 1 0; min-width: 0; max-width: 45%; max-height: 30vh; object-fit: contain; object-position: bottom; transition: all .3s ease; }
 #c .party-stage img.is-down { filter: brightness(.35) grayscale(1); }
 #c .scene #kw { z-index: 3; }
 
@@ -1179,3 +1179,39 @@ button:disabled {
   #c .coop-action-dock #grid:not(.skill-fan) .coop-action.coop-action { flex-basis: 100%; min-height: 0; }
 }
 #c .coop-member .coop-resource-value, #c .coop-member .coop-member-health-value { font: 700 12px/1 "Roboto Condensed", sans-serif; }
+
+/* ===== Foco y cámara por turno (multijugador) ===== */
+#c .scene :is(#bg, #bgc, .sh, #en, #en2, #kw, #party-stage) { transition: scale .35s cubic-bezier(.22, 1, .36, 1); }
+#c .scene.is-my-turn :is(#bg, #bgc, .sh, #en, #en2, #kw, #party-stage) { scale: 1.15; }
+#c #turn-veil { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .3s ease; background: radial-gradient(ellipse 17% 38% at var(--focus-x, 25%) var(--focus-y, 70%), transparent 40%, rgba(0, 0, 0, .55) 100%); }
+#c .scene.is-my-turn #turn-veil { opacity: 1; }
+#c .scene.is-my-turn #party-stage { z-index: 5; }
+#c .scene.is-my-turn #party-stage img { opacity: .4; filter: brightness(.5) saturate(.7); }
+#c .scene.is-my-turn .sh { z-index: 9; }
+#c .scene.is-my-turn #kw { z-index: 10; filter: drop-shadow(0 0 14px rgba(255, 236, 190, .35)); }
+#c .scene.has-party :is(#final-boss-hud, #rb) { z-index: 21; }
+
+#c .scene.is-waiting-turn #kimg { filter: drop-shadow(0 0 8px rgba(230, 198, 119, .85)); }
+#c #turn-marker { position: fixed; z-index: 20; width: 14px; height: 14px; margin-left: -7px; rotate: 45deg; background: #e6c677; border: 2px solid #5c4820; box-shadow: 0 0 10px #e6c677; pointer-events: none; animation: turn-float 1.4s ease-in-out infinite; }
+#c #turn-marker[hidden] { display: none; }
+@keyframes turn-float { 50% { translate: 0 -8px; } }
+
+#c .coop-action-dock.is-acting #grid.skill-fan, #c .coop-action-dock.is-turn-locked #grid.skill-fan { visibility: hidden; }
+#c .coop-action-dock.is-turn-locked #info { visibility: hidden; }
+
+@media (max-width: 900px) {
+  #c .scene.has-party :is(#kw, .sh) { left: 17%; }
+  #c .scene.has-party .party-stage { bottom: 120px; width: 26%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #c .scene :is(#bg, #bgc, .sh, #en, #en2, #kw, #party-stage) { transition: none; }
+  #c #turn-marker { animation: none; }
+}
+
+/* Los 3 aliados, grandes y por encima de las tarjetas */
+#c .scene.has-party .party-stage { left: 0; width: 24%; bottom: 96px; }
+#c .scene.has-party .party-stage img { flex: 0 0 auto; width: 11vw; height: 34vh; max-width: none; max-height: none; margin: 0 -1.6vw; }
+@media (max-width: 900px) {
+  #c .scene.has-party .party-stage { width: 32%; bottom: 120px; }
+  #c .scene.has-party .party-stage img { width: 16vw; height: 22vh; margin: 0 -2.8vw; }
+}
