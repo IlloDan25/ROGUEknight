@@ -122,6 +122,14 @@ export function createCombatHud(getElementById, getContext) {
     return box;
   }
 
+  function getDrawnSize(image, box) {
+    const fits = getComputedStyle(image).objectFit === 'contain';
+    const scale = Math.min(box.width / image.naturalWidth, box.height / image.naturalHeight);
+    return fits
+      ? { width: image.naturalWidth * scale, height: image.naturalHeight * scale }
+      : { width: box.width, height: box.height };
+  }
+
   function syncTurnCamera() {
     const { party, partyInputEnabled } = getContext();
     const scene = getElementById('kw').closest('.scene');
@@ -147,7 +155,7 @@ export function createCombatHud(getElementById, getContext) {
     }
     const { top } = getVisibleBounds(image);
     marker.style.left = `${box.left + box.width / 2}px`;
-    marker.style.top = `${box.top + box.height * top - 26}px`;
+    marker.style.top = `${box.bottom - getDrawnSize(image, box).height * (1 - top) - 26}px`;
   }
 
   // Cierra el abanico y devuelve la cámara antes de que se vea la acción.
@@ -178,11 +186,12 @@ export function createCombatHud(getElementById, getContext) {
     const { right, middle } = getVisibleBounds(image);
     // El centro no cambia con el zoom; el borde derecho sí.
     const target = getElementById('kw').closest('.scene').classList.contains('is-my-turn') ? ZOOM : 1;
-    const x = box.left + box.width / 2 + box.width * (right - .5) * target + 14;
+    const drawn = getDrawnSize(image, box);
+    const x = box.left + box.width / 2 + drawn.width * (right - .5) * target + 14;
     const enemyLeft = getElementById('eimg').getBoundingClientRect().left || window.innerWidth;
     const width = Math.max(210, Math.min(285, window.innerWidth - x - 24, enemyLeft - x - 14));
     const left = Math.max(8, Math.min(x, window.innerWidth - width - 24));
-    const y = Math.max(190, Math.min(box.top + box.height * middle, window.innerHeight - 230));
+    const y = Math.max(190, Math.min(box.bottom - drawn.height * (1 - middle), window.innerHeight - 230));
     const dock = document.querySelector('.coop-action-dock');
     dock.style.setProperty('--fan-x', `${left}px`);
     dock.style.setProperty('--fan-y', `${y}px`);
@@ -335,11 +344,17 @@ export function createCombatHud(getElementById, getContext) {
       const state = party.members[player.id];
       const source = VANITAS_FORMS[state?.activeTransformation]?.sprite || characters[player.character].sprite;
       node.dataset.playerId = player.id;
+      node.dataset.slot = players.indexOf(player);
       node.alt = '';
       if (node.getAttribute('src') !== source) node.src = source;
       node.classList.toggle('is-down', (state?.hp ?? 1) <= 0);
       return node;
     }));
+    // El jugador activo (#kw) ocupa su propio sitio en la formación.
+    const slot = players.findIndex(player => player.id === activePlayerId);
+    for (const node of [getElementById('kw'), stage.closest('.scene').querySelector('.sh')]) {
+      node.dataset.slot = slot;
+    }
     if (stagedPlayerId && stagedPlayerId !== activePlayerId) {
       getElementById('kimg').animate(
         [{ filter: 'brightness(.55) saturate(.75)' }, { filter: 'brightness(1) saturate(1)' }],
