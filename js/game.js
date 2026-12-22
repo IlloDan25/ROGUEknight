@@ -102,7 +102,8 @@ export const Game = (() => {
     return document.getElementById(elementId);
   }
 
-  const { renderActionMenu, renderPartyFormation, renderPartyTurnOrder, showDamageNumber } = createCombatHud(getElementById, () => ({
+  const { renderActionMenu, renderPartyFormation, renderPartyTurnOrder, showDamageNumber,
+    syncTurnCamera, releaseTurnFocus } = createCombatHud(getElementById, () => ({
     get party() { return party; },
     get enemy() { return enemy; },
     get additionalEnemy() { return additionalEnemy; },
@@ -1452,6 +1453,7 @@ export const Game = (() => {
       button.disabled = button.dataset.actionDisabled === 'true' || !partyInputEnabled;
     }
     getElementById('enemy-target-secondary').disabled = !partyInputEnabled;
+    syncTurnCamera();
   }
 
   function mergePartyState(memberState, worldState) {
@@ -4308,6 +4310,7 @@ export const Game = (() => {
 
   async function useInventoryItem(itemId) {
     if (!bag[itemId] || !canReceiveInventoryItem(itemId)) return;
+    if (!await releaseTurnFocus()) return;
     await partyActionListener?.({
       kind: 'item',
       name: inventoryItemIndex.get(itemId)?.name || itemId,
@@ -4555,6 +4558,7 @@ export const Game = (() => {
   }
 
   async function castSkill(skill) {
+    if (!await releaseTurnFocus()) return;
     if (skill.isomorphicActivation) {
       await activateIsomorphicForm(skill);
       return;
