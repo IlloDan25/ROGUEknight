@@ -2574,6 +2574,9 @@ export const Game = (() => {
     const finalBossHud = getElementById('final-boss-hud');
     finalBossHud.hidden = !isFinalBoss && !stageBoss;
     finalBossHud.dataset.theme = stageBoss?.theme || 'final';
+    const bossId = isFinalBoss ? 'tarrasque' : stageBoss?.id;
+    if (bossId) finalBossHud.dataset.boss = bossId;
+    else delete finalBossHud.dataset.boss;
     const bossName = getElementById('final-boss-name');
     const bossPhase = getElementById('boss-phase-label');
     if (isFinalBoss || stageBoss) {
