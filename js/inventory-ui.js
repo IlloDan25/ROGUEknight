@@ -175,12 +175,16 @@ function showTipFor(element, x, y) {
   placeTip(x ?? rect.right, y ?? rect.top, rect);
 }
 
-export function initInventoryUI(modal) {
+export function initInventoryUI(modal, onTabChange = () => {}) {
   modalRoot = modal;
   tipElement = create('div', 'bag-tip');
   tipElement.setAttribute('role', 'tooltip');
   tipElement.hidden = true;
   modal.append(tipElement);
+  const changeTab = tab => {
+    setInventoryTab(tab);
+    onTabChange(tab);
+  };
 
   modal.addEventListener('pointerover', event => {
     lastPointerType = event.pointerType || 'mouse';
@@ -214,16 +218,16 @@ export function initInventoryUI(modal) {
   });
 
   modal.querySelectorAll('.bag-tab').forEach(button => {
-    button.addEventListener('click', () => setInventoryTab(button.dataset.tab));
+    button.addEventListener('click', () => changeTab(button.dataset.tab));
     button.addEventListener('keydown', event => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       const tabs = [...modal.querySelectorAll('.bag-tab')];
       const next = tabs[(tabs.indexOf(button) + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-      setInventoryTab(next.dataset.tab);
+      changeTab(next.dataset.tab);
       next.focus();
     });
   });
 
   // Tocar un espacio del héroe lleva directamente al grimorio para elegir la habilidad.
-  modal.querySelector('#inventory-equipped')?.addEventListener('click', () => setInventoryTab('skills'));
+  modal.querySelector('#inventory-equipped')?.addEventListener('click', () => changeTab('skills'));
 }
