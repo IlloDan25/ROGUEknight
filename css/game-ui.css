@@ -1088,6 +1088,24 @@ button:disabled {
   filter: drop-shadow(0 0 2px #e6c677) drop-shadow(0 0 6px #e6c677); outline: none;
 }
 
+/* Abanico compacto para más de cinco habilidades. */
+#c .coop-action-dock #grid.skill-fan:has(.coop-action:nth-child(6)) { top: calc(var(--fan-y, 52%) - 40px); }
+#c .coop-action-dock #grid.skill-fan:has(.coop-action:nth-child(6)) .coop-action { top: -19px; height: 38px; font-size: 13px; }
+#c #grid.skill-fan:has(.coop-action:nth-child(6)) .coop-action:nth-child(1) { --y: -147px; --r: -9deg; }
+#c #grid.skill-fan:has(.coop-action:nth-child(6)) .coop-action:nth-child(2) { --y: -105px; --r: -6deg; }
+#c #grid.skill-fan:has(.coop-action:nth-child(6)) .coop-action:nth-child(3) { --y: -63px; --r: -4deg; }
+#c #grid.skill-fan:has(.coop-action:nth-child(6)) .coop-action:nth-child(4) { --y: -21px; --r: -1deg; }
+#c #grid.skill-fan:has(.coop-action:nth-child(6)) .coop-action:nth-child(5) { --y: 21px; --r: 1deg; }
+#c #grid.skill-fan:has(.coop-action:nth-child(6)) .coop-action:nth-child(6) { --y: 63px; --r: 4deg; }
+#c #grid.skill-fan:has(.coop-action:nth-child(6)) .coop-action:nth-child(7) { --y: 105px; --r: 6deg; }
+#c #grid.skill-fan:has(.coop-action:nth-child(6)) .coop-action:nth-child(8) { --y: 147px; --r: 9deg; }
+#c .coop-action-dock:has(#grid.skill-fan .coop-action:nth-child(6)) #info { left: calc(var(--fan-x, 34%) + var(--fan-width, 285px) + 40px); top: max(125px, calc(var(--fan-y, 52%) - 200px)); }
+#c .coop-action-dock #grid.skill-fan:has(.coop-action:nth-child(6)) .coop-action { padding: 0 12px; gap: 4px; font-size: 12px; }
+@media (max-width: 900px) {
+  #c .coop-action-dock:has(#grid.skill-fan .coop-action:nth-child(6)) { z-index: 22; }
+  #c .coop-action-dock:has(#grid.skill-fan .coop-action:nth-child(6)) #info { right: 8px; top: 56px; left: auto; }
+}
+
 /* Menús que no son habilidades (recompensas, rutas, avisos) */
 
 #c .coop-action-dock #info {
