@@ -3591,15 +3591,17 @@ export const Game = (() => {
   getElementById('bagb').onclick = openInventoryModal;
 
   function openInventoryModal() {
+    const modal = getElementById('inventory-modal');
     if (!inventoryUiInitialized) {
-      initInventoryUI(getElementById('inventory-modal'));
+      initInventoryUI(modal, tab => {
+        if (tab === 'skills') renderInventorySkillTree();
+      });
       inventoryUiInitialized = true;
     }
     setInventoryTab('items');
-    renderInventory();
-    const modal = getElementById('inventory-modal');
     modal.hidden = false;
     getElementById('c').classList.add('inventory-open');
+    renderInventory();
     getElementById('inventory-close').focus();
   }
 
@@ -3730,7 +3732,7 @@ export const Game = (() => {
 
     getElementById('inventory-items').replaceChildren(...itemCards);
     renderInventorySelection();
-    renderInventorySkillTree();
+    if (!getElementById('bag-pane-skills').hidden) renderInventorySkillTree();
   }
 
   function setInventoryGauge(outputId, value, max) {

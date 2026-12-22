@@ -112,6 +112,77 @@ button:disabled {
     0 2px #080604;
 }
 
+#title-screen .primary-action,
+#title-screen .welcome-actions .back-action,
+#game-menu-modal .game-menu-actions button {
+  display: grid;
+  min-height: 3.1rem;
+  place-items: center;
+  border: 0;
+  padding: .6rem 2rem;
+  background: transparent url("../sprites/ui/menu-buttons/btn_menu_normal.png") center / 100% 100% no-repeat;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  box-shadow: none;
+  color: #f5efe2;
+  font: 700 1rem/1.2 var(--font-reading);
+  letter-spacing: .02em;
+  text-align: center;
+  image-rendering: pixelated;
+  transition: transform .12s ease, filter .12s ease;
+}
+
+#title-screen .welcome-actions::before {
+  display: block;
+  width: 100%;
+  height: clamp(1.1rem, 2.6vh, 1.65rem);
+  margin: 0 auto .1rem;
+  background: url("../sprites/ui/menu-buttons/divider_gold.png") center / 100% 100% no-repeat;
+  content: "";
+  image-rendering: pixelated;
+}
+
+#title-screen .welcome-actions .primary-action {
+  background-image: url("../sprites/ui/menu-buttons/btn_menu_selected.png");
+}
+
+#title-screen:has(.welcome-actions button:focus-visible) #difficulty-open:not(:focus-visible) {
+  background-image: url("../sprites/ui/menu-buttons/btn_menu_normal.png");
+}
+
+#title-screen .primary-action:hover:not(:disabled),
+#title-screen .welcome-actions .back-action:hover:not(:disabled),
+#game-menu-modal .game-menu-actions button:hover:not(:disabled) {
+  background-image: url("../sprites/ui/menu-buttons/btn_menu_hover.png");
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+#title-screen .primary-action:focus-visible,
+#title-screen .welcome-actions .back-action:focus-visible,
+#game-menu-modal .game-menu-actions button:focus-visible {
+  background-image: url("../sprites/ui/menu-buttons/btn_menu_selected.png");
+  outline: 2px solid #f0c878;
+  outline-offset: 3px;
+}
+
+#title-screen .primary-action:active:not(:disabled),
+#title-screen .welcome-actions .back-action:active:not(:disabled),
+#game-menu-modal .game-menu-actions button:active:not(:disabled) {
+  background-image: url("../sprites/ui/menu-buttons/btn_menu_pressed.png");
+  filter: brightness(.92);
+  transform: translateY(1px);
+}
+
+#title-screen .primary-action:disabled,
+#title-screen .welcome-actions .back-action:disabled,
+#game-menu-modal .game-menu-actions button:disabled {
+  background-image: url("../sprites/ui/menu-buttons/btn_menu_disabled.png");
+  color: #b2a58e;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
 .screen-kicker,
 .class-number {
   color: #e2a95c;
@@ -332,48 +403,22 @@ button:disabled {
   100% { opacity: 0; transform: translate(-50%, -.22rem); }
 }
 
-/* El enemigo y el jefe conservan selección y datos, pero pierden el marco cerrado. */
+/* Mantén el HUD de jefe amplio para que se lean su nombre y su barra personalizada. */
 
-#c .final-boss-hud,
-#c .scene.has-stage-boss .final-boss-hud {
+#c .final-boss-hud {
   top: 7%;
-  right: 1.6%;
-  left: auto;
-  width: min(25%, 20rem);
-  padding: .2rem .25rem .25rem;
-  transform: none;
+  padding: .2rem .7rem .1rem;
   border: 0;
-  border-left: 2px solid var(--boss-edge, #f0c878);
-  background: linear-gradient(100deg, rgba(10, 13, 16, .82), rgba(10, 13, 16, .24));
-  box-shadow: none;
-  text-align: right;
-}
-
-#c .final-boss-hud-heading {
-  justify-content: flex-end;
-  margin-bottom: .12rem;
-}
-
-#c #final-boss-name {
-  font-size: clamp(.62rem, .82vw, .82rem);
-}
-
-#c #boss-round-label,
-#c #boss-phase-label {
-  font-size: .55rem;
-}
-
-#c .final-boss-health-track {
-  height: .35rem;
-  padding: 0;
-  border: 0;
-  background: rgba(255, 255, 255, .12);
+  background: transparent;
   box-shadow: none;
 }
 
-#c #boss-status-enemy {
-  justify-content: flex-end;
-  margin-top: .12rem;
+#c #boss-round-label {
+  display: none;
+}
+
+#c .scene:is(.has-stage-boss, .has-final-boss) #ie {
+  display: none;
 }
 
 #c #log {
@@ -389,11 +434,8 @@ button:disabled {
 }
 
 @media (max-width: 640px) {
-
-  #c .final-boss-hud,
-  #c .scene.has-stage-boss .final-boss-hud {
+  #c .final-boss-hud {
     top: 12%;
-    width: 30%;
   }
 
   #c .coop-action-banner {
@@ -1214,6 +1256,27 @@ button:disabled {
 @media (max-width: 900px) {
   #c .scene.has-party .sh { left: 23%; width: 32%; bottom: 92px; }
   #c .coop-party-hud:not(.is-solo):not(:has(.coop-member:nth-child(3))) .coop-member-portrait { display: block; width: 34px; height: 34px; }
+}
+
+@media (max-height: 520px) and (min-width: 641px) {
+  #title-screen .primary-action,
+  #title-screen .welcome-actions .back-action,
+  #game-menu-modal .game-menu-actions button {
+    min-height: 2.6rem;
+    padding-block: .45rem;
+  }
+
+  #title-screen .welcome-actions::before {
+    height: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #title-screen .primary-action,
+  #title-screen .welcome-actions .back-action,
+  #game-menu-modal .game-menu-actions button {
+    transition: none;
+  }
 }
 
 
