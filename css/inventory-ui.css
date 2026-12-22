@@ -479,6 +479,59 @@
     cursor: grab;
     &.is-panning { cursor: grabbing; }
   }
+  .skill-tree-detail {
+    display: grid;
+    flex: none;
+    gap: 5px;
+    max-height: 132px;
+    margin-top: 8px;
+    padding: 8px 10px;
+    overflow: auto;
+    border-left: 3px solid var(--copper);
+    background: rgba(0, 0, 0, .38);
+    box-shadow: inset 0 0 0 1px var(--soot);
+    color: var(--bone);
+    &.is-empty {
+      min-height: 48px;
+      align-content: center;
+      color: var(--ash);
+      font-size: 15px;
+      p { margin: 0; }
+    }
+  }
+  .skill-tree-detail-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    h4 {
+      min-width: 0;
+      margin: 0;
+      color: var(--bone);
+      font: 400 8px/1.4 var(--pixel);
+    }
+    span {
+      flex: none;
+      color: var(--copper);
+      font-size: 13px;
+    }
+  }
+  .skill-tree-detail-description {
+    margin: 0;
+    color: var(--ash);
+    font-size: 15px;
+    line-height: 1.25;
+    white-space: pre-line;
+  }
+  .skill-tree-detail-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0;
+    > div { display: flex; gap: 4px; align-items: baseline; }
+    dt { color: var(--ash); font: 400 6px/1.4 var(--pixel); }
+    dd { margin: 0; color: var(--bone); font: 400 6px/1.4 var(--pixel); }
+  }
   .skill-tree {
     display: grid;
     gap: 12px;
@@ -564,22 +617,56 @@
     position: relative;
     width: 100%;
     max-width: none;
-    height: 600px;
+    height: 500px;
     margin: 0 auto;
     isolation: isolate;
   }
-  .skill-tree-radial-connectors {
+  .skill-tree-connectors {
     position: absolute;
-    z-index: -1;
     inset: 0;
     width: 100%;
     height: 100%;
     overflow: visible;
     pointer-events: none;
   }
+  .skill-tree-connector,
+  .skill-tree-connector-junction {
+    position: absolute;
+    display: block;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+    image-rendering: pixelated;
+  }
+  .skill-tree-connector { z-index: 0; }
+  .skill-tree-connector--locked-dashed {
+    background-image: url("../sprites/ui/skill-tree/line_locked_dashed.png");
+  }
+  .skill-tree-connector--locked-padlock {
+    background-image: url("../sprites/ui/skill-tree/line_locked_padlock.png");
+  }
+  .skill-tree-connector--unlocked-down {
+    background-image: url("../sprites/ui/skill-tree/line_unlocked_diag_down.png");
+  }
+  .skill-tree-connector--unlocked-up {
+    background-image: url("../sprites/ui/skill-tree/line_unlocked_diag_up.png");
+  }
+  .skill-tree-connector--arrow {
+    background-image: url("../sprites/ui/skill-tree/line_arrow_gold.png");
+  }
+  .skill-tree-connector--endpoint {
+    background-image: url("../sprites/ui/skill-tree/line_endpoint_diamond.png");
+  }
+  .skill-tree-connector-junction {
+    z-index: 1;
+    width: 28px;
+    height: 28px;
+    transform: translate(-50%, -50%);
+    background-image: url("../sprites/ui/skill-tree/line_intersection_gold.png");
+  }
   .skill-tree-radial-node {
     position: absolute;
-    z-index: 1;
+    z-index: 2;
     display: grid;
     place-items: center;
     padding: 0;
@@ -589,41 +676,43 @@
     text-align: center;
     transform: translate(-50%, -50%);
     cursor: default;
+    image-rendering: pixelated;
+    --node-sprite: url("../sprites/ui/skill-tree/node_unlocked_gold.png");
     &:is(button) { cursor: pointer; }
-    &:disabled { opacity: .62; cursor: not-allowed; }
-    &:hover:not(:disabled) .skill-tree-radial-node-face {
-      filter: brightness(1.13);
-      transform: translateY(-2px);
+    &:disabled:not(.is-locked) { opacity: .62; cursor: not-allowed; }
+    &:is(:hover, :focus-visible, .is-equipped, .is-selected):not(:disabled, .is-locked) {
+      --node-sprite: url("../sprites/ui/skill-tree/node_selected_gold_glow.png");
+      z-index: 4;
+      filter: drop-shadow(0 0 5px rgba(255, 201, 88, .7));
+      transform: translate(-50%, -50%) scale(1.05);
     }
-    &:focus-visible { outline: 3px dashed var(--ember); outline-offset: 3px; }
-    &.is-locked .skill-tree-radial-node-face { filter: grayscale(.7); }
-    &.is-equipped .skill-tree-radial-node-face {
-      box-shadow: 0 0 0 3px var(--ember), 0 0 18px rgba(232, 105, 42, .55);
+    &:focus-visible { outline: none; }
+    &.is-locked {
+      --node-sprite: url("../sprites/ui/skill-tree/node_locked_grey.png");
+      filter: grayscale(.15);
+      opacity: 1;
+      cursor: not-allowed;
+      &:hover, &:focus-visible { z-index: 4; }
     }
+  }
+  .skill-tree-node-sprite {
+    position: absolute;
+    inset: 0;
+    background: var(--node-sprite) center / contain no-repeat;
+    image-rendering: pixelated;
+    pointer-events: none;
   }
   .skill-tree-radial-node-face {
     position: relative;
-    isolation: isolate;
     display: flex;
-    width: 100%;
-    height: 100%;
+    width: 74%;
+    height: 74%;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    padding: 8px 7px;
-    clip-path: polygon(25% 2%, 75% 2%, 98% 50%, 75% 98%, 25% 98%, 2% 50%);
-    background: var(--soot);
-    color: #241e1b;
-    transition: filter 120ms ease, transform 120ms ease;
-    &::before {
-      position: absolute;
-      z-index: -1;
-      inset: 3px;
-      content: "";
-      clip-path: polygon(25% 2%, 75% 2%, 98% 50%, 75% 98%, 25% 98%, 2% 50%);
-      background: var(--node-fill, color-mix(in srgb, var(--branch-color, #b9c9e8) 78%, #fff));
-    }
+    gap: 4px;
+    padding: 4px;
+    color: var(--bone);
     .ic,
     strong,
     small {
@@ -634,40 +723,47 @@
     .ic .skill-sprite,
     .ic svg {
       display: block;
-      width: 22px;
-      height: 22px;
+      width: 28px;
+      height: 28px;
     }
     strong {
       display: -webkit-box;
       max-width: 100%;
       overflow: hidden;
-      font: 400 6px/1.25 var(--pixel);
+      color: var(--bone);
+      font: 400 7px/1.3 var(--pixel);
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 3;
     }
     small {
-      color: #55453d;
-      font: 400 5px/1.2 var(--pixel);
+      color: var(--ash);
+      font: 400 6px/1.2 var(--pixel);
     }
   }
-  .skill-tree-radial-node--root .skill-tree-radial-node-face {
-    --node-fill: #332822;
-    color: var(--bone);
-    &::before { inset: 5px; }
-    strong { font-size: 7px; }
-    small { color: var(--ash); }
+  .skill-tree-node-lock {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    top: 50%;
+    width: 22px;
+    height: 29px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    transform: translate(-50%, -50%);
   }
-  .skill-tree-radial-node--route .skill-tree-radial-node-face {
-    --node-fill: #d8b27f;
+  .skill-tree-radial-node--root {
+    --node-sprite: url("../sprites/ui/skill-tree/node_selected_gold_glow.png");
   }
-  .skill-tree-radial-node--category .skill-tree-radial-node-face {
-    --node-fill: color-mix(in srgb, var(--branch-color) 66%, #fff);
-  }
-  .skill-tree-radial-node.is-equipped .skill-tree-radial-node-face {
-    --node-fill: color-mix(in srgb, var(--branch-color) 55%, #fff);
-  }
-  .skill-tree-radial-node.is-current .skill-tree-radial-node-face {
-    filter: drop-shadow(0 0 5px rgba(232, 105, 42, .65));
+  .skill-tree-radial-node--root .skill-tree-radial-node-face strong { font-size: 8px; }
+  .skill-tree-radial-node--route .skill-tree-radial-node-face strong,
+  .skill-tree-radial-node--category .skill-tree-radial-node-face strong { font-size: 6px; }
+  .skill-tree-radial-node--root .skill-tree-radial-node-face small { font-size: 6px; }
+  .skill-tree-radial-node--category .skill-tree-radial-node-face .ic { width: 24px; height: 24px; }
+  .skill-tree-radial-node--category .skill-tree-radial-node-face .ic .skill-sprite,
+  .skill-tree-radial-node--category .skill-tree-radial-node-face .ic svg { width: 24px; height: 24px; }
+  .skill-tree-radial-node.is-locked .skill-tree-radial-node-face strong,
+  .skill-tree-radial-node.is-locked .skill-tree-radial-node-face small {
+    opacity: .78;
   }
   .skill-evolution-track {
     display: flex;

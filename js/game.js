@@ -92,6 +92,7 @@ import {
   ITEM_GRADES,
   RARITY_COLORS,
   RARITY_LABELS,
+  setSkillTreeDetail,
 } from './inventory-ui.js';
 
 // El módulo mantiene privado el estado mutable de cada partida.
@@ -3805,8 +3806,15 @@ export const Game = (() => {
     const table = [];
     if (skill.p !== undefined) table.push(['Poder', String(skill.p)]);
     if (skill.a !== undefined) table.push(['Precisión', `${skill.a}%`]);
-    if (skill.c !== undefined) table.push(['Coste', `${skill.c} MP`]);
     if (skill.dt) table.push(['Daño', skill.dt]);
+    if (skill.damageTypes?.length) table.push(['Tipos de daño', skill.damageTypes.join(' · ')]);
+    const cooldown = skill.cooldown ?? skill.cd;
+    table.push(['CD', cooldown == null ? 'Sin CD' : `${cooldown} turnos`]);
+    const costs = [`${skill.c ?? 0} MP`];
+    if (skill.ammoCost) {
+      costs.push(`${skill.ammoCost} ${skill.ammoCost === 1 ? 'bala' : 'balas'}`);
+    }
+    table.push(['Coste', costs.join(' · ')]);
     return {
       id: `skill:${skill.id ?? skill.n}`,
       name: skill.n,
@@ -3874,6 +3882,7 @@ export const Game = (() => {
 
   function renderInventorySkillTree() {
     inventorySkillSlot = Math.max(0, Math.min(activeSkills.length - 1, inventorySkillSlot));
+    setSkillTreeDetail();
     const equippedSkills = document.getElementById('inventory-equipped');
     equippedSkills.replaceChildren(...activeSkills.map((skill, slotIndex) => {
       const slotButton = document.createElement('button');
@@ -3890,6 +3899,7 @@ export const Game = (() => {
         inventorySkillSlot = slotIndex;
         getElementById('inventory-grimoire-status').textContent = `Espacio ${slotIndex + 1} seleccionado. Elige una rama para cambiar la habilidad.`;
         renderInventorySkillTree();
+        setSkillTreeDetail(buildSkillTip(skill, `Espacio ${slotIndex + 1} seleccionado.`));
       });
       return slotButton;
     }));
@@ -4000,12 +4010,10 @@ export const Game = (() => {
     radialMap.className = 'skill-tree-radial';
     radialMap.setAttribute('role', 'group');
     radialMap.setAttribute('aria-label', `Árbol de habilidades de ${getCharacterName()}`);
-    const connectorSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    connectorSvg.classList.add('skill-tree-radial-connectors');
-    connectorSvg.setAttribute('viewBox', '0 0 400 600');
-    connectorSvg.setAttribute('preserveAspectRatio', 'none');
-    connectorSvg.setAttribute('aria-hidden', 'true');
-    radialMap.append(connectorSvg);
+    const connectorLayer = document.createElement('div');
+    connectorLayer.className = 'skill-tree-connectors';
+    connectorLayer.setAttribute('aria-hidden', 'true');
+    radialMap.append(connectorLayer);
     const connections = [];
     const addNode = ({ label, meta = '', skill = null, kind = 'skill', x, y, color, width, height, interactive = false, disabled = false, locked = false, hint = '', onSelect = null }) => {
       const node = document.createElement(interactive ? 'button' : 'div');
@@ -4022,14 +4030,11 @@ export const Game = (() => {
       node.style.height = `${height}px`;
       node.style.setProperty('--branch-color', color);
       node.setAttribute('aria-label', `${label}${meta ? `, ${meta}` : ''}${locked ? ', bloqueada' : ''}`);
+      const sprite = document.createElement('span');
+      sprite.className = 'skill-tree-node-sprite';
+      sprite.setAttribute('aria-hidden', 'true');
       const face = document.createElement('span');
       face.className = 'skill-tree-radial-node-face';
-      const skillRarity = skill?.rarity && Object.hasOwn(RARITY_COLORS, skill.rarity)
-        ? skill.rarity
-        : null;
-      if (skillRarity) {
-        face.style.setProperty('--node-fill', RARITY_COLORS[skillRarity]);
-      }
       if (skill) {
         const icon = document.createElement('span');
         icon.className = 'ic';
@@ -4044,7 +4049,15 @@ export const Game = (() => {
         detail.textContent = meta;
         face.append(detail);
       }
-      node.append(face);
+      if (locked) {
+        const lock = document.createElement('img');
+        lock.className = 'skill-tree-node-lock';
+        lock.src = './sprites/ui/skill-tree/icon_padlock.png';
+        lock.alt = '';
+        lock.setAttribute('aria-hidden', 'true');
+        face.append(lock);
+      }
+      node.append(sprite, face);
       if (skill && interactive) setTip(node, buildSkillTip(skill, hint || 'Habilidad del árbol'));
       if (onSelect) node.addEventListener('click', onSelect);
       radialMap.append(node);
@@ -4056,10 +4069,10 @@ export const Game = (() => {
       meta: `Nivel ${level}`,
       kind: 'root',
       x: 340,
-      y: 45,
+      y: 58,
       color: '#b76f48',
-      width: 98,
-      height: 76,
+      width: 116,
+      height: 116,
     });
     const radialBranches = starterLines.map((line, lineIndex) => {
       const baseSkill = {
@@ -4112,7 +4125,6 @@ export const Game = (() => {
     const layoutHeight = layout.height;
     radialMap.style.width = `${layoutWidth}px`;
     radialMap.style.height = `${layoutHeight}px`;
-    connectorSvg.setAttribute('viewBox', `0 0 ${layoutWidth} ${layoutHeight}`);
     characterRoot.x = layout.root.x;
     characterRoot.y = layout.root.y;
     characterRoot.element.style.left = `${characterRoot.x}px`;
@@ -4120,6 +4132,7 @@ export const Game = (() => {
 
     radialBranches.forEach((branch, branchIndex) => {
       const branchLayout = layout.branches[branchIndex];
+      const parentSize = branch.starter ? layout.skillSize : branchLayout.category.width;
       const parent = addNode({
         label: branch.label,
         meta: branch.starter ? 'Base · Nv. 1' : `${branch.children.length} habilidades`,
@@ -4128,8 +4141,8 @@ export const Game = (() => {
         x: branchLayout.category.x,
         y: branchLayout.category.y,
         color: branch.color,
-        width: branchLayout.category.width,
-        height: branchLayout.category.height,
+        width: parentSize,
+        height: parentSize,
         interactive: branch.starter,
         disabled: branch.starter && currentTier !== 0,
         hint: currentTier === 0 ? `Clic: equipar en el espacio ${inventorySkillSlot + 1}` : 'Técnica base ya evolucionada',
@@ -4140,7 +4153,12 @@ export const Game = (() => {
       if (branch.starter && activeSkills.some(active => active.line === branch.skill.line && active.tier === 0)) {
         parent.element.classList.add('is-equipped');
       }
-      connections.push({ from: characterRoot, to: parent, color: branch.color });
+      connections.push({
+        from: characterRoot,
+        to: parent,
+        branchIndex,
+        kind: 'root',
+      });
 
       branch.children.forEach((skill, childIndex) => {
         const point = branchLayout.skills[childIndex];
@@ -4172,25 +4190,53 @@ export const Game = (() => {
             : `Clic: equipar en el espacio ${inventorySkillSlot + 1}`,
           onSelect: !branch.starter || current ? () => equipTreeSkill(skill, status) : null,
         });
-        if (branch.starter && current) node.element.classList.add('is-current');
         if (acquired) node.element.classList.add('is-acquired');
         if (equipped) node.element.classList.add('is-equipped');
         if (branch.starter && !acquired) node.element.classList.add('is-locked');
-        connections.push({ from: parent, to: node, color: branch.color, opacity: acquired ? 1 : .55 });
+        connections.push({
+          from: parent,
+          to: node,
+          locked: !acquired,
+          lockedWithPadlock: !acquired && tier === currentTier + 1,
+          endpoint: acquired && childIndex === branch.children.length - 1,
+        });
       });
     });
 
-    connections.forEach(({ from, to, color, opacity = 1 }) => {
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      line.setAttribute('x1', String(from.x));
-      line.setAttribute('y1', String(from.y));
-      line.setAttribute('x2', String(to.x));
-      line.setAttribute('y2', String(to.y));
-      line.setAttribute('stroke', color);
-      line.setAttribute('stroke-width', '2');
-      line.setAttribute('vector-effect', 'non-scaling-stroke');
-      line.setAttribute('opacity', String(opacity));
-      connectorSvg.append(line);
+    const arrowBranchIndex = layout.branches.reduce((nearestIndex, branch, index) =>
+      Math.abs(branch.category.x - layout.root.x)
+        < Math.abs(layout.branches[nearestIndex].category.x - layout.root.x)
+        ? index
+        : nearestIndex, 0);
+    connections.forEach(connection => {
+      const { from, to } = connection;
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+      const length = Math.hypot(dx, dy);
+      const kind = connection.locked
+        ? connection.lockedWithPadlock ? 'locked-padlock' : 'locked-dashed'
+        : connection.endpoint ? 'endpoint'
+          : connection.kind === 'root' && connection.branchIndex === arrowBranchIndex ? 'arrow'
+            : dx * dy >= 0 ? 'unlocked-down' : 'unlocked-up';
+      const connector = document.createElement('span');
+      connector.className = `skill-tree-connector skill-tree-connector--${kind}`;
+      const baseAngle = ['unlocked-up', 'locked-padlock', 'endpoint', 'arrow'].includes(kind) ? -45 : 45;
+      connector.style.left = `${(from.x + to.x) / 2}px`;
+      connector.style.top = `${(from.y + to.y) / 2}px`;
+      connector.style.width = `${Math.max(28, length / Math.SQRT2)}px`;
+      connector.style.height = connector.style.width;
+      connector.style.transform = `translate(-50%, -50%) rotate(${angle - baseAngle}deg)`;
+      connectorLayer.append(connector);
+    });
+
+    layout.branches.forEach((branchLayout, branchIndex) => {
+      if (!branchLayout.junction || !radialBranches[branchIndex].children.length) return;
+      const junction = document.createElement('span');
+      junction.className = 'skill-tree-connector-junction';
+      junction.style.left = `${branchLayout.junction.x}px`;
+      junction.style.top = `${branchLayout.junction.y}px`;
+      connectorLayer.append(junction);
     });
     const radialCanvas = document.createElement('div');
     radialCanvas.className = 'skill-tree-canvas';
@@ -4240,11 +4286,13 @@ export const Game = (() => {
     };
     const fitScale = () => Math.min(
       1,
-      Math.max(minScale, (viewport.clientWidth - 32) / canvas.offsetWidth),
+      Math.max(.7, (viewport.clientHeight - 56) / canvas.offsetHeight),
     );
     const resetView = () => {
       state.scale = fitScale();
-      state.x = Math.max(8, (viewport.clientWidth - canvas.offsetWidth * state.scale) / 2);
+      const root = canvas.querySelector('.skill-tree-radial-node--root');
+      const rootX = root ? Number.parseFloat(root.style.left) : canvas.offsetWidth / 2;
+      state.x = viewport.clientWidth / 2 - rootX * state.scale;
       state.y = 10;
       applyTransform();
     };
@@ -4311,6 +4359,7 @@ export const Game = (() => {
     inventoryLoadoutChanged = true;
     status.textContent = `${skill.n} equipado en espacio ${inventorySkillSlot + 1}.`;
     renderInventorySkillTree();
+    setSkillTreeDetail(buildSkillTip(skill, `Equipada en el espacio ${inventorySkillSlot + 1}.`));
   }
 
   async function useInventoryItem(itemId) {
