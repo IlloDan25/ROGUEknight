@@ -246,7 +246,9 @@ export function createCombatHud(getElementById, getContext) {
         ? { value: memberState.ammo || 0, maximum: 6, label: 'Balas' }
         : { value: memberState.mp, maximum: memberMaxMana, label: 'MP' };
       const wrapper = document.createElement('div');
-      wrapper.className = `coop-member coop-member--${player.character}${active ? ' is-active' : ' is-waiting'}`;
+      const isomorphicVanitas = player.character === 'vanitas'
+        && memberState.activeTransformation === 'isomorphic';
+      wrapper.className = `coop-member coop-member--${player.character}${active ? ' is-active' : ' is-waiting'}${isomorphicVanitas ? ' is-isomorphic' : ''}`;
       wrapper.setAttribute('role', 'listitem');
       wrapper.setAttribute('aria-label', `${player.name}, ${characters[player.character].name}${active ? ', turno activo' : ''}`);
       wrapper.dataset.playerId = player.id;
@@ -254,7 +256,9 @@ export function createCombatHud(getElementById, getContext) {
       const portrait = document.createElement('img');
       portrait.className = 'coop-member-portrait';
       portrait.alt = '';
-      portrait.src = `./sprites/ui/portraits/${player.character}.png`;
+      portrait.src = isomorphicVanitas
+        ? './sprites/ui/isomorphic-hud/22_retrato_personaje.png'
+        : `./sprites/ui/portraits/${player.character}.png`;
 
       const details = document.createElement('div');
       details.className = 'coop-member-details';

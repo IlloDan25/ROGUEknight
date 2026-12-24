@@ -1,0 +1,180 @@
+#c.isomorphic-hud-active {
+  --isomorphic-ink: #e6eaff;
+  --isomorphic-edge: #a9c5ff;
+  --isomorphic-glow: rgba(149, 176, 255, .72);
+}
+
+#c.isomorphic-hud-active .coop-member {
+  min-height: 66px;
+  border: 0;
+  padding: 5px 8px;
+  background: url("../sprites/ui/isomorphic-hud/11_panel_mini.png") center / 100% 100% no-repeat;
+  color: var(--isomorphic-ink);
+}
+
+#c.isomorphic-hud-active .coop-party-hud:not(.is-solo) .coop-member.is-waiting {
+  background-image: url("../sprites/ui/isomorphic-hud/08_panel_pequeno_01.png");
+}
+
+#c.isomorphic-hud-active .coop-member.is-active {
+  filter: drop-shadow(0 0 5px var(--isomorphic-glow));
+}
+
+#c.isomorphic-hud-active .coop-member.is-isomorphic .coop-member-portrait {
+  border: 3px solid transparent;
+  border-image: url("../sprites/ui/isomorphic-hud/12_cuadro_slot_01.png") 12 fill stretch;
+  background: #10152a;
+  filter: drop-shadow(0 0 4px var(--isomorphic-glow));
+}
+
+#c.isomorphic-hud-active .coop-member-name,
+#c.isomorphic-hud-active .coop-member-health-value,
+#c.isomorphic-hud-active .coop-resource-value {
+  color: var(--isomorphic-ink);
+}
+
+#c.isomorphic-hud-active .coop-member-health-track,
+#c.isomorphic-hud-active .coop-member-mana-track {
+  height: 8px;
+  border: 0;
+  background: url("../sprites/ui/isomorphic-hud/15_barra_vacia.png") center / 100% 100% no-repeat;
+}
+
+#c.isomorphic-hud-active .coop-member-health-track i {
+  background: url("../sprites/ui/isomorphic-hud/13_barra_vida.png") center / 100% 100% no-repeat;
+}
+
+#c.isomorphic-hud-active .coop-member-mana-track i {
+  background: url("../sprites/ui/isomorphic-hud/14_barra_mana.png") center / 100% 100% no-repeat;
+}
+
+#c.isomorphic-hud-active .coop-resource-pip {
+  background: url("../sprites/ui/isomorphic-hud/17_gema_02.png") center / contain no-repeat;
+}
+
+#c.isomorphic-hud-active .coop-resource-pip.is-filled {
+  background: url("../sprites/ui/isomorphic-hud/16_gema_01.png") center / contain no-repeat;
+}
+
+#c.isomorphic-hud-active .coop-member.is-active .coop-member-name::before {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 3px;
+  background: url("../sprites/ui/isomorphic-hud/19_destello_estrella.png") center / contain no-repeat;
+  content: "";
+  vertical-align: -2px;
+}
+
+#c.isomorphic-hud-active #rb {
+  max-width: min(340px, 42vw);
+  padding: 8px 18px 4px;
+  background:
+    url("../sprites/ui/isomorphic-hud/01_banner_diagonal_izq.png") left center / 20% 100% no-repeat,
+    url("../sprites/ui/isomorphic-hud/02_banner_diagonal_centro.png") center / 68% 100% no-repeat,
+    url("../sprites/ui/isomorphic-hud/03_banner_diagonal_der.png") right center / 20% 100% no-repeat;
+  color: var(--isomorphic-ink);
+  text-shadow: 0 1px 3px #090c19;
+}
+
+#c.isomorphic-hud-active #rb::after {
+  width: 100%;
+  height: 10px;
+  background: url("../sprites/ui/isomorphic-hud/21_separador_estelar.png") center / 100% 100% no-repeat;
+}
+
+#c.isomorphic-hud-active #return-menu {
+  border: 0;
+  background: url("../sprites/ui/isomorphic-hud/11_panel_mini.png") center / 100% 100% no-repeat;
+  color: var(--isomorphic-ink);
+  filter: none;
+}
+
+#c.isomorphic-hud-active #bagb {
+  border: 0;
+  background: url("../sprites/ui/isomorphic-hud/05_panel_grande_02.png") center / 100% 100% no-repeat;
+  color: var(--isomorphic-ink);
+}
+
+#c.isomorphic-hud-active .coop-action-dock #grid.skill-fan .coop-action.coop-action {
+  border: 0;
+  background:
+    url("../sprites/ui/isomorphic-hud/01_banner_diagonal_izq.png") left center / 20% 100% no-repeat,
+    url("../sprites/ui/isomorphic-hud/02_banner_diagonal_centro.png") center / 68% 100% no-repeat,
+    url("../sprites/ui/isomorphic-hud/03_banner_diagonal_der.png") right center / 20% 100% no-repeat;
+  color: var(--isomorphic-ink);
+  filter: none;
+}
+
+#c.isomorphic-hud-active .coop-action-dock #grid:not(.skill-fan) .coop-action.coop-action {
+  border: 0;
+  background: url("../sprites/ui/isomorphic-hud/09_panel_pequeno_02.png") center / 100% 100% no-repeat;
+  color: var(--isomorphic-ink);
+}
+
+#c.isomorphic-hud-active .coop-action-dock #grid:not(.skill-fan) .coop-action.coop-action:nth-child(even) {
+  background-image: url("../sprites/ui/isomorphic-hud/10_panel_pequeno_03.png");
+}
+
+#c.isomorphic-hud-active .coop-action-dock #info {
+  border: 0;
+  background: url("../sprites/ui/isomorphic-hud/04_panel_grande_01.png") center / 100% 100% no-repeat;
+  color: var(--isomorphic-ink);
+}
+
+#c.isomorphic-hud-active.has-dialogue #log {
+  border: 0;
+  background: url("../sprites/ui/isomorphic-hud/07_panel_grande_03.png") center / 100% 100% no-repeat;
+}
+
+#c.isomorphic-hud-active #ie .enemy-target {
+  border: 0;
+  background: url("../sprites/ui/isomorphic-hud/10_panel_pequeno_03.png") center / 100% 100% no-repeat;
+}
+
+#c.isomorphic-hud-active .final-boss-hud {
+  border: 0;
+  padding: .5rem 1rem .7rem;
+  background: url("../sprites/ui/isomorphic-hud/06_panel_largo.png") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 0 5px var(--isomorphic-glow));
+}
+
+#c.isomorphic-hud-active .final-boss-hud-heading,
+#c.isomorphic-hud-active #boss-phase-label {
+  color: var(--isomorphic-ink);
+  text-shadow: 0 1px 3px #090c19;
+}
+
+#c.isomorphic-hud-active #boss-round-label {
+  display: block;
+  width: 104px;
+  height: 35px;
+  margin: 0 auto .2rem;
+  background: url("../sprites/ui/isomorphic-hud/18_cinta_lunar.png") center / 100% 100% no-repeat;
+  color: var(--isomorphic-ink);
+  line-height: 35px;
+}
+
+#c.isomorphic-hud-active .final-boss-health-track {
+  filter: drop-shadow(0 0 3px var(--isomorphic-glow));
+}
+
+#c.isomorphic-hud-active #turn-marker {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  background: url("../sprites/ui/isomorphic-hud/20_rombo_brillo.png") center / contain no-repeat;
+  box-shadow: none;
+}
+
+#c.isomorphic-hud-active #log {
+  border-color: var(--isomorphic-edge);
+  box-shadow: 0 0 0 3px #121729, 0 0 16px var(--isomorphic-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #c.isomorphic-hud-active .coop-member,
+  #c.isomorphic-hud-active .final-boss-hud {
+    filter: none;
+  }
+}
