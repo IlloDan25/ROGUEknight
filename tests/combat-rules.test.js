@@ -34,7 +34,10 @@ import {
   tickStatusDurations,
 } from '../js/data/combat-rules.js?test-suite=v10';
 import { createRunTracker } from '../js/run-tracker.js?test-suite=v1';
-import { shouldUpdatePartyInput } from '../js/lan-multiplayer.js?test-suite=v1';
+import {
+  shouldOfferPartyProgression,
+  shouldUpdatePartyInput,
+} from '../js/lan-multiplayer.js?test-suite=v1';
 import { getSkillTreeLayout } from '../js/data/skill-tree-layout.js?test-suite=v1';
 import {
   getVanitasEffectKind,
@@ -139,6 +142,12 @@ test('LAN polling preserves local turn locks until the room revision changes', (
   equal(shouldUpdatePartyInput(true, false), false);
   equal(shouldUpdatePartyInput(true, true), true);
   equal(shouldUpdatePartyInput(false, false), true);
+});
+
+test('LAN progression choices are offered once when the active player changes', () => {
+  equal(shouldOfferPartyProgression(true, true), true);
+  equal(shouldOfferPartyProgression(true, false), false);
+  equal(shouldOfferPartyProgression(false, true), false);
 });
 
 test('co-op member states stay with their selected characters even when state order differs', () => {
