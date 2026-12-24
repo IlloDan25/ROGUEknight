@@ -2768,8 +2768,8 @@ export const Game = (() => {
     return typeMessage(message, milliseconds, true, true);
   }
 
-  const BOSS_FX_FRAME_WIDTH = 192;
-  const BOSS_FX_FRAME_HEIGHT = 108;
+  const BOSS_FX_FRAME_WIDTH = 384;
+  const BOSS_FX_FRAME_HEIGHT = 216;
   const BOSS_FX_FRAME_DURATION = 85;
 
   async function playBossAttackSprite(attack) {
@@ -4255,6 +4255,12 @@ export const Game = (() => {
     setupSkillTreePanZoom(skillTree, radialCanvas);
   }
 
+  function refreshVisibleInventorySkillTree() {
+    const inventory = getElementById('inventory-modal');
+    const skillsPane = getElementById('bag-pane-skills');
+    if (!inventory.hidden && !skillsPane.hidden) renderInventorySkillTree();
+  }
+
   function setupSkillTreePanZoom(viewport, canvas) {
     viewport.querySelector('.skill-tree-zoom-controls')?.remove();
     const controls = document.createElement('div');
@@ -4499,6 +4505,7 @@ export const Game = (() => {
     unlockedSkills.push(newSkill);
     evolveJeanneSkills();
     renderInterface();
+    refreshVisibleInventorySkillTree();
     await typeMessage(`¡Has descifrado un pergamino!\n¡Aprendiste: ${newSkill.n}!`);
     showCombatActions();
   }
@@ -5636,6 +5643,7 @@ export const Game = (() => {
     upgradeOtherPartyMemberSkills();
     if (skillUpgrades.length) {
       renderInterface();
+      refreshVisibleInventorySkillTree();
       await typeMessage(`¡Tus técnicas mejoran!\n${skillUpgrades.join('\n')}`, 1200);
     }
 
@@ -5702,6 +5710,7 @@ export const Game = (() => {
     upgradeOtherPartyMemberSkills();
     if (skillUpgrades.length) {
       renderInterface();
+      refreshVisibleInventorySkillTree();
       await typeMessage(`¡Tus técnicas mejoran!\n${skillUpgrades.join('\n')}`, 1200);
     }
 
@@ -5718,7 +5727,6 @@ export const Game = (() => {
       await typeBossMessage(describeBossCounterBuild(enemy.counterBuild), 900);
     }
     if (witchBarrier) await typeMessage(`Jeanne alza una barrera mágica de ${witchBarrier} PV.`);
-    await offerVanitasPathUpgrade();
     await advancePartyTurn();
   }
 
@@ -5777,6 +5785,7 @@ export const Game = (() => {
       }).then(message => typeMessage(message, 500));
 
       renderInterface();
+      refreshVisibleInventorySkillTree();
       return;
     }
     if (currentCharacter === 'jeanne' && [11, 21, 31, 41].includes(level)) {
@@ -5806,6 +5815,7 @@ export const Game = (() => {
       }).then(message => typeMessage(message, 500));
 
       renderInterface();
+      refreshVisibleInventorySkillTree();
       return;
     }
     if (currentCharacter === 'varek' && [11, 21, 31, 41].includes(level)) {
@@ -5839,6 +5849,7 @@ export const Game = (() => {
       }).then(message => typeMessage(message, 500));
 
       renderInterface();
+      refreshVisibleInventorySkillTree();
       return;
     }
     if (currentCharacter !== 'vanitas' || ![11, 21, 31, 41].includes(level)) return;
@@ -5871,6 +5882,7 @@ export const Game = (() => {
     }).then(message => typeMessage(message, 500));
 
     renderInterface();
+    refreshVisibleInventorySkillTree();
   }
 
   async function offerVanitasCalamityRoute() {

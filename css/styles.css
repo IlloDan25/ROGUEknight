@@ -3200,12 +3200,21 @@ button small {
   }
 }
 
+#c.has-dialogue:is(.has-stage-boss, .has-final-boss) #log {
+  max-height: min(35vh, 18rem);
+}
+
 /* Barras de vida pixel art para cada jefe y sus fases. */
+.final-boss-hud[data-boss] {
+  --boss-bar-width: 90.8%;
+  --boss-bar-ratio: 473 / 22;
+  --boss-frame-inset: -72.7% -5.1% -68.2% -5.1%;
+}
 .final-boss-hud[data-boss] .final-boss-health-track {
   position: relative;
-  width: 75%;
+  width: var(--boss-bar-width);
   height: auto;
-  aspect-ratio: 20 / 1;
+  aspect-ratio: var(--boss-bar-ratio);
   margin: 4.6% auto;
   overflow: visible;
   padding: 0;
@@ -3219,50 +3228,96 @@ button small {
   height: 100%;
   border-radius: 0;
   image-rendering: pixelated;
-  animation: boss-bar-flow 3s steps(32) infinite;
+  background-repeat: no-repeat;
 }
 .final-boss-hud[data-boss] .final-boss-health-track::after {
   position: absolute;
   z-index: 2;
-  inset: -116.7% -16.67%;
+  inset: var(--boss-frame-inset);
   background: center / 100% 100% no-repeat;
   content: "";
   image-rendering: pixelated;
   pointer-events: none;
 }
-@keyframes boss-bar-flow {
-  to { background-position-x: 200%; }
+.final-boss-hud[data-boss="escriba"] {
+  --boss-bar-ratio: 473 / 23;
+  --boss-frame-inset: -73.9% -5.1% -73.9% -5.1%;
 }
-@media (prefers-reduced-motion: reduce) {
-  .final-boss-hud[data-boss] .final-boss-health-track i {
-    animation: none;
-  }
+.final-boss-hud[data-boss="farolero"] {
+  --boss-bar-width: 91.5%;
+  --boss-frame-inset: -72.7% -4.7% -72.7% -4.7%;
+}
+.final-boss-hud[data-boss="monarca"] {
+  --boss-bar-width: 90.6%;
+  --boss-frame-inset: -72.7% -5.3% -72.7% -5.1%;
+}
+.final-boss-hud[data-boss="oraculo"] {
+  --boss-bar-width: 90.2%;
+  --boss-frame-inset: -72.7% -5.3% -72.7% -5.5%;
+}
+.final-boss-hud[data-boss="oraculo"][data-phase="2"] {
+  --boss-bar-width: 91.5%;
+  --boss-frame-inset: -54.5% -4.7% -63.6% -4.7%;
+}
+.final-boss-hud[data-boss="reina-brasa"] {
+  --boss-bar-width: 91%;
+  --boss-bar-ratio: 474 / 23;
+  --boss-frame-inset: -60.9% -4.9% -60.9% -5.1%;
+}
+.final-boss-hud[data-boss="sacristan"] {
+  --boss-bar-width: 90.1%;
+  --boss-frame-inset: -81.8% -5.5% -77.3% -5.5%;
+}
+.final-boss-hud[data-boss="sacristan"][data-phase="2"] {
+  --boss-bar-width: 91.1%;
+  --boss-frame-inset: -68.2% -4.9% -63.6% -4.9%;
+}
+.final-boss-hud[data-boss="tarrasque"] {
+  --boss-bar-width: 89.4%;
+  --boss-frame-inset: -81.8% -6.1% -63.6% -5.7%;
+}
+.final-boss-hud[data-boss="tarrasque"][data-phase="2"] {
+  --boss-bar-width: 91%;
+  --boss-frame-inset: -81.8% -5.1% -81.8% -4.9%;
+}
+.final-boss-hud[data-boss="viuda"] {
+  --boss-bar-width: 89.4%;
+  --boss-frame-inset: -72.7% -5.9% -77.3% -5.9%;
+}
+.final-boss-hud[data-boss="vigilia-roja"] {
+  --boss-bar-width: 84.2%;
+  --boss-bar-ratio: 468 / 21;
+  --boss-frame-inset: -71.4% -9.4% -71.4% -9.4%;
+}
+.final-boss-hud[data-boss="vigilia-roja"][data-phase="2"] {
+  --boss-bar-width: 91.1%;
+  --boss-frame-inset: -68.2% -4.9% -72.7% -4.9%;
 }
 .final-boss-hud[data-boss="custodia"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/custodia.png"); }
-#final-boss-hud[data-boss="custodia"] #final-boss-hpbar { background: url("../sprites/boss-bars/custodia-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="custodia"] #final-boss-hpbar { background: url("../sprites/boss-bars/custodia-fill.png") 0 0 / 100% 100% no-repeat; }
 .final-boss-hud[data-boss="sacristan"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/sacristan.png"); }
-#final-boss-hud[data-boss="sacristan"] #final-boss-hpbar { background: url("../sprites/boss-bars/sacristan-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="sacristan"] #final-boss-hpbar { background: url("../sprites/boss-bars/sacristan-fill.png") 0 0 / 100% 100% no-repeat; }
 .final-boss-hud[data-boss="sacristan"][data-phase="2"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/sacristan-2.png"); }
-#final-boss-hud[data-boss="sacristan"][data-phase="2"] #final-boss-hpbar { background: url("../sprites/boss-bars/sacristan-2-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="sacristan"][data-phase="2"] #final-boss-hpbar { background: url("../sprites/boss-bars/sacristan-2-fill.png") 0 0 / 100% 100% no-repeat; }
 .final-boss-hud[data-boss="monarca"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/monarca.png"); }
-#final-boss-hud[data-boss="monarca"] #final-boss-hpbar { background: url("../sprites/boss-bars/monarca-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="monarca"] #final-boss-hpbar { background: url("../sprites/boss-bars/monarca-fill.png") 0 0 / 100% 100% no-repeat; }
 .final-boss-hud[data-boss="viuda"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/viuda.png"); }
-#final-boss-hud[data-boss="viuda"] #final-boss-hpbar { background: url("../sprites/boss-bars/viuda-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="viuda"] #final-boss-hpbar { background: url("../sprites/boss-bars/viuda-fill.png") 0 0 / 100% 100% no-repeat; }
 .final-boss-hud[data-boss="escriba"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/escriba.png"); }
-#final-boss-hud[data-boss="escriba"] #final-boss-hpbar { background: url("../sprites/boss-bars/escriba-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="escriba"] #final-boss-hpbar { background: url("../sprites/boss-bars/escriba-fill.png") 0 0 / 100% 100% no-repeat; }
 .final-boss-hud[data-boss="oraculo"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/oraculo.png"); }
-#final-boss-hud[data-boss="oraculo"] #final-boss-hpbar { background: url("../sprites/boss-bars/oraculo-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="oraculo"] #final-boss-hpbar { background: url("../sprites/boss-bars/oraculo-fill.png") 0 0 / 100% 100% no-repeat; }
 .final-boss-hud[data-boss="oraculo"][data-phase="2"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/oraculo-2.png"); }
-#final-boss-hud[data-boss="oraculo"][data-phase="2"] #final-boss-hpbar { background: url("../sprites/boss-bars/oraculo-2-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="oraculo"][data-phase="2"] #final-boss-hpbar { background: url("../sprites/boss-bars/oraculo-2-fill.png") 0 0 / 100% 100% no-repeat; }
 .final-boss-hud[data-boss="farolero"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/farolero.png"); }
-#final-boss-hud[data-boss="farolero"] #final-boss-hpbar { background: url("../sprites/boss-bars/farolero-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="farolero"] #final-boss-hpbar { background: url("../sprites/boss-bars/farolero-fill.png") 0 0 / 100% 100% no-repeat; }
 .final-boss-hud[data-boss="reina-brasa"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/reina-brasa.png"); }
-#final-boss-hud[data-boss="reina-brasa"] #final-boss-hpbar { background: url("../sprites/boss-bars/reina-brasa-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="reina-brasa"] #final-boss-hpbar { background: url("../sprites/boss-bars/reina-brasa-fill.png") 0 0 / 100% 100% no-repeat; }
 .final-boss-hud[data-boss="vigilia-roja"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/vigilia-roja.png"); }
-#final-boss-hud[data-boss="vigilia-roja"] #final-boss-hpbar { background: url("../sprites/boss-bars/vigilia-roja-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="vigilia-roja"] #final-boss-hpbar { background: url("../sprites/boss-bars/vigilia-roja-fill.png") 0 0 / 100% 100% no-repeat; }
 .final-boss-hud[data-boss="vigilia-roja"][data-phase="2"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/vigilia-roja-2.png"); }
-#final-boss-hud[data-boss="vigilia-roja"][data-phase="2"] #final-boss-hpbar { background: url("../sprites/boss-bars/vigilia-roja-2-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="vigilia-roja"][data-phase="2"] #final-boss-hpbar { background: url("../sprites/boss-bars/vigilia-roja-2-fill.png") 0 0 / 100% 100% no-repeat; }
 .final-boss-hud[data-boss="tarrasque"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/tarrasque.png"); }
-#final-boss-hud[data-boss="tarrasque"] #final-boss-hpbar { background: url("../sprites/boss-bars/tarrasque-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="tarrasque"] #final-boss-hpbar { background: url("../sprites/boss-bars/tarrasque-fill.png") 0 0 / 100% 100% no-repeat; }
 .final-boss-hud[data-boss="tarrasque"][data-phase="2"] .final-boss-health-track::after { background-image: url("../sprites/boss-bars/tarrasque-2.png"); }
-#final-boss-hud[data-boss="tarrasque"][data-phase="2"] #final-boss-hpbar { background: url("../sprites/boss-bars/tarrasque-2-fill.png") 0 0 / auto 100% repeat-x; }
+#final-boss-hud[data-boss="tarrasque"][data-phase="2"] #final-boss-hpbar { background: url("../sprites/boss-bars/tarrasque-2-fill.png") 0 0 / 100% 100% no-repeat; }
