@@ -4458,7 +4458,7 @@ export const Game = (() => {
         return lose();
       }
     }
-    if (hp > 0) await enemyTurn();
+    if (hp > 0) showCombatActions();
   }
 
   getElementById('inventory-use').addEventListener('click', activateSelectedInventoryItem);
