@@ -4458,7 +4458,7 @@ export const Game = (() => {
         return lose();
       }
     }
-    if (itemId === 'ammoBox' && hp > 0) await enemyTurn();
+    if (hp > 0) await enemyTurn();
   }
 
   getElementById('inventory-use').addEventListener('click', activateSelectedInventoryItem);
