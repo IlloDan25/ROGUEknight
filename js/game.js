@@ -1637,12 +1637,12 @@ export const Game = (() => {
     return baseStats.hp + 4 * (memberLevel - 1) + (memberState.bonuses.hp || 0);
   }
 
-  function recoverOtherPartyMembersAfterBoss(memberLevel = level) {
+  function recoverOtherPartyMembersAfterBoss() {
     forEachOtherPartyMemberState((memberState, player) => {
       const baseStats = CHARACTER_BASE_STATS[player.character];
       restorePartyMemberAfterBoss(
         memberState,
-        getPartyMemberMaxHealth(memberState, player.character, memberLevel),
+        getPartyMemberMaxHealth(memberState, player.character),
         baseStats.mp + (memberState.bonuses.mp || 0),
       );
     });
@@ -5585,7 +5585,6 @@ export const Game = (() => {
       givePartyBossScroll();
       hp = getMaxHealth();
       mp = getMaxMana();
-      recoverOtherPartyMembersAfterBoss(level < 100 ? level + 1 : level);
       renderInterface();
     }
 
@@ -5674,6 +5673,7 @@ export const Game = (() => {
   async function finishPartyVictory(isBoss, lootDrop) {
     if (level >= 100) {
       if (isBoss) {
+        recoverOtherPartyMembersAfterBoss();
         await typeMessage('Todo el equipo recupera toda la vida y el maná.', 400);
         await typeFastMessage('¡El jefe entrega un pergamino extra a cada miembro del equipo!');
       }
@@ -5699,7 +5699,10 @@ export const Game = (() => {
     const previousMaxHealth = getMaxHealth();
     level++;
     hp = Math.min(getMaxHealth(), hp + getMaxHealth() - previousMaxHealth);
-    if (isBoss) hp = getMaxHealth();
+    if (isBoss) {
+      hp = getMaxHealth();
+      recoverOtherPartyMembersAfterBoss();
+    }
     best = Math.max(best, level);
     saveBestScore();
     spawnEnemy();
