@@ -20,6 +20,10 @@ export function shouldUpdatePartyInput(canAct, turnChanged) {
   return turnChanged || !canAct;
 }
 
+export function shouldOfferPartyProgression(canAct, turnChanged) {
+  return canAct && turnChanged;
+}
+
 export function createLanMultiplayer({ Game, onGameStart }) {
   const titleScreen = document.getElementById('title-screen');
   const welcomePanel = document.getElementById('welcome-panel');
@@ -523,6 +527,8 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     lastActivePlayerId = nextRoom.activePlayerId;
     if (canAct) {
       Game.handlePartyRewardTurn().catch(error => report(error.message, true));
+    }
+    if (shouldOfferPartyProgression(canAct, activePlayerChanged)) {
       Game.offerPartyProgression().catch(error => report(error.message, true));
     }
     if (!started) showGame();
