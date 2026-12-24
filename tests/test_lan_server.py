@@ -36,6 +36,24 @@ class RoomStoreTests(unittest.TestCase):
         self.assertNotIn("token", room["players"][0])
         self.assertEqual(self.rooms.discover()["code"], self.code)
 
+    def test_create_cleans_up_a_room_after_all_players_are_stale(self):
+        self.rooms.rooms[self.code]["players"][0]["lastSeen"] = 0
+
+        replacement = self.rooms.create("Nuevo host", "jeanne")
+
+        self.assertNotEqual(replacement["room"]["code"], self.code)
+        self.assertEqual(list(self.rooms.rooms), [replacement["room"]["code"]])
+
+    def test_create_keeps_a_room_when_any_player_is_still_active(self):
+        guest = self.join_guest()
+        self.rooms.rooms[self.code]["players"][0]["lastSeen"] = 0
+
+        with self.assertRaisesRegex(RoomError, "Ya hay una sala abierta"):
+            self.rooms.create("Nuevo host", "vanitas")
+
+        self.assertIn(self.code, self.rooms.rooms)
+        self.assertEqual(len(self.rooms.rooms[self.code]["players"]), 2)
+
     def test_room_code_is_case_insensitive(self):
         guest = self.rooms.join(self.code.lower(), "Invitado", "jeanne")
         self.assertEqual(guest["room"]["code"], self.code)

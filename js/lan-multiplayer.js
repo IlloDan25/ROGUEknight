@@ -269,6 +269,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     Game.setPartyInputEnabled(true);
     roomPanel.hidden = true;
     gameChat.hidden = true;
+    document.getElementById('lan-close-button').textContent = 'Volver';
     hostButton.hidden = false;
     connectButton.hidden = false;
     joinPanel.hidden = false;
@@ -323,6 +324,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
 
   function renderRoom(nextRoom) {
     room = nextRoom;
+    document.getElementById('lan-close-button').textContent = 'Salir de la sala';
     availablePlayers = room.players;
     roomCodeOutput.textContent = room.code;
     roomAddressOutput.textContent = 'Comparte el código de sala con tus amigos.';
@@ -765,6 +767,7 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     } finally {
       clearCredentials();
       welcomePanel.hidden = false;
+      lanPanel.hidden = true;
       titleScreen.hidden = false;
       gameRoot.hidden = true;
       titleScreen.dataset.view = 'welcome';
@@ -777,6 +780,10 @@ export function createLanMultiplayer({ Game, onGameStart }) {
     showPanel();
   });
   document.getElementById('lan-close-button').addEventListener('click', () => {
+    if (credentials) {
+      leaveRoom();
+      return;
+    }
     lanPanel.hidden = true;
     welcomePanel.hidden = false;
     titleScreen.dataset.view = 'welcome';
