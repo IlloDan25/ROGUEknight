@@ -90,11 +90,15 @@ class RoomStore:
                 return player
         raise RoomError("La sesión de jugador no es válida.", 403)
 
-    def _remove_stale_rooms(self):
+    def _remove_inactive_rooms(self):
         cutoff = time.time() - ROOM_TIMEOUT_SECONDS
         stale_codes = [
             code for code, room in self.rooms.items()
-            if room["players"] and all(player["lastSeen"] < cutoff for player in room["players"])
+            if room["status"] == "ended"
+            or (
+                room["players"]
+                and all(player["lastSeen"] < cutoff for player in room["players"])
+            )
         ]
         for code in stale_codes:
             del self.rooms[code]
@@ -125,7 +129,7 @@ class RoomStore:
     def create(self, name, character):
         clean_name = self._validate_player(name, character)
         with self.lock:
-            self._remove_stale_rooms()
+            self._remove_inactive_rooms()
             if self.rooms:
                 raise RoomError("Ya hay una sala abierta en este anfitrión.", 409)
             code = self._new_code()
@@ -160,7 +164,7 @@ class RoomStore:
 
     def discover(self):
         with self.lock:
-            self._remove_stale_rooms()
+            self._remove_inactive_rooms()
             if not self.rooms:
                 raise RoomError("El anfitrión todavía no ha creado una sala.", 404)
             room = next(iter(self.rooms.values()))
@@ -182,7 +186,7 @@ class RoomStore:
     def join(self, code, name, character):
         clean_name = self._validate_player(name, character)
         with self.lock:
-            self._remove_stale_rooms()
+            self._remove_inactive_rooms()
             room = self._get_room(code)
             if room["status"] != "lobby":
                 raise RoomError("La partida ya ha comenzado.", 409)

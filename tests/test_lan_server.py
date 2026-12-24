@@ -54,6 +54,21 @@ class RoomStoreTests(unittest.TestCase):
         self.assertIn(self.code, self.rooms.rooms)
         self.assertEqual(len(self.rooms.rooms[self.code]["players"]), 2)
 
+    def test_create_cleans_up_ended_room_even_when_a_player_is_active(self):
+        guest = self.join_guest()
+        self.rooms.start(
+            self.code,
+            self.host["playerId"],
+            self.host["token"],
+            self.party_snapshot(guest, 0, 1),
+        )
+        self.rooms.leave(self.code, guest["playerId"], guest["token"])
+
+        replacement = self.rooms.create("Nuevo host", "vanitas")
+
+        self.assertNotIn(self.code, self.rooms.rooms)
+        self.assertEqual(list(self.rooms.rooms), [replacement["room"]["code"]])
+
     def test_room_code_is_case_insensitive(self):
         guest = self.rooms.join(self.code.lower(), "Invitado", "jeanne")
         self.assertEqual(guest["room"]["code"], self.code)
