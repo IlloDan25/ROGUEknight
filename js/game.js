@@ -2570,6 +2570,13 @@ export const Game = (() => {
   }
 
   function renderInterface() {
+    const isomorphicHudActive = party
+      ? party.players.some((player, index) => player.character === 'vanitas'
+        && (index === party.activeIndex
+          ? activeTransformation
+          : party.members[player.id]?.activeTransformation) === 'isomorphic')
+      : currentCharacter === 'vanitas' && activeTransformation === 'isomorphic';
+    getElementById('c').classList.toggle('isomorphic-hud-active', isomorphicHudActive);
     const isFinalBoss = level === 100 && enemy.n === 'Tarrasque';
     const stageBoss = getStageBossByName(enemy.n);
     const finalBossHud = getElementById('final-boss-hud');
